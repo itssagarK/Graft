@@ -1,3 +1,12 @@
+/**
+ * Graft Pipe Server
+ * 
+ * Handles high-performance native communication via Win32 Named Pipes.
+ * Uses async OVERLAPPED I/O for non-blocking message processing.
+ * 
+ * Note: postMessage is used only for the initial handshake to pass the 
+ * pipe name and token to the webview. All subsequent data flows through here.
+ */
 #include "pipe_server.h"
 #include "message.h"
 #include <iostream>

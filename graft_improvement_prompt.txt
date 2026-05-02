@@ -1,0 +1,745 @@
+GRAFT
+
+Complete Improvement Prompt
+
+Paste this into any AI assistant to implement all 8 priority fixes
+
+Universal  |  Claude  |  GPT-4  |  Gemini  |  Any Model
+
+How to Use This Document
+
+This document contains one master prompt covering all 8 priority improvements for the Graft framework. Copy the entire grey block in Section 2 and paste it as your opening message to any AI coding assistant.
+
+What This Prompt Will Make the AI Produce
+
+Fix 1:  Corrected IPC description (named pipes, not postMessage) throughout all files
+
+Fix 2:  Pre-built binary release strategy + download instructions for non-C++ developers
+
+Fix 3:  Plugin section rewritten as the hero feature with dual C++ and Rust examples
+
+Fix 4:  Full competitor comparison table (vs Electron, Tauri, Neutralinojs, Wails)
+
+Fix 5:  graft CLI tool — graft create / graft run / graft build commands
+
+Fix 6:  Screenshot placeholder + demo app (index.html showing all 3 built-in APIs)
+
+Fix 7:  GitHub badges block (build, license, platform, version)
+
+Fix 8:  Project status / roadmap section so developers know what is production-ready
+
+Before You Paste
+
+Read through the prompt once before pasting. It references your existing code structure.
+
+If your folder layout differs from what the prompt assumes, edit the folder paths first.
+
+The prompt tells the AI to produce COMPLETE files. If it writes placeholders, reply:
+
+  'No placeholders allowed. Write the complete implementation for every file.'
+
+Run each produced file through your compiler before accepting it.
+
+THE PROMPT — Copy Everything In The Grey Block
+
+Start copying from the next line. Stop after the last line of the grey block.
+
+You are an expert C++ systems programmer and technical writer.
+
+I am building a desktop application framework called GRAFT.
+
+I need you to implement 8 specific improvements across the codebase and README.
+
+Produce every file completely. No placeholders, no '// TODO' comments.
+
+=================================================================
+
+SECTION 1: WHAT GRAFT IS (READ THIS FIRST)
+
+=================================================================
+
+Graft is a lightweight desktop app framework (~2MB binary) that:
+
+- Loads web content (HTML/CSS/JS) in a native WebView2 window on Windows
+
+- Bridges JS <-> C++ via Named Pipes (Windows) with a 4-byte length-prefix protocol
+
+- Has an in-process native DLL plugin system with a pure C ABI
+
+- Plugin authors can use C, C++, Rust, Zig, Go, or any C-ABI language
+
+- Has a TypeScript client library (graft.ts) injected into the webview
+
+Current file structure:
+
+graft/
+
+├── core/main.cpp           # Entry point
+
+├── core/settings.cpp/h     # Reads graft.config.json
+
+├── ipc/pipe_server.cpp/h   # Named pipe server (OVERLAPPED async I/O)
+
+├── ipc/router.cpp/h        # Maps method strings to C++ handlers
+
+├── ipc/message.cpp/h       # 4-byte length-prefix JSON framing
+
+├── sdk/graft_plugin.h      # Plugin ABI (pure C)
+
+├── plugins_builtin/
+
+|   ├── graft-fs/           # Filesystem plugin
+
+|   ├── graft-os/           # OS/platform info plugin
+
+|   └── graft-clipboard/    # Clipboard plugin
+
+├── webview/webview_win.cpp/h  # WebView2 window
+
+├── client/graft.ts         # TypeScript client
+
+├── app/index.html          # Sample app
+
+├── graft.config.json       # Config file
+
+├── CMakeLists.txt
+
+└── README.md
+
+The plugin ABI (graft_plugin.h) looks like this:
+
+  typedef struct GraftValue { const char* json; } GraftValue;
+
+  typedef struct GraftContext {
+
+    void (*emit_event)(const char* name, const char* json);
+
+    void (*log)(int level, const char* msg);
+
+    const char* (*get_config)(const char* key);
+
+    int version;
+
+  } GraftContext;
+
+  void   graft_plugin_init(GraftContext* ctx);
+
+  GraftValue graft_plugin_call(const char* method, const char* json_args);
+
+  void   graft_plugin_shutdown();  // optional
+
+The IPC message protocol:
+
+  Request:  [uint32 length][JSON: {id, token, method, args}]
+
+  Response: [uint32 length][JSON: {id, ok, data, error?}]
+
+  Transport: Win32 Named Pipe at \\.\pipe\graft-<pid>
+
+  Token: HMAC-signed hex string injected into webview as window.__GRAFT_TOKEN__
+
+=================================================================
+
+SECTION 2: THE 8 FIXES — IMPLEMENT ALL OF THEM
+
+=================================================================
+
+------------------------------------------------------------
+
+FIX 1: CORRECT THE IPC DESCRIPTION EVERYWHERE
+
+------------------------------------------------------------
+
+The current README incorrectly says IPC uses 'postMessage'.
+
+The actual IPC uses Win32 Named Pipes with OVERLAPPED async I/O.
+
+postMessage is only used internally by WebView2 to pass the pipe
+
+name and token to the JS client on startup — it is NOT the IPC transport.
+
+Tasks:
+
+- Rewrite the IPC bullet in README.md to accurately say:
+
+  'Named Pipe IPC: Uses Win32 Named Pipes (\.pipegraft-<pid>) with
+
+   async OVERLAPPED I/O. Benchmarked at ~0.4ms round-trip vs ~12ms
+
+   for WebSocket-based frameworks. postMessage is used only for
+
+   initial handshake (injecting the pipe name and token into the webview).'
+
+- Update any comments in ipc/pipe_server.cpp that say 'postMessage IPC'
+
+- Update client/graft.ts comments to clarify the two-phase connection:
+
+  Phase 1: window.__GRAFT_PIPE__ received via WebView2 postMessage (startup only)
+
+  Phase 2: All subsequent calls go over the named pipe
+
+------------------------------------------------------------
+
+FIX 2: PRE-BUILT BINARY RELEASE STRATEGY
+
+------------------------------------------------------------
+
+Currently developers must have VS2022 + CMake to try Graft.
+
+This blocks all web developers from evaluating the framework.
+
+Tasks:
+
+A) Create a GitHub Actions workflow file at .github/workflows/release.yml
+
+   that on every git tag push:
+
+   1. Builds graft.exe in Release mode on windows-latest runner
+
+   2. Builds all builtin plugins (graft-fs.dll, graft-os.dll, graft-clipboard.dll)
+
+   3. Packages them into graft-windows-x64.zip containing:
+
+      graft.exe, plugins/*.dll, sdk/graft_plugin.h, client/graft.js,
+
+      graft.config.json, app/index.html, README.md
+
+   4. Creates a GitHub Release and uploads the zip as an asset
+
+B) Update README.md Installation section to have TWO paths:
+
+   PATH A (App Developers — no build required):
+
+     1. Download graft-windows-x64.zip from Releases
+
+     2. Extract to a folder
+
+     3. Edit app/index.html with your web app
+
+     4. Run graft.exe
+
+   PATH B (Plugin Developers / Contributors — requires build):
+
+     [existing CMake build instructions]
+
+------------------------------------------------------------
+
+FIX 3: MAKE PLUGINS THE HERO FEATURE
+
+------------------------------------------------------------
+
+The plugin system is Graft's biggest differentiator but gets one bullet.
+
+It needs its own major README section.
+
+Tasks:
+
+Rewrite the plugin section in README.md to include:
+
+A) An opening paragraph explaining WHY Graft plugins are different:
+
+   - In-process loading (LoadLibrary) — zero IPC overhead
+
+   - vs Neutralinojs extensions (separate process, WebSocket roundtrip ~6ms)
+
+   - vs Tauri plugins (Rust-only)
+
+   - Graft: any language with a C ABI
+
+B) A COMPLETE C++ plugin example (not a hello world — show method dispatch):
+
+   The example must show a plugin with TWO methods: math.add and math.multiply
+
+   showing how to parse json_args and return a JSON result.
+
+   Use nlohmann/json for parsing. Show the full cpp file including includes.
+
+C) A COMPLETE Rust plugin example:
+
+   Show the same math plugin in Rust using #[no_mangle] extern 'C'
+
+   Show the Cargo.toml with crate-type = ['cdylib']
+
+   Show how to parse JSON args using serde_json
+
+   Show the full .rs file
+
+D) Show how to register the plugin in graft.config.json
+
+E) Show how to call the plugin from JavaScript:
+
+   const result = await graft.plugins.math.add({ a: 5, b: 3 });
+
+------------------------------------------------------------
+
+FIX 4: ADD COMPETITOR COMPARISON TABLE TO README
+
+------------------------------------------------------------
+
+Developers immediately ask 'why not Tauri or Neutralinojs?'
+
+The README must answer this before they leave.
+
+Tasks:
+
+Add a '## Why Graft?' section to README.md right after the intro paragraph.
+
+Include a markdown table with these exact columns:
+
+  Framework | Binary Size | Startup | Plugin Languages | IPC Transport | Plugin Loading
+
+And these rows:
+
+  Electron     | ~150MB  | ~2-3s   | npm (JS only)      | Node IPC      | In-process (JS)
+
+  Tauri        | ~3MB    | ~150ms  | Rust only          | Custom proto  | In-process (Rust)
+
+  Neutralinojs | ~2MB    | ~200ms  | Any (out-of-proc)  | WebSocket     | Separate process
+
+  Wails        | ~8MB    | ~200ms  | Go only            | Go bridge     | In-process (Go)
+
+  Graft        | ~2MB    | ~80ms   | Any C-ABI language | Named Pipes   | In-process (DLL)
+
+Below the table add 3 bullet points titled 'Graft's unique advantages:'
+
+1. Only framework where plugins are in-process DLLs writable in any C-ABI language
+
+2. Named Pipe IPC is 10-50x faster than WebSocket (Neutralino) on Windows
+
+3. Windows-first means WebView2 is always available — no runtime install needed
+
+------------------------------------------------------------
+
+FIX 5: CREATE THE GRAFT CLI TOOL
+
+------------------------------------------------------------
+
+There is no 'graft create my-app' command. This is blocking adoption.
+
+Tasks:
+
+Create a CLI tool at cli/graft-cli.py (Python, no dependencies beyond stdlib).
+
+It must support these commands:
+
+  graft create <app-name>
+
+    Creates a new folder <app-name>/ containing:
+
+    - app/index.html  (starter template using graft.js)
+
+    - graft.config.json  (pre-filled with app name)
+
+    - plugins/  (empty folder with a .gitkeep)
+
+    - README.md  (quick start instructions)
+
+    Prints: 'Graft app created! Run: graft.exe from the <app-name> folder'
+
+  graft create-plugin <plugin-name> --lang <cpp|rust>
+
+    Creates a new folder plugins/<plugin-name>/ containing:
+
+    For C++: plugin.cpp (template with init/call/shutdown), CMakeLists.txt
+
+    For Rust: src/lib.rs (template), Cargo.toml (with cdylib), build.ps1
+
+    The templates must include the full boilerplate — not empty files.
+
+  graft version
+
+    Prints the current Graft version from graft.config.json or a VERSION file
+
+Also update README.md to show CLI usage prominently in the Quick Start section.
+
+------------------------------------------------------------
+
+FIX 6: ADD DEMO APP AND SCREENSHOT PLACEHOLDER
+
+------------------------------------------------------------
+
+There is no visual proof that Graft works. Developers need to see it.
+
+Tasks:
+
+A) Rewrite app/index.html as a proper demo that exercises ALL 3 built-in APIs.
+
+   The page must have a clean, modern dark UI (dark background, clean cards).
+
+   It must show three sections:
+
+   Section 1 - Filesystem: A text input for a file path + Read button.
+
+     On click: calls graft.fs.readFile(path) and displays the content.
+
+   Section 2 - OS Info: An 'Get System Info' button.
+
+     On click: calls graft.os.getPlatform() and graft.os.getArch()
+
+     and displays 'Platform: windows | Arch: x64'
+
+   Section 3 - Clipboard: A textarea + 'Copy to Clipboard' button.
+
+     On click: calls graft.clipboard.writeText(value)
+
+     Shows a green success toast 'Copied!' for 2 seconds.
+
+   The page title must be 'Graft Demo' and show the Graft version.
+
+   Use only inline CSS — no external dependencies.
+
+B) Add a screenshots/ folder with a placeholder file screenshots/README.md
+
+   that says: 'Run the demo app and take a screenshot, save as demo.png here'
+
+C) Add to README.md above the Key Features section:
+
+   ![Graft Demo App](screenshots/demo.png)
+
+   *(Screenshot of the demo app running on Windows 11)*
+
+------------------------------------------------------------
+
+FIX 7: ADD GITHUB BADGES TO README
+
+------------------------------------------------------------
+
+The README has no badges. It looks unmaintained.
+
+Tasks:
+
+Add this exact badge block at the very top of README.md
+
+(replace YOUR-USERNAME with a placeholder):
+
+  [![Build Status](https://img.shields.io/github/actions/workflow/status/
+
+  YOUR-USERNAME/graft/release.yml?style=flat-square&label=Build)]
+
+  (https://github.com/YOUR-USERNAME/graft/actions)
+
+  [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg
+
+  ?style=flat-square)](LICENSE)
+
+  [![Platform](https://img.shields.io/badge/Platform-Windows-0078d4.svg
+
+  ?style=flat-square&logo=windows)]
+
+  [![Version](https://img.shields.io/badge/Version-0.1.0--alpha-orange.svg
+
+  ?style=flat-square)]
+
+  [![Status](https://img.shields.io/badge/Status-Alpha-red.svg
+
+  ?style=flat-square)]
+
+These must be on one line block at the top, before the title.
+
+------------------------------------------------------------
+
+FIX 8: ADD PROJECT STATUS AND ROADMAP SECTION
+
+------------------------------------------------------------
+
+Developers do not know if Graft is usable, abandoned, or in progress.
+
+Tasks:
+
+Add a '## Project Status' section to README.md near the bottom (before License).
+
+It must contain:
+
+A) A status badge table showing what currently works:
+
+   Use emoji checkmarks: green circle = done, yellow = in progress, red = planned
+
+   Feature                    | Status
+
+   Named Pipe IPC (Windows)   | Done
+
+   WebView2 window            | Done
+
+   Plugin loader (DLL)        | Done
+
+   Built-in graft-fs          | Done
+
+   Built-in graft-os          | Done
+
+   Built-in graft-clipboard   | Done
+
+   TypeScript client          | Done
+
+   Hot-reload plugins (dev)   | In Progress
+
+   Plugin manifest + types    | In Progress
+
+   Graft CLI                  | In Progress
+
+   Linux port (Unix sockets)  | Planned
+
+   macOS port (WKWebView)     | Planned
+
+   Plugin registry/hub        | Planned
+
+B) A one-paragraph 'Current Status' note:
+
+   'Graft is currently in Alpha. The Windows core (IPC, WebView2, plugin loader,
+
+   and built-in APIs) is functional and used for internal testing. The API surface
+
+   may change before v1.0. Not recommended for production use yet.'
+
+C) A '### Roadmap' subsection with three phases:
+
+   Phase 1 (Current): Core Windows — IPC, plugins, built-in APIs, CLI
+
+   Phase 2 (Next):    Plugin hot-reload, TypeScript type generation, pre-built releases
+
+   Phase 3 (Future):  Linux port, macOS port, plugin registry, mobile exploration
+
+=================================================================
+
+SECTION 3: OUTPUT RULES — FOLLOW EXACTLY
+
+=================================================================
+
+1. Produce files in this order:
+
+   a) README.md (complete, incorporating all 8 fixes)
+
+   b) .github/workflows/release.yml
+
+   c) cli/graft-cli.py
+
+   d) app/index.html (the demo app)
+
+   e) screenshots/README.md
+
+   f) Any modified source files (pipe_server.cpp comments, graft.ts comments)
+
+2. Every file must be complete. No truncation. No '# rest of file unchanged'.
+
+3. For README.md: preserve ALL existing sections. Only ADD and MODIFY,
+
+   do not delete the Developer Guide or Configuration sections.
+
+4. The comparison table in README must be a proper markdown table,
+
+   not a bullet list.
+
+5. The CLI (graft-cli.py) must run on Python 3.8+ with zero pip installs.
+
+   Use only stdlib: argparse, os, sys, pathlib, textwrap.
+
+6. The demo index.html must work offline — no CDN links, no npm.
+
+   All CSS and JS inline in the single HTML file.
+
+7. For the Rust plugin example: show the complete Cargo.toml including
+
+   [lib] crate-type = ['cdylib'] and serde_json dependency.
+
+8. After producing all files, write a VERIFICATION CHECKLIST section
+
+   that I can use to confirm each fix was implemented correctly.
+
+   Format it as a numbered list I can tick off manually.
+
+Start with README.md. Begin immediately, no preamble.
+
+Follow-up Prompts After the AI Responds
+
+Use these if the AI skips something, produces placeholders, or gets something wrong.
+
+If it skips a file:
+
+You did not produce [filename]. Write it now, completely, no placeholders.
+
+If the README comparison table is a bullet list instead of a table:
+
+The comparison must be a markdown table, not a bullet list.
+
+Rewrite the 'Why Graft?' section using a proper markdown table with
+
+columns: Framework | Binary Size | Startup | Plugin Languages | IPC | Plugin Loading
+
+If the Rust plugin example is missing or incomplete:
+
+The Rust plugin example is incomplete. Show the full working implementation:
+
+1. The complete src/lib.rs with graft_plugin_init, graft_plugin_call,
+
+   graft_plugin_shutdown using #[no_mangle] extern 'C'
+
+2. The complete Cargo.toml with [lib] crate-type = ['cdylib']
+
+   and serde_json = '1' in dependencies
+
+3. How to build it: cargo build --release
+
+4. Where the .dll ends up: target/release/<plugin-name>.dll
+
+The plugin must implement math.add and math.multiply, parsing JSON args,
+
+doing the math, and returning a JSON result string.
+
+If the CLI tool uses external libraries:
+
+The graft-cli.py must use ONLY Python stdlib (argparse, os, pathlib, textwrap).
+
+Remove any pip imports and rewrite using stdlib only.
+
+It must run on Python 3.8+ with no installation step.
+
+If the demo app index.html uses external CDN links:
+
+The demo app must work completely offline — no CDN links, no external scripts.
+
+All CSS must be inline in a <style> tag. All JS inline in a <script> tag.
+
+Rewrite index.html with everything self-contained in a single file.
+
+If the GitHub Actions workflow is missing or incomplete:
+
+Write the complete .github/workflows/release.yml that:
+
+1. Triggers on: push tags matching 'v*'
+
+2. Runs on: windows-latest
+
+3. Steps: checkout, setup-cmake, configure (cmake ..), build Release,
+
+   package into graft-windows-x64.zip (exe + dlls + sdk header + client js
+
+   + config + index.html + README)
+
+4. Creates GitHub Release using softprops/action-gh-release
+
+5. Uploads the zip as a release asset
+
+Every step must be concrete with actual shell commands, no placeholders.
+
+Manual Verification Checklist
+
+After the AI produces all files, go through this list:
+
+Fix 1 — IPC Description
+
+[ ] README no longer says 'postMessage' as the IPC transport
+
+[ ] README says 'Named Pipes' with the pipe path \\.\pipe\graft-<pid>
+
+[ ] README mentions ~0.4ms benchmark figure
+
+[ ] pipe_server.cpp comments corrected
+
+[ ] graft.ts clarifies two-phase connection (postMessage for handshake only)
+
+Fix 2 — Pre-Built Binary Release
+
+[ ] .github/workflows/release.yml exists and is complete
+
+[ ] Workflow builds graft.exe on windows-latest
+
+[ ] Workflow builds all 3 builtin .dll plugins
+
+[ ] Workflow creates and uploads graft-windows-x64.zip
+
+[ ] README has two installation paths (App Dev vs Plugin Dev)
+
+Fix 3 — Plugin Hero Section
+
+[ ] README has a dedicated ## Plugin System section (not just a bullet)
+
+[ ] Section explains in-process loading advantage over Neutralino
+
+[ ] C++ example has TWO methods with real JSON parsing (not hello world)
+
+[ ] Rust example is complete with Cargo.toml
+
+[ ] JavaScript call example shown: graft.plugins.math.add()
+
+Fix 4 — Comparison Table
+
+[ ] README has ## Why Graft? section after the intro paragraph
+
+[ ] Section contains a proper markdown table (5 frameworks, 6 columns)
+
+[ ] Graft row shows correct values (~2MB, ~80ms, Named Pipes, Any C-ABI)
+
+[ ] Three 'Graft advantages' bullet points below the table
+
+Fix 5 — CLI Tool
+
+[ ] cli/graft-cli.py exists
+
+[ ] 'graft create <name>' creates app folder with index.html + config + plugins/
+
+[ ] 'graft create-plugin <name> --lang cpp' creates C++ plugin template
+
+[ ] 'graft create-plugin <name> --lang rust' creates Rust plugin template
+
+[ ] 'graft version' prints version
+
+[ ] No external pip dependencies — stdlib only
+
+[ ] README Quick Start section shows CLI usage
+
+Fix 6 — Demo App
+
+[ ] app/index.html has all 3 sections (filesystem, OS info, clipboard)
+
+[ ] No external CDN links or scripts
+
+[ ] All CSS and JS inline
+
+[ ] Dark modern UI (not browser defaults)
+
+[ ] Clipboard section shows green toast on success
+
+[ ] screenshots/README.md exists with placeholder instructions
+
+[ ] README references screenshots/demo.png
+
+Fix 7 — Badges
+
+[ ] README top has badge block (Build, License, Platform, Version, Status)
+
+[ ] Badges are on one line before the title
+
+[ ] Build badge links to GitHub Actions
+
+[ ] License badge links to LICENSE file
+
+Fix 8 — Status and Roadmap
+
+[ ] README has ## Project Status section before License
+
+[ ] Status table with emoji indicators for each feature
+
+[ ] One-paragraph current status note mentioning Alpha
+
+[ ] ### Roadmap with 3 phases (Current / Next / Future)
+
+Notes on Applying the Changes
+
+Apply README changes carefully — do not delete existing Developer Guide or Configuration sections.
+
+The GitHub Actions workflow needs your actual GitHub username — search for YOUR-USERNAME and replace it.
+
+The CLI tool (graft-cli.py) should be run from the same folder as graft.exe.
+
+After adding the demo app, test it manually by running graft.exe and verifying all 3 API calls work.
+
+Take an actual screenshot once the demo runs and save it as screenshots/demo.png.
+
+The Rust plugin example requires Rust installed (rustup.rs) — this is expected for plugin authors only, not app developers.
+
+Most Important Single Fix
+
+Fix 1 (IPC description) is the most urgent — it is factually wrong and will damage
+
+credibility with any systems programmer who reads the README. Do this first even
+
+if you do the other fixes manually over time.

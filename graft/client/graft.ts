@@ -1,5 +1,12 @@
 // GRAFT TypeScript Client Library
-// Promise-based API with event support
+//
+// Phase 1: Handshake
+// The window.__GRAFT_PIPE__ and window.__GRAFT_TOKEN__ are received via 
+// WebView2 postMessage during startup.
+// 
+// Phase 2: Communication
+// All subsequent API calls go over a native Win32 Named Pipe for
+// maximum performance (~0.4ms round-trip).
 
 declare global {
   interface Window {

@@ -1,0 +1,42 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v3
+
+      - name: Add MSBuild to PATH
+        uses: microsoft/setup-msbuild@v1.1
+
+      - name: Configure CMake
+        run: cmake -B build -G "Visual Studio 17 2022" -A x64
+
+      - name: Build Graft
+        run: cmake --build build --config Release
+
+      - name: Package Release
+        shell: pwsh
+        run: |
+          mkdir release_pkg
+          mkdir release_pkg/plugins
+          cp build/Release/graft.exe release_pkg/
+          cp build/plugins/Release/*.dll release_pkg/plugins/
+          cp graft/sdk/graft_plugin.h release_pkg/
+          cp graft/client/graft.js release_pkg/
+          cp graft/graft.config.json release_pkg/
+          cp -r graft/app release_pkg/
+          cp README.md release_pkg/
+          Compress-Archive -Path release_pkg/* -DestinationPath graft-windows-x64.zip
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v1
+        with:
+          files: graft-windows-x64.zip
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
