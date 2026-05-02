@@ -1,0 +1,70 @@
+#include "settings.h"
+#include <nlohmann/json.hpp>
+#include <fstream>
+#include <iostream>
+
+using json = nlohmann::json;
+
+namespace vela {
+
+Settings::Settings() {}
+
+bool Settings::load(const std::string& config_path) {
+    config_path_ = config_path;
+
+    std::ifstream file(config_path);
+    if (!file.is_open()) {
+        std::cerr << "Failed to open config: " << config_path << std::endl;
+        return false;
+    }
+
+    try {
+        json j;
+        file >> j;
+
+        config_.applicationId = j.value("applicationId", "com.vela.app");
+        config_.version = j.value("version", "1.0.0");
+
+        if (j.contains("window")) {
+            const auto& w = j["window"];
+            config_.window.title = w.value("title", "Vela App");
+            config_.window.width = w.value("width", 1200);
+            config_.window.height = w.value("height", 800);
+            config_.window.minWidth = w.value("minWidth", 400);
+            config_.window.minHeight = w.value("minHeight", 300);
+            config_.window.resizable = w.value("resizable", true);
+            config_.window.fullScreen = w.value("fullScreen", false);
+        }
+
+        if (j.contains("plugins")) {
+            for (const auto& p : j["plugins"]) {
+                std::string name = p.value("name", "");
+                std::string path = p.value("path", "");
+                if (!name.empty() && !path.empty()) {
+                    config_.plugins[name] = path;
+                }
+            }
+        }
+
+        config_.startUrl = j.value("startUrl", "app/index.html");
+
+        return true;
+    } catch (const std::exception& e) {
+        std::cerr << "Failed to parse config: " << e.what() << std::endl;
+        return false;
+    }
+}
+
+std::string Settings::get(const std::string& key) const {
+    if (key == "applicationId") return config_.applicationId;
+    if (key == "version") return config_.version;
+    if (key == "startUrl") return config_.startUrl;
+    if (key == "window.title") return config_.window.title;
+    return "";
+}
+
+const AppConfig& Settings::get_app_config() const {
+    return config_;
+}
+
+} // namespace vela

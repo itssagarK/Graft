@@ -1,0 +1,30 @@
+#ifndef VELA_ROUTER_H
+#define VELA_ROUTER_H
+
+#include <string>
+#include <unordered_map>
+#include <functional>
+
+namespace vela {
+namespace ipc {
+
+using HandlerFn = std::string(*)(const std::string& json_args);
+
+class Router {
+public:
+    Router();
+
+    void register_handler(const std::string& method, HandlerFn handler);
+    void register_plugin_handlers(const std::string& plugin_name,
+        const std::unordered_map<std::string, HandlerFn>& handlers);
+
+    std::string handle_request(const std::string& json_request);
+    void set_token(const std::string& token);
+
+private:
+    std::string route(const std::string& method, const std::string& args);
+    std::string token_;
+};
+
+} // namespace ipc
+} // namespace vela

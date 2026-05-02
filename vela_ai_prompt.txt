@@ -1,0 +1,385 @@
+VELA — AI Build Prompt
+
+Copy this entire prompt into any AI to scaffold a working prototype
+
+How to Use This Document
+
+This document contains a complete, self-contained prompt you can paste into Claude, GPT-4, Gemini, or any capable AI coding assistant. The prompt describes the full Vela architecture and asks the AI to scaffold a Phase 1 working prototype.
+
+Instructions
+
+1. Open the AI assistant of your choice.
+
+2. Copy everything inside the grey box below (the PROMPT section).
+
+3. Paste it as your first message.
+
+4. The AI should produce: folder structure, CMakeLists.txt, main.cpp, pipe_server.cpp, router.cpp, vela_plugin.h, and a sample vela.ts client.
+
+5. Ask follow-up questions to refine. The context is all in the prompt.
+
+THE PROMPT — Copy Everything Below
+
+You are an expert C++ systems programmer. I need you to scaffold a complete
+
+working Phase 1 prototype of a desktop application framework called VELA.
+
+=== WHAT VELA IS ===
+
+Vela is a lightweight desktop app framework (like Electron but ~2MB) that:
+
+- Uses OS native WebViews (WebView2 on Windows, not bundled Chrome)
+
+- Communicates JS <-> Native via Named Pipes (Windows) / Unix Domain Sockets
+
+- Has a first-class plugin system: plugins are native .dll/.so files loaded
+
+  directly into the host process via LoadLibrary/dlopen
+
+- Plugin authors write plugins in ANY language with a C ABI (C, C++, Rust, Zig)
+
+- Has a TypeScript client library (vela.ts) served to the webview
+
+=== WHY THIS DESIGN ===
+
+Named pipes are 10-50x faster than WebSocket localhost for IPC.
+
+In-process DLL plugins have zero IPC overhead vs Neutralino's separate processes.
+
+C ABI plugins work in any language.
+
+=== PHASE 1 SCOPE (what I need you to build) ===
+
+Windows only. No cross-platform yet. Prove the core works.
+
+Deliverables:
+
+1. Complete CMakeLists.txt for the project
+
+2. core/main.cpp - entry point
+
+3. core/settings.cpp + settings.h - reads vela.config.json
+
+4. ipc/pipe_server.cpp + pipe_server.h - async named pipe server (OVERLAPPED I/O)
+
+5. ipc/router.cpp + router.h - maps method strings to C++ handlers
+
+6. ipc/message.cpp + message.h - JSON message framing with length prefix
+
+7. sdk/vela_plugin.h - THE plugin ABI header (pure C, no C++)
+
+8. plugins_builtin/vela-fs/ - filesystem plugin implementing the ABI
+
+9. webview/webview_win.cpp + webview_win.h - WebView2 window
+
+10. client/vela.ts - TypeScript client library
+
+11. A sample vela.config.json
+
+12. A sample index.html that calls vela.fs.readFile and displays the result
+
+=== CRITICAL ARCHITECTURE RULES ===
+
+Rule 1 - Plugin ABI (vela_plugin.h):
+
+  typedef struct VelaValue { const char* json; } VelaValue;
+
+  typedef struct VelaContext {
+
+    void (*emit_event)(const char* name, const char* json);
+
+    void (*log)(int level, const char* msg);
+
+    const char* (*get_config)(const char* key);
+
+    int version;  // ABI version, currently 1
+
+  } VelaContext;
+
+  // Every plugin exports EXACTLY these two symbols:
+
+  void vela_plugin_init(VelaContext* ctx);
+
+  VelaValue vela_plugin_call(const char* method, const char* json_args);
+
+  NEVER pass C++ objects across DLL boundary. NEVER use exceptions across boundary.
+
+  NEVER allocate in plugin and free in host. Use const char* for all strings.
+
+Rule 2 - IPC Message Protocol:
+
+  Every message is: [4-byte uint32 length][UTF-8 JSON body]
+
+  Request JSON:  { id: number, token: string, method: string, args: object }
+
+  Response JSON: { id: number, ok: bool, data: any, error?: string }
+
+  The token is a simple random hex string generated at startup, injected into
+
+  the webview URL as ?vela-token=<token>. Every request must include it.
+
+Rule 3 - Named Pipe:
+
+  Pipe name: \\\\.\\pipe\\vela-<pid>
+
+  Use OVERLAPPED async I/O — never block the main thread.
+
+  Support multiple concurrent clients (one ConnectNamedPipe loop).
+
+  Use a thread pool (or dedicated thread) for pipe I/O.
+
+Rule 4 - WebView2:
+
+  Use the WebView2 COM API.
+
+  On startup: inject the vela-token and pipe name as window globals before
+
+  loading the app, so vela.ts can find them.
+
+  Example injection:
+
+  webview->AddScriptToExecuteOnDocumentCreated(
+
+    L"window.__VELA_TOKEN__='abc'; window.__VELA_PIPE__='\\\\.\\pipe\\vela-1234';",
+
+    nullptr);
+
+Rule 5 - Router:
+
+  Use a std::unordered_map<std::string, HandlerFn> where HandlerFn is:
+
+  typedef std::string (*HandlerFn)(const std::string& json_args);
+
+  Built-in methods registered at startup: fs.readFile, fs.writeFile,
+
+  fs.exists, os.execCommand, window.setTitle, app.exit
+
+  Plugin methods registered when plugin DLL loads.
+
+Rule 6 - TypeScript client (vela.ts):
+
+  Must work as a simple <script> include (no bundler required for basic use).
+
+  Use the WritableStream or a simple manual pipe client approach via fetch+stream
+
+  OR simply communicate via a local HTTP endpoint on a loopback port if named
+
+  pipe from JS is not directly feasible (named pipes from browser JS need a
+
+  small HTTP bridge — implement this as a lightweight HTTP-to-pipe proxy in C++).
+
+  The API surface should be Promise-based:
+
+    vela.fs.readFile(path: string): Promise<string>
+
+    vela.fs.writeFile(path: string, content: string): Promise<void>
+
+    vela.os.execCommand(cmd: string): Promise<{pid,stdout,stderr}>
+
+    vela.window.setTitle(title: string): Promise<void>
+
+    vela.app.exit(code?: number): Promise<void>
+
+    vela.events.on(event: string, cb: Function): void
+
+=== FOLDER STRUCTURE TO PRODUCE ===
+
+vela/
+
+├── CMakeLists.txt
+
+├── vela.config.json
+
+├── core/
+
+│   ├── main.cpp
+
+│   ├── settings.cpp
+
+│   └── settings.h
+
+├── ipc/
+
+│   ├── pipe_server.cpp
+
+│   ├── pipe_server.h
+
+│   ├── router.cpp
+
+│   ├── router.h
+
+│   ├── message.cpp
+
+│   └── message.h
+
+├── sdk/
+
+│   └── vela_plugin.h
+
+├── plugins_builtin/
+
+│   └── vela-fs/
+
+│       ├── fs_plugin.cpp
+
+│       └── CMakeLists.txt
+
+├── webview/
+
+│   ├── webview_win.cpp
+
+│   └── webview_win.h
+
+├── client/
+
+│   └── vela.ts
+
+└── app/
+
+    └── index.html
+
+=== DEPENDENCIES (use these, no others) ===
+
+- nlohmann/json (single header, include directly)
+
+- WebView2 (via NuGet or manually linked, use WebView2 SDK)
+
+- Windows SDK (Win32 API for named pipes)
+
+- C++17 or later
+
+- No other third party libs for Phase 1
+
+=== WHAT I WANT FROM YOU ===
+
+Produce EVERY file completely. No placeholders, no '// TODO implement this'.
+
+Every file must compile. The pipe server, router, plugin loader, and webview
+
+must all be wired together in main.cpp so that when I run the executable:
+
+1. A WebView2 window opens
+
+2. index.html loads
+
+3. The JS calls vela.fs.readFile('./vela.config.json')
+
+4. The file contents are displayed in the browser window
+
+This end-to-end flow must work.
+
+After all files, write a SETUP section explaining:
+
+- How to install WebView2 SDK
+
+- CMake configure command
+
+- Build command
+
+- How to run
+
+Start with vela_plugin.h since it is the foundation everything else depends on.
+
+After the Prototype Works — Follow-up Prompts
+
+Once the AI produces the Phase 1 prototype, use these follow-up prompts:
+
+Follow-up Prompt A: Add Plugin Hot-Reload
+
+Now add hot-reload support to the Vela plugin loader.
+
+When a .dll file in the plugins/ directory is modified (use ReadDirectoryChangesW
+
+on Windows), automatically:
+
+1. Call the plugin's vela_plugin_shutdown() if it exists
+
+2. FreeLibrary() the old DLL
+
+3. LoadLibrary() the new DLL
+
+4. Call vela_plugin_init() with the VelaContext
+
+5. Re-register all method handlers in the router
+
+This must not crash the host process if the new DLL has errors.
+
+Add vela_plugin_shutdown to vela_plugin.h as an optional export.
+
+Follow-up Prompt B: TypeScript Type Generation
+
+Add a dev-mode feature to Vela: plugin manifest files.
+
+Each plugin ships a vela-plugin.json alongside the .dll:
+
+{
+
+  'name': 'vela-compress',
+
+  'version': '1.0.0',
+
+  'methods': [
+
+    {
+
+      'name': 'gzip',
+
+      'args': { 'input': 'string', 'level': 'number?' },
+
+      'returns': 'string'
+
+    }
+
+  ]
+
+}
+
+At dev startup, Vela reads all plugin manifests and generates a
+
+vela.plugins.d.ts TypeScript declaration file so plugin APIs are
+
+fully typed in the IDE. Show me the manifest schema, the C++ manifest
+
+reader, and the TypeScript declaration file generator.
+
+Follow-up Prompt C: Linux Port (Unix Domain Sockets)
+
+Port the Vela IPC layer from Windows Named Pipes to Unix Domain Sockets
+
+for Linux. The socket path should be /tmp/vela-<pid>.sock.
+
+Use the same message framing: [4-byte length][JSON body].
+
+Use non-blocking sockets with epoll for async I/O (not blocking threads).
+
+Keep the router.cpp and message.cpp identical — only the transport changes.
+
+Add a compile-time switch in CMakeLists.txt:
+
+  if(WIN32) -> compile pipe_server.cpp
+
+  else()    -> compile socket_server.cpp
+
+Also port webview_win.cpp to use WebKitGTK on Linux.
+
+Tips for Getting the Best Results from the AI
+
+If the AI skips a file, say: 'You skipped ipc/router.cpp — please write it completely.'
+
+If it writes TODO placeholders, say: 'No placeholders. Write the full implementation.'
+
+If it gets the plugin ABI wrong (uses C++ types), say: 'The plugin ABI must be pure C. No std::string, no exceptions, no C++ classes across the boundary.'
+
+After receiving all files, ask: 'Now write a test: a second plugin written in Rust that implements the vela_plugin.h ABI and registers a method called math.add.'
+
+If WebView2 gives errors, ask: 'Show me the exact NuGet or manual steps to install the WebView2 SDK and link it in CMakeLists.txt on Windows.'
+
+Remember
+
+The AI prompt gets you a starting point, not a finished product.
+
+Phase 1 is about proving the architecture works — pipe IPC + WebView2 + one round trip.
+
+The plugin ABI (vela_plugin.h) in the prototype may need refinement.
+
+Read every line the AI produces. You are the architect. The AI is your scaffolding tool.

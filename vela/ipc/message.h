@@ -1,0 +1,35 @@
+#ifndef VELA_MESSAGE_H
+#define VELA_MESSAGE_H
+
+#include <string>
+#include <vector>
+#include <cstdint>
+
+namespace vela {
+namespace ipc {
+
+struct Message {
+    uint32_t id;
+    std::string token;
+    std::string method;
+    std::string args;
+
+    std::string to_json() const;
+    static Message parse(const std::string& json);
+};
+
+struct Response {
+    uint32_t id;
+    bool ok;
+    std::string data;
+    std::string error;
+
+    std::string to_json() const;
+};
+
+// Frame/unframe messages with length prefix
+std::vector<uint8_t> frame_message(const std::string& json);
+std::string unframe_message(const std::uint8_t* data, std::size_t size);
+
+} // namespace ipc
+} // namespace vela

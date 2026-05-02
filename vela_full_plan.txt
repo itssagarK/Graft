@@ -1,0 +1,631 @@
+VELA
+
+A Lightweight, Plugin-First Desktop App Framework
+
+Complete Project Plan & Architecture Document
+
+Version 1.0  |  Windows-First  |  C++ Core
+
+1. What is Vela?
+
+Vela is a desktop application framework that lets developers build cross-platform apps using web technologies (HTML, CSS, JavaScript) while calling native OS capabilities through a first-class plugin system.
+
+Unlike Electron (too heavy, bundles Chrome) or Neutralinojs (plugin system is an afterthought), Vela's core design decision is:
+
+Core Philosophy
+
+Plugins are native shared libraries (.dll / .so / .dylib) loaded directly into the host process.
+
+Any language with a C ABI can write a plugin: C, C++, Rust, Zig, Go (via CGo), D, etc.
+
+IPC uses named pipes (Windows) / Unix domain sockets (Linux/macOS) — not WebSockets.
+
+The binary stays under 3MB. Startup under 100ms.
+
+Windows first, genuinely cross-platform from the architecture level.
+
+2. Market Gap Analysis
+
+Framework
+
+Binary
+
+Startup
+
+Plugin System
+
+IPC Speed
+
+Native Feel
+
+Electron
+
+~150MB
+
+~2-3s
+
+npm (good)
+
+Slow
+
+Poor
+
+Neutralinojs
+
+~2MB
+
+~200ms
+
+Weak
+
+WebSocket
+
+Poor
+
+Tauri
+
+~3MB
+
+~150ms
+
+Rust only
+
+Good
+
+Poor
+
+Wails
+
+~8MB
+
+~200ms
+
+None
+
+Good
+
+Poor
+
+VELA (ours)
+
+~2MB
+
+~80ms
+
+Any lang DLL
+
+Pipe/UDS
+
+OS WebView
+
+The key gap nobody fills: a webview framework where plugins are in-process native DLLs writable in any language, with a typed TypeScript client auto-generated from plugin manifests.
+
+3. Architecture Deep Dive
+
+3.1 The Plugin ABI — The Most Critical Design Decision
+
+The plugin ABI (Application Binary Interface) is the contract between Vela's core and any plugin. Get this wrong and every plugin ever written breaks when you fix it. This must be designed carefully before writing any other code.
+
+// vela_plugin.h — The only header plugin authors ever include
+
+typedef struct VelaValue {
+
+    const char* json;   // All data is JSON strings for simplicity
+
+} VelaValue;
+
+typedef struct VelaContext {
+
+    void (*emit_event)(const char* event_name, const char* json_payload);
+
+    void (*log)(int level, const char* message);
+
+    const char* (*get_config)(const char* key);
+
+} VelaContext;
+
+// Every plugin exports exactly these two symbols:
+
+void   vela_plugin_init(VelaContext* ctx);
+
+VelaValue vela_plugin_call(const char* method, const char* json_args);
+
+Why this design:
+
+Pure C ABI — no C++ name mangling, no Rust ABI instability
+
+JSON strings for all data — no memory ownership issues across DLL boundaries
+
+Only 2 exported symbols — maximum language compatibility
+
+VelaContext gives plugins a safe way to call back into the host
+
+3.2 IPC Transport — Named Pipes over WebSocket
+
+Neutralinojs uses WebSocket over localhost for all JS-to-native communication. This has real latency overhead (TCP stack, HTTP upgrade, JSON framing). Vela uses OS-native IPC:
+
+IPC Performance Comparison
+
+WebSocket localhost (Neutralino): ~5-15ms round trip
+
+Named Pipe Windows (Vela):        ~0.3-0.8ms round trip
+
+Unix Domain Socket Linux (Vela):  ~0.1-0.3ms round trip
+
+Result: 10-50x faster IPC for plugin calls. Critical for real-time apps.
+
+3.3 Full Folder Structure
+
+vela/
+
+├── core/
+
+│   ├── main.cpp              # Entry point, lifecycle
+
+│   ├── settings.cpp/h        # Reads vela.config.json
+
+│   ├── helpers.cpp/h         # String utils, path normalization
+
+│   ├── resources.cpp/h       # Asset loading (dev vs production)
+
+│   └── errors.cpp/h          # Standard error codes
+
+│
+
+├── ipc/
+
+│   ├── pipe_server.cpp/h     # Named pipe server (Windows)
+
+│   ├── socket_server.cpp/h   # Unix domain socket (Linux/macOS)
+
+│   ├── router.cpp/h          # Maps method strings to handlers
+
+│   └── message.cpp/h         # JSON message framing/parsing
+
+│
+
+├── plugins/
+
+│   ├── loader.cpp/h          # LoadLibrary/dlopen, symbol resolution
+
+│   ├── registry.cpp/h        # Method name -> plugin handler map
+
+│   ├── sandbox.cpp/h         # Permission checking per plugin
+
+│   └── hot_reload.cpp/h      # Dev-mode: unload/reload .dll
+
+│
+
+├── webview/
+
+│   ├── webview_win.cpp/h     # WebView2 (Windows)
+
+│   ├── webview_linux.cpp/h   # WebKitGTK (Linux)
+
+│   └── webview_mac.mm/h      # WKWebView (macOS)
+
+│
+
+├── auth/
+
+│   ├── token.cpp/h           # HMAC-signed token generation
+
+│   └── permission.cpp/h      # Per-plugin permission enforcement
+
+│
+
+├── sdk/
+
+│   ├── vela_plugin.h         # THE plugin ABI — only header plugins need
+
+│   ├── vela_plugin_cpp.h     # Optional C++ convenience wrappers
+
+│   └── cmake/
+
+│       └── VelaPlugin.cmake  # CMake template for plugin authors
+
+│
+
+├── client/
+
+│   ├── vela.ts               # TypeScript client library
+
+│   ├── vela.js               # Compiled JS (served at runtime)
+
+│   └── types/                # Auto-generated plugin type definitions
+
+│
+
+├── plugins_builtin/
+
+│   ├── vela-fs/              # Filesystem plugin (built-in)
+
+│   ├── vela-os/              # OS commands, env vars
+
+│   ├── vela-window/          # Window manipulation
+
+│   ├── vela-clipboard/       # Clipboard read/write
+
+│   └── vela-dialog/          # Native file dialogs
+
+│
+
+├── lib/                      # Third-party headers (all lightweight)
+
+│   ├── nlohmann/             # JSON parsing
+
+│   ├── easylogging/          # Logging
+
+│   └── webview/              # Webview abstraction
+
+│
+
+├── spec/                     # Integration tests
+
+├── scripts/                  # Build automation
+
+├── schemas/                  # vela.config.schema.json
+
+└── CMakeLists.txt
+
+3.4 How a Plugin Call Flows End-to-End
+
+Full Request Lifecycle
+
+1. JS calls:  await vela.plugins.myPlugin.compress({ file: 'data.bin' })
+
+2. vela.ts serializes to JSON: { id: 42, method: 'myPlugin.compress', args: {...} }
+
+3. Message sent over named pipe to Vela core
+
+4. router.cpp receives, validates HMAC token, checks permissions
+
+5. registry.cpp looks up 'myPlugin.compress' -> function pointer in myPlugin.dll
+
+6. loader calls vela_plugin_call('myPlugin.compress', '{"file":"data.bin"}')
+
+7. Plugin executes, returns JSON result string
+
+8. router.cpp wraps in response envelope, sends back over pipe
+
+9. vela.ts resolves the Promise with parsed result
+
+Total round trip: ~0.5ms on Windows
+
+3.5 The JS Client (vela.ts)
+
+// How developers use Vela from JavaScript/TypeScript
+
+import vela from './vela';
+
+// Built-in APIs
+
+const result = await vela.fs.readFile('/path/to/file');
+
+const pid = await vela.os.execCommand('git status');
+
+await vela.window.setTitle('My App');
+
+// Third-party plugin — fully typed from plugin manifest
+
+const compressed = await vela.plugins.velaCompress.gzip({ input: data });
+
+// Events from native side
+
+vela.events.on('fileChanged', (payload) => {
+
+    console.log('File changed:', payload.path);
+
+});
+
+4. Configuration File (vela.config.json)
+
+{
+
+  "applicationId": "com.mycompany.myapp",
+
+  "version": "1.0.0",
+
+  "cli": {
+
+    "binaryVersion": "1.0.0",
+
+    "frontendVersion": "1.0.0"
+
+  },
+
+  "window": {
+
+    "title": "My Vela App",
+
+    "width": 1200,
+
+    "height": 800,
+
+    "minWidth": 400,
+
+    "minHeight": 300,
+
+    "resizable": true,
+
+    "fullScreen": false
+
+  },
+
+  "modes": {
+
+    "window": { "devTools": true }
+
+  },
+
+  "plugins": [
+
+    { "name": "vela-fs",       "builtin": true },
+
+    { "name": "vela-compress", "path": "./plugins/vela-compress.dll" }
+
+  ],
+
+  "permissions": {
+
+    "vela-fs":       ["read", "write"],
+
+    "vela-compress": ["*"]
+
+  },
+
+  "security": {
+
+    "allowedOrigins": ["http://localhost:3000"]
+
+  }
+
+}
+
+5. Development Roadmap
+
+Phase
+
+Timeline
+
+Goal
+
+Deliverables
+
+Priority
+
+Phase 1
+
+Weeks 1-4
+
+Core IPC + WebView2 on Windows
+
+Named pipe server, WebView2 window, basic JSON routing, benchmark vs WebSocket
+
+Critical
+
+Phase 2
+
+Weeks 5-10
+
+Plugin ABI + Loader
+
+vela_plugin.h ABI, LoadLibrary loader, vela-fs plugin as DLL, plugin SDK CMake template
+
+Critical
+
+Phase 3
+
+Weeks 11-13
+
+JS/TS Client Library
+
+vela.ts TypeScript client, Promise-based API, dev-time type generation, npm package
+
+Critical
+
+Phase 4
+
+Weeks 14-20
+
+Cross-Platform + CI
+
+Unix domain sockets, WebKitGTK Linux, WKWebView macOS, GitHub Actions pipeline
+
+Critical
+
+Phase 5
+
+Weeks 21-24
+
+Ecosystem + Docs
+
+Plugin registry concept, vela CLI, full documentation site, sample apps
+
+Critical
+
+5.1 Phase 1 Details — Prove the Core
+
+Before writing any framework code, validate the architecture bets:
+
+Write a standalone C++ named pipe server on Windows. Measure round-trip latency.
+
+Write a matching WebSocket server. Benchmark both under 10,000 requests.
+
+If pipes are not at least 5x faster, reconsider the IPC decision before continuing.
+
+Spin up WebView2 window pointing to a local HTML file.
+
+Wire pipe server to receive a JSON message and return a response to the webview.
+
+Success criteria: 'Hello from native!' displayed in webview triggered by a JS pipe call in under 1ms.
+
+5.2 Phase 2 Details — Plugin ABI
+
+The plugin ABI is the most critical phase. Take extra time here.
+
+Finalize vela_plugin.h — this is a versioned API, treat it like a public API from day 1
+
+Write the first plugin in C++ (vela-fs) — use it to stress-test the ABI
+
+Write the second plugin in Rust — proves the multi-language promise
+
+Write plugin SDK CMake template so plugin authors can bootstrap in minutes
+
+Document every field in VelaContext — plugin authors will depend on this
+
+6. Why Vela Beats the Competition
+
+vs Neutralinojs
+
+vs Electron
+
+vs Tauri
+
+In-process plugins vs separate extension processes
+
+10x faster IPC (pipes vs WebSocket)
+
+Typed TS client vs untyped JS
+
+~2MB binary vs ~150MB
+
+~80ms startup vs 2-3 seconds
+
+No bundled Chromium
+
+Plugins in ANY language, not Rust-only
+
+No Rust knowledge required to extend
+
+C++ core is easier to contribute to
+
+7. Technology Stack
+
+Component
+
+Technology
+
+Why
+
+Core language
+
+C++17
+
+Cross-platform, no runtime, fast, matches Neutralino skillset
+
+Build system
+
+CMake 3.20+
+
+Industry standard, cross-platform, good IDE support
+
+JSON
+
+nlohmann/json
+
+Header-only, fast, widely used
+
+Logging
+
+easylogging++
+
+Header-only, lightweight
+
+WebView (Win)
+
+WebView2 (Edge)
+
+Ships with Windows 10/11, no bundling needed
+
+WebView (Linux)
+
+WebKitGTK
+
+Standard Linux webview
+
+WebView (macOS)
+
+WKWebView
+
+Native Apple WebKit
+
+IPC (Windows)
+
+Named Pipes (Win32 API)
+
+Fastest IPC on Windows, async via OVERLAPPED
+
+IPC (Linux/mac)
+
+Unix Domain Sockets
+
+POSIX standard, very fast
+
+JS Client
+
+TypeScript
+
+Type safety, auto-completion for plugin APIs
+
+File watching
+
+efsw
+
+Cross-platform, already proven in Neutralino
+
+File dialogs
+
+nativefiledialog-extended
+
+Cross-platform native dialogs
+
+8. Common Mistakes to Avoid
+
+ABI Mistakes (Plugin System)
+
+NEVER pass C++ objects (std::string, std::vector) across DLL boundaries.
+
+NEVER use exceptions across DLL boundaries — they will crash silently.
+
+NEVER allocate memory in plugin, free in host (different heaps on Windows).
+
+ALWAYS version the plugin ABI from day 1 (add a version field to VelaContext).
+
+ALWAYS use plain C structs and const char* for all data crossing the boundary.
+
+IPC Mistakes
+
+NEVER block the main thread waiting for pipe I/O — use async OVERLAPPED on Windows.
+
+NEVER assume message boundaries in pipe reads — implement a length-prefix framing protocol.
+
+NEVER use WebSocket as a fallback 'just in case' — commit to the pipe architecture.
+
+Architecture Mistakes
+
+Do not start cross-platform work before Phase 1 is proven on Windows.
+
+Do not design the plugin registry as a global singleton — it creates testing nightmares.
+
+Do not skip the benchmark in Phase 1 — it validates the entire architectural bet.
+
+Do not let plugin authors allocate VelaValue themselves — host must own all memory.
+
+9. One-Paragraph Pitch
+
+"Vela is a desktop framework under 3MB that starts in 80ms. Plugins are native shared libraries — write them in C, C++, Rust, Zig, or Go, and they load directly into the host process with no WebSocket roundtrips. A TypeScript client with auto-generated types for every plugin. Windows-first, genuinely cross-platform. The plugin ecosystem nobody else built."
+
+10. Next Action Items
+
+Finalize and freeze vela_plugin.h — this is Step 0.
+
+Write the named pipe benchmark (C++, no deps, Windows-only).
+
+Compare benchmark results vs a local WebSocket server.
+
+If benchmark passes: scaffold CMakeLists.txt and folder structure.
+
+Build Phase 1 MVP: pipe server + WebView2 + one JSON round trip.
+
+The AI Prompt document (Document 2) contains a complete prompt you can paste into any AI assistant to get a working Phase 1 prototype scaffolded rapidly.
