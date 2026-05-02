@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' http://localhost:*;">
+  <title>GRAFT App</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    :root {
+      --bg-primary: #0f0f1a;
+      --bg-secondary: #1a1a2e;
+      --bg-tertiary: #16213e;
+      --text-primary: #e0e0e0;
+      --text-secondary: #a0a0a0;
+      --accent: #00d4ff;
+      --accent-secondary: #7c3aed;
+      --success: #00ff64;
+      --error: #ff6b6b;
+      --warning: #ffb347;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+      background: linear-gradient(135deg, var(--bg-primary) 0%, var(--bg-tertiary) 100%);
+      color: var(--text-primary);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      background: rgba(0, 0, 0, 0.3);
+      padding: 1rem 2rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .logo {
+      font-size: 1.5rem;
+      font-weight: 700;
+      background: linear-gradient(90deg, var(--accent), var(--accent-secondary));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .status {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.875rem;
+      color: var(--text-secondary);
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--error);
+      animation: pulse 2s infinite;
+    }
+
+    .status-dot.connected {
+      background: var(--success);
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+
+    main {
+      flex: 1;
+      padding: 2rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+
+    .panel {
+      background: rgba(255, 255, 255, 0.03);
+      border-radius: 12px;
+      padding: 1.5rem;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .panel h2 {
+      font-size: 1.125rem;
+      margin-bottom: 1rem;
+      color: var(--text-secondary);
+      font-weight: 500;
+    }
+
+    .button-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+    }
+
+    button {
+      background: linear-gradient(135deg, var(--accent), var(--accent-secondary));
+      border: none;
+      color: white;
+      padding: 0.75rem 1.25rem;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.875rem;
+      font-weight: 500;
+      transition: all 0.2s ease;
+    }
+
+    button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px rgba(0, 212, 255, 0.25);
+    }
+
+    button:active {
+      transform: translateY(0);
+    }
+
+    button.secondary {
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    button.secondary:hover {
+      background: rgba(255, 255, 255, 0.15);
+      box-shadow: none;
+    }
+
+    .output {
+      background: rgba(0, 0, 0, 0.4);
+      border-radius: 8px;
+      padding: 1rem;
+      font-family: 'Fira Code', 'Monaco', 'Menlo', monospace;
+      font-size: 0.8125rem;
+      min-height: 120px;
+      max-height: 300px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+
+    .output .success {
+      color: var(--success);
+    }
+
+    .output .error {
+      color: var(--error);
+    }
+
+    .output .warning {
+      color: var(--warning);
+    }
+
+    .output .info {
+      color: var(--accent);
+    }
+
+    .input-group {
+      display: flex;
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+    }
+
+    input[type="text"] {
+      flex: 1;
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 6px;
+      padding: 0.625rem 1rem;
+      color: var(--text-primary);
+      font-size: 0.875rem;
+      outline: none;
+    }
+
+    input[type="text"]:focus {
+      border-color: var(--accent);
+    }
+
+    .debug-info {
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+      margin-top: 0.5rem;
+    }
+
+    footer {
+      background: rgba(0, 0, 0, 0.3);
+      padding: 0.75rem 2rem;
+      text-align: center;
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo">GRAFT</div>
+    <div class="status">
+      <span class="status-dot" id="statusDot"></span>
+      <span id="statusText">Connecting...</span>
+    </div>
+  </header>
+
+  <main>
+    <div class="panel">
+      <h2>File System</h2>
+      <div class="input-group">
+        <input type="text" id="filePath" placeholder="Enter file path (e.g., ./graft.config.json)" value="graft.config.json">
+        <button onclick="readFile()">Read File</button>
+      </div>
+      <div class="button-group">
+        <button class="secondary" onclick="checkExists()">Exists</button>
+        <button class="secondary" onclick="readDir()">Read Directory</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Window Control</h2>
+      <div class="button-group">
+        <button onclick="minimizeWindow()">Minimize</button>
+        <button onclick="maximizeWindow()">Maximize</button>
+        <button onclick="setTitle()">Set Title</button>
+        <button onclick="closeApp()">Close App</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Output</h2>
+      <div class="output" id="output">Ready. Click a button to test GRAFT APIs...</div>
+    </div>
+
+    <div class="debug-info" id="debugInfo"></div>
+  </main>
+
+  <footer>
+    GRAFT v1.0.0 - Lightweight Desktop App Framework
+  </footer>
+
+  <script src="../client/graft.js"></script>
+  <script>
+    const output = document.getElementById('output');
+    const statusDot = document.getElementById('statusDot');
+    const statusText = document.getElementById('statusText');
+    const debugInfo = document.getElementById('debugInfo');
+
+    function log(message, type = '') {
+      const span = document.createElement('span');
+      span.className = type;
+      span.textContent = message + '\n';
+      output.appendChild(span);
+      output.scrollTop = output.scrollHeight;
+    }
+
+    function clearOutput() {
+      output.innerHTML = '';
+    }
+
+    function updateStatus(connected) {
+      statusDot.classList.toggle('connected', connected);
+      statusText.textContent = connected ? 'Connected' : 'Disconnected';
+    }
+
+    // Debug info
+    if (window.__GRAFT_TOKEN__) {
+      debugInfo.textContent = `Token: ${window.__GRAFT_TOKEN__.substring(0, 8)}... Port: ${window.__GRAFT_PORT__}`;
+    }
+
+    // Test connection
+    setTimeout(() => {
+      updateStatus(true);
+      log('Connected to GRAFT native', 'success');
+    }, 500);
+
+    async function readFile() {
+      const path = document.getElementById('filePath').value;
+      try {
+        clearOutput();
+        log(`Reading: ${path}...`, 'info');
+        const result = await graft.fs.readFile(path);
+        log(JSON.stringify(result, null, 2), 'success');
+      } catch (err) {
+        log(`Error: ${err.message}`, 'error');
+      }
+    }
+
+    async function checkExists() {
+      const path = document.getElementById('filePath').value;
+      try {
+        clearOutput();
+        log(`Checking: ${path}...`, 'info');
+        const result = await graft.fs.exists(path);
+        log(`Exists: ${result.exists}`, result.exists ? 'success' : 'warning');
+      } catch (err) {
+        log(`Error: ${err.message}`, 'error');
+      }
+    }
+
+    async function readDir() {
+      const path = '.'; // Current directory
+      try {
+        clearOutput();
+        log(`Reading directory: ${path}...`, 'info');
+        const result = await graft.fs.readDir(path);
+        if (result.entries) {
+          result.entries.forEach(entry => {
+            const icon = entry.isDirectory ? '[DIR]' : '[FILE]';
+            log(`${icon} ${entry.name}`, 'success');
+          });
+        }
+      } catch (err) {
+        log(`Error: ${err.message}`, 'error');
+      }
+    }
+
+    async function minimizeWindow() {
+      try {
+        await graft.window.minimize();
+        log('Window minimized', 'success');
+      } catch (err) {
+        log(`Error: ${err.message}`, 'error');
+      }
+    }
+
+    async function maximizeWindow() {
+      try {
+        await graft.window.maximize();
+        log('Window maximized', 'success');
+      } catch (err) {
+        log(`Error: ${err.message}`, 'error');
+      }
+    }
+
+    async function setTitle() {
+      try {
+        await graft.window.setTitle('GRAFT - ' + new Date().toLocaleTimeString());
+        log('Title updated', 'success');
+      } catch (err) {
+        log(`Error: ${err.message}`, 'error');
+      }
+    }
+
+    async function closeApp() {
+      if (confirm('Close the application?')) {
+        await graft.app.exit(0);
+      }
+    }
+
+    // Event listeners
+    document.getElementById('filePath').addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') readFile();
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+{
+  "applicationId": "com.graft.app",
+  "version": "1.0.0",
+  "startUrl": "app/index.html",
+  "window": {
+    "title": "GRAFT App",
+    "width": 1200,
+    "height": 800,
+    "minWidth": 400,
+    "minHeight": 300,
+    "resizable": true,
+    "fullScreen": false
+  },
+  "plugins": []
+}
