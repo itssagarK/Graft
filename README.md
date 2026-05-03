@@ -1,119 +1,466 @@
-# 🌳 GRAFT: High-Performance Desktop Framework
+# GRAFT: Lightweight, Plugin-First Desktop Framework
 
-**Graft** is a lightweight, plugin-first desktop application framework designed for speed and efficiency. It allows developers to "graft" native capabilities onto web-based frontends through a powerful C++ core and a native DLL-based plugin system.
-
----
-
-## 🔥 Key Features
-
-- **🚀 Sub-Millisecond IPC**: Uses a high-performance native bridge (`postMessage`) for near-zero latency communication between JavaScript and C++.
-- **🔌 Native DLL Plugin Architecture**: Extend the framework with C++, Rust, Zig, Go, or any language that supports a C ABI.
-- **📦 Ultra-Lightweight**: Production binaries are significantly smaller than Electron (typically < 3MB).
-- **🔋 Built-in Native APIs**:
-  - **graft-fs**: High-speed filesystem access.
-  - **graft-os**: Platform and environment utilities.
-  - **graft-clipboard**: System clipboard integration.
-- **🛡️ Secure by Design**: Token-based IPC validation and origin-restricted API access.
-- **📜 TypeScript SDK**: Fully typed client library for a seamless developer experience.
-- **🌐 Modern Rendering**: Leverages Microsoft Edge WebView2 (Evergreen) for the latest web standards.
-- **🏗️ Modular Core**: A clean C++17 core that handles windowing, lifecycle, and plugin routing.
-- **🔄 Dynamic Hot-Reload**: Support for reloading native plugins without restarting the host application (Development mode).
-- **🎨 Visual Fidelity**: Seamless integration of web-based UIs with native OS windowing.
+<p align="center">
+  <strong>A high-performance desktop application framework that loads native DLL plugins directly into the host process</strong>
+</p>
 
 ---
 
-## 🛠️ Installation & Setup
+## Overview
+
+Graft is a Windows-first, lightweight desktop framework (under 3MB binary, ~80ms startup) that lets developers build cross-platform apps using web technologies (HTML, CSS, JavaScript) while calling native OS capabilities through a first-class plugin system.
+
+Unlike Electron (too heavy, bundles Chrome) or Neutralinojs (plugin system is an afterthought), Graft's core design decision is: **plugins are native shared libraries (.dll/.so/.dylib) loaded directly into the host process**.
+
+**Any language with a C ABI can write a plugin:** C, C++, Rust, Zig, Go (via CGo), D, etc.
+
+---
+
+## Why Graft?
+
+| Feature | Graft | Electron | Neutralinojs | Tauri |
+|---------|-------|----------|---------------|-------|
+| Binary Size | ~2MB | ~150MB | ~2MB | ~3MB |
+| Startup Time | ~80ms | 2-3s | ~200ms | ~150ms |
+| Plugin System | Any lang DLL | npm packages | Weak | Rust only |
+| IPC Speed | Named Pipes | WebSocket | WebSocket | Rust commands |
+| Uses OS WebView | Yes (WebView2) | Bundles Chromium | Yes | WebView2 |
+
+---
+
+## Architecture
+
+### Core Components
+
+```
+graft/
+├── core/                    # Entry point, lifecycle, settings, logging
+├── ipc/                     # Named pipe server, JSON routing
+├── plugins/                 # Plugin loader, registry, hot-reload, sandbox
+├── webview/                 # WebView2 window + WindowManager
+├── auth/                    # Token generation, permissions
+├── sdk/                     # graft_plugin.h (the ABI)
+├── client/                  # graft.js (JavaScript client)
+├── plugins_builtin/         # Built-in plugins (fs, os, clipboard, dialog)
+└── app/                     # Your web app content
+```
+
+### How IPC Works
+
+1. JS calls: `await graft.fs.readFile({ path: 'data.bin' })`
+2. graft.js serializes to JSON and sends via WebView message or HTTP POST
+3. Router validates token, checks permissions
+4. Registry looks up handler -> function pointer in plugin DLL
+5. Plugin executes, returns JSON result
+6. Promise resolves with result
+
+---
+
+## Installation
 
 ### Prerequisites
-To build and run Graft, you will need:
-- **Windows 10 or 11**
-- **Visual Studio 2022** (with "Desktop development with C++" workload)
+
+- **Windows 10 or 11** (64-bit)
+- **Visual Studio 2022** with "Desktop development with C++" workload
 - **CMake 3.20+**
-- **WebView2 Runtime** (Standard on modern Windows)
+- **WebView2 Runtime** (pre-installed on Windows 10 1803+ and Windows 11)
 
-### Build Instructions
-1. Clone this repository.
-2. Open a terminal in the project folder.
-3. Run the following:
-   ```powershell
-   mkdir build
-   cd build
-   cmake ..
-   cmake --build . --config Release
-   ```
-4. The executable `graft.exe` and the native plugins will be located in the `bin/` directory.
+### Building
 
----
+```powershell
+# Clone the repository
+git clone https://github.com/your-repo/graft.git
+cd graft/graft
 
-## 📖 Developer Guide
+# Create build directory
+mkdir build
+cd build
 
-### 1. How the App Works
-Graft loads your web content into a native window and injects a global `graft` object into the browser environment.
+# Configure with CMake
+cmake .. -G "Visual Studio 17 2022" -A x64
 
-### 2. Using Built-in APIs
+# Build
+cmake --build . --config Release
 
-#### **File System (`graft.fs`)**
-```javascript
-// Read a file's content
-const result = await graft.fs.readFile('data.txt');
-console.log(result.content);
-
-// List directory contents
-const files = await graft.fs.readDir('./docs');
-```
-
-#### **Operating System (`graft.os`)**
-```javascript
-const platform = await graft.os.getPlatform(); // "windows"
-const arch = await graft.os.getArch();         // "x64"
-```
-
-#### **Clipboard (`graft.clipboard`)**
-```javascript
-await graft.clipboard.writeText('Hello from Graft!');
-const text = await graft.clipboard.readText();
-```
-
-### 3. Creating Custom Native Plugins
-Graft plugins load directly into the host process for maximum performance.
-
-**Example Plugin (`hello_plugin.cpp`):**
-```cpp
-#include "sdk/graft_plugin.h"
-
-extern "C" {
-    void graft_plugin_init(GraftContext* ctx) {
-        ctx->log(GRAFT_LOG_INFO, "Graft Plugin Loaded!");
-    }
-
-    GraftValue graft_plugin_call(const char* method, const char* json_args) {
-        return { "{\"message\": \"Welcome to the Native side!\"}" };
-    }
-
-    void graft_plugin_shutdown() {}
-}
+# Output is in bin/ directory
 ```
 
 ---
 
-## ⚙️ Configuration
-The framework is configured via `graft.config.json`:
+## Quick Start
+
+### 1. Run the Demo App
+
+After building, run `bin/graft.exe` — it will open a demo window with working examples of all built-in APIs.
+
+### 2. Configure Your App
+
+Edit `graft.config.json`:
 
 ```json
 {
   "applicationId": "com.mycompany.myapp",
+  "version": "1.0.0",
+  "startUrl": "app/index.html",
+  "httpPort": 0,
   "window": {
-    "title": "Graft App",
-    "width": 1024,
-    "height": 768
+    "title": "My Graft App",
+    "width": 1200,
+    "height": 800,
+    "minWidth": 400,
+    "minHeight": 300,
+    "resizable": true,
+    "center": true
   },
-  "plugins": [
-    { "name": "fs", "path": "plugins/graft-fs.dll" }
-  ]
+  "plugins": [],
+  "permissions": {
+    "fs": ["read", "write"],
+    "os": ["read"],
+    "clipboard": ["*"],
+    "dialog": ["*"],
+    "window": ["*"]
+  }
+}
+```
+
+### 3. Add Your Web Content
+
+Place your HTML/CSS/JS files in the `app/` folder. They will be served from `http://127.0.0.1:<port>/`.
+
+---
+
+## JavaScript API
+
+The global `graft` object provides access to all built-in APIs:
+
+### File System (`graft.fs`)
+
+```javascript
+// Read file
+const result = await graft.fs.readFile('config.json');
+console.log(result.content);
+
+// Write file
+await graft.fs.writeFile('output.txt', 'Hello world!');
+
+// Check existence
+const exists = await graft.fs.exists('data.txt');
+
+// List directory
+const dir = await graft.fs.readDir('./my-folder');
+
+// Create directory
+await graft.fs.createDir('./new-folder');
+
+// Delete file
+await graft.fs.deleteFile('old.txt');
+
+// Delete directory
+await graft.fs.deleteDir('./folder');
+
+// Copy file
+await graft.fs.copyFile('src.txt', 'dest.txt');
+
+// Get file stats
+const stats = await graft.fs.getStats('file.txt');
+```
+
+### Operating System (`graft.os`)
+
+```javascript
+const platform = await graft.os.getPlatform();    // "windows"
+const arch = await graft.os.getArch();             // "x64"
+const home = await graft.os.getHomeDir();         // "C:\\Users\\..."
+const temp = await graft.os.getTempDir();         // "C:\\Users\\...\\AppData\\Local\\Temp"
+const hostname = await graft.os.getHostname();   // "DESKTOP-ABC123"
+const env = await graft.os.getEnv('PATH');        // Get environment variable
+await graft.os.setEnv('MY_VAR', 'value');         // Set environment variable
+```
+
+### Clipboard (`graft.clipboard`)
+
+```javascript
+await graft.clipboard.writeText('Copy this!');
+const text = await graft.clipboard.readText();
+const has = await graft.clipboard.hasText();
+```
+
+### Dialogs (`graft.dialog`)
+
+```javascript
+// Open file dialog
+const file = await graft.dialog.openFile({
+    title: 'Select a file',
+    filters: [
+        { name: 'Text Files', extensions: ['txt', 'md'] },
+        { name: 'Images', extensions: ['png', 'jpg'] }
+    ]
+});
+
+// Open folder dialog
+const folder = await graft.dialog.openFolder({
+    title: 'Select a folder'
+});
+
+// Save file dialog
+const save = await graft.dialog.saveFile({
+    title: 'Save as',
+    filters: [{ name: 'Text Files', extensions: ['txt'] }]
+});
+
+// Show message box
+const result = await graft.dialog.showMessage({
+    title: 'Confirm',
+    message: 'Are you sure?',
+    type: 'question'  // info, warning, error, question
+});
+```
+
+### Window (`graft.window`)
+
+```javascript
+await graft.window.setTitle('My Window Title');
+await graft.window.setSize(1024, 768);
+const size = await graft.window.getSize();
+await graft.window.setPosition(100, 100);
+const pos = await graft.window.getPosition();
+await graft.window.setFullscreen(true);
+await graft.window.minimize();
+await graft.window.maximize();
+await graft.window.unmaximize();
+await graft.window.close();
+await graft.window.setAlwaysOnTop(true);
+```
+
+### App (`graft.app`)
+
+```javascript
+await graft.app.exit(0);
+const version = await graft.app.getVersion();
+const name = await graft.app.getName();
+```
+
+---
+
+## Creating Custom Plugins
+
+### The Plugin ABI
+
+Graft plugins export exactly two symbols:
+
+```c
+// graft_plugin.h — The only header plugin authors need to include
+#include <stdint.h>
+
+#define GRAFT_ABI_VERSION 1
+
+typedef struct GraftValue {
+    const char* json;   // All data is JSON strings for simplicity
+} GraftValue;
+
+typedef struct GraftContext {
+    int abi_version;
+    void (*emit_event)(const char* event_name, const char* json_payload);
+    void (*log)(int level, const char* message);
+    const char* (*get_config)(const char* key);
+} GraftContext;
+
+#define GRAFT_LOG_DEBUG 0
+#define GRAFT_LOG_INFO  1
+#define GRAFT_LOG_WARN  2
+#define GRAFT_LOG_ERROR 3
+
+// Every plugin exports these two functions:
+void graft_plugin_init(GraftContext* ctx);
+GraftValue graft_plugin_call(const char* method, const char* json_args);
+void graft_plugin_shutdown(void);
+```
+
+### Example: C++ Plugin
+
+```cpp
+// my_plugin.cpp
+#include "sdk/graft_plugin.h"
+#include <nlohmann/json.hpp>
+#include <cstring>
+
+using json = nlohmann::json;
+
+static GraftContext* g_ctx = nullptr;
+
+static GraftValue make_result(const json& j) {
+    thread_local std::string buffer;
+    buffer = j.dump();
+    return { buffer.c_str() };
+}
+
+extern "C" {
+    void graft_plugin_init(GraftContext* ctx) {
+        g_ctx = ctx;
+        if (g_ctx) {
+            g_ctx->log(GRAFT_LOG_INFO, "my_plugin initialized");
+        }
+    }
+
+    GraftValue graft_plugin_call(const char* method, const char* json_args) {
+        std::string m(method);
+        json args;
+        try {
+            args = json::parse(json_args);
+        } catch (...) {
+            return make_result({{"error", "Invalid JSON"}});
+        }
+
+        if (m == "myPlugin.greet") {
+            std::string name = args.value("name", "World");
+            return make_result({{"message", "Hello, " + name + "!"}});
+        }
+
+        return make_result({{"error", "Unknown method: " + m}});
+    }
+
+    void graft_plugin_shutdown() {
+        if (g_ctx) {
+            g_ctx->log(GRAFT_LOG_INFO, "my_plugin shutting down");
+        }
+    }
+}
+```
+
+### Using Plugins from JavaScript
+
+```javascript
+// Access any loaded plugin via graft.plugins
+const result = await graft.plugins.myPlugin.greet({ name: "Alice" });
+console.log(result.message);  // "Hello, Alice!"
+```
+
+---
+
+## Configuration Reference
+
+### graft.config.json
+
+| Field | Type | Description | Default |
+|-------|------|-------------|---------|
+| `applicationId` | string | Unique app identifier | `com.graft.app` |
+| `version` | string | App version | `1.0.0` |
+| `startUrl` | string | Entry HTML file | `app/index.html` |
+| `httpPort` | int | HTTP server port (0 = auto) | `0` |
+| `devMode` | bool | Enable hot-reload | `false` |
+| `window.title` | string | Window title | `Graft App` |
+| `window.width` | int | Initial width | `1200` |
+| `window.height` | int | Initial height | `800` |
+| `window.minWidth` | int | Minimum width | `400` |
+| `window.minHeight` | int | Minimum height | `300` |
+| `window.resizable` | bool | Allow resize | `true` |
+| `window.fullScreen` | bool | Start fullscreen | `false` |
+| `window.center` | bool | Center on screen | `true` |
+| `window.alwaysOnTop` | bool | Always on top | `false` |
+| `plugins` | array | External plugins | `[]` |
+| `permissions` | object | API permissions | see below |
+
+### Default Permissions
+
+```json
+{
+  "permissions": {
+    "fs": ["read", "write"],
+    "os": ["read", "execute"],
+    "clipboard": ["*"],
+    "dialog": ["*"],
+    "window": ["*"]
+  }
 }
 ```
 
 ---
 
-## 📄 License
-This project is licensed under the MIT License.
+## Security
+
+- **Token-based IPC**: Every request must include a cryptographically generated token injected at startup.
+- **Path traversal protection**: Built-in fs plugin blocks `..` escapes.
+- **CORS restrictions**: HTTP server only binds to localhost.
+- **Permission system**: Each plugin method checks permissions before execution.
+
+---
+
+## Events
+
+Listen for window events:
+
+```javascript
+graft.on('windowClose', () => {
+    console.log('Window is closing!');
+});
+
+graft.on('windowResize', (data) => {
+    console.log(`New size: ${data.width}x${data.height}`);
+});
+
+graft.on('windowFocus', () => {
+    console.log('Window gained focus');
+});
+```
+
+Available events: `windowClose`, `windowFocus`, `windowBlur`, `windowFullscreenEnter`, `windowFullscreenExit`, `windowMinimize`, `windowRestore`, `windowShow`, `windowHide`, `windowMaximize`, `windowResize`, `windowMove`
+
+---
+
+## Development
+
+### Hot Reload
+
+In dev mode, changes to plugin DLLs in the `plugins/` folder trigger automatic reload without restarting the app.
+
+### Debugging
+
+Enable remote debugging in config:
+
+```json
+{
+  "security": {
+    "enableRemoteDebugging": true
+  }
+}
+```
+
+Then access `http://127.0.0.1:<port>/devtools` in Edge.
+
+---
+
+## Building for Release
+
+The GitHub Actions workflow (`release.yml`) builds and packages the app:
+
+```powershell
+# Build locally
+cmake .. -G "Visual Studio 17 2022" -A x64
+cmake --build . --config Release
+
+# Output structure:
+# bin/
+#   graft.exe           # Main executable
+#   app/                # Web content
+#   client/             # JS client
+#   graft.config.json   # Config
+#   plugins/            # Built-in plugins
+#       graft-fs.dll
+#       graft-os.dll
+#       graft-clipboard.dll
+#       graft-dialog.dll
+```
+
+---
+
+## License
+
+MIT License — see LICENSE file.
+
+---
+
+## Credits
+
+- WebView2: Microsoft
+- JSON: nlohmann/json
+- Logging: easylogging++
