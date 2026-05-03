@@ -17,7 +17,7 @@ namespace graft {
 namespace ipc {
 
 PipeServer::PipeServer(const std::string& pipe_name)
-    : pipe_name_(pipe_name), server_pipe_(INVALID_HANDLE_VALUE),
+    : pipe_name_(pipe_name),
       stop_event_(nullptr), accept_thread_(nullptr), running_(false) {
 }
 
