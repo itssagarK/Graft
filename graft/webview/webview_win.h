@@ -4,6 +4,7 @@
 #include <string>
 #include <memory>
 #include <functional>
+#include <vector>
 #include <windows.h>
 
 interface ICoreWebView2;
@@ -12,29 +13,58 @@ interface ICoreWebView2Environment;
 
 namespace graft {
 
-void PostQuitMessage(int code);
-
+/**
+ * @brief WebView2-backed native window for the Graft framework.
+ *
+ * Creates a Win32 window, initializes WebView2 COM objects,
+ * sets up the IPC bridge, and integrates with WindowManager
+ * for comprehensive window state management.
+ */
 class WebView {
 public:
     using EventCallback = std::function<void(const std::string&, const std::string&)>;
-
     using MessageHandler = std::function<std::string(const std::string&)>;
 
     WebView(const std::string& title, int width, int height);
     ~WebView();
 
+    /// Initialize the Win32 window + WebView2. Returns false on failure.
     bool initialize();
+
+    /// Navigate the webview to a URL
     void navigate(const std::string& url);
+
+    /// Inject JavaScript to execute on every page load
     void inject_script(const std::string& script);
+
+    /// Dispatch a custom event to the frontend
     void emit_event(const std::string& name, const std::string& json);
+
+    /// Execute arbitrary JavaScript in the webview
+    void execute_script(const std::string& js);
+
+    /// Set callback for when WebView2 is ready
     void set_webview_created_callback(std::function<void(ICoreWebView2*)> callback);
-    void set_event_callback(EventCallback cb);
+
+    /// Set handler for messages received from the frontend
     void set_message_handler(MessageHandler handler);
 
+    /// Get the native window handle
+    HWND get_hwnd() const { return window_; }
+
+    /// Get the WebView2 interface
+    ICoreWebView2* get_webview() const { return webview_; }
+
+    /// Get the WebView2 controller
+    ICoreWebView2Controller* get_controller() const { return controller_; }
+
+    /// Run the Win32 message loop (blocks until WM_QUIT)
     int run();
 
 private:
+    static LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
     void setup_message_handler();
+    void resize_webview();
 
     std::string title_;
     int width_;
@@ -45,6 +75,12 @@ private:
     EventCallback event_callback_;
     MessageHandler message_handler_;
     std::function<void(ICoreWebView2*)> webview_created_callback_;
+
+    // Queued actions before WebView is ready
+    std::string pending_url_;
+    std::vector<std::string> pending_scripts_;
 };
 
 } // namespace graft
+
+#endif // GRAFT_WEBVIEW_WIN_H

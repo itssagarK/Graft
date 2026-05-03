@@ -64,6 +64,7 @@ set(IPC_SOURCES
 # WebView sources
 set(WEBVIEW_SOURCES
   webview/webview_win.cpp
+  webview/window_manager.cpp
 )
 
 # Plugin system sources

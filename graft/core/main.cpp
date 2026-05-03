@@ -7,6 +7,7 @@
 #include "ipc/pipe_server.h"
 #include "ipc/message.h"
 #include "webview/webview_win.h"
+#include "webview/window_manager.h"
 #include "plugins/loader.h"
 #include "plugins/sandbox.h"
 #include "plugins/hot_reload.h"
@@ -366,40 +367,30 @@ int main(int argc, char* argv[]) {
     graft::WebView webview(config.window.title, config.window.width, config.window.height);
     g_webview = &webview;
 
-    // Register real window handlers that actually do something
+    // Register window handlers using WindowManager
     g_router->register_handler("window.setTitle", [](const std::string& args) -> std::string {
         try {
             auto j = nlohmann::json::parse(args);
             std::string title = j.value("title", "");
-            if (g_webview && !title.empty()) {
-                // Set the Win32 window title
-                HWND hwnd = FindWindowW(L"GraftWindow", nullptr);
-                if (hwnd) {
-                    SetWindowTextW(hwnd, graft::helpers::utf8_to_wide(title).c_str());
-                }
-            }
+            if (!title.empty()) graft::WindowManager::instance().setTitle(title);
             return "{\"ok\":true}";
         } catch (...) { return "{\"ok\":true}"; }
     });
     g_router->register_handler("window.minimize", [](const std::string& args) -> std::string {
-        HWND hwnd = FindWindowW(L"GraftWindow", nullptr);
-        if (hwnd) ShowWindow(hwnd, SW_MINIMIZE);
+        graft::WindowManager::instance().minimize();
         return "{\"ok\":true}";
     });
     g_router->register_handler("window.maximize", [](const std::string& args) -> std::string {
-        HWND hwnd = FindWindowW(L"GraftWindow", nullptr);
-        if (hwnd) ShowWindow(hwnd, SW_MAXIMIZE);
+        graft::WindowManager::instance().maximize();
         return "{\"ok\":true}";
     });
     g_router->register_handler("window.unmaximize", [](const std::string& args) -> std::string {
-        HWND hwnd = FindWindowW(L"GraftWindow", nullptr);
-        if (hwnd) ShowWindow(hwnd, SW_RESTORE);
+        graft::WindowManager::instance().unmaximize();
         return "{\"ok\":true}";
     });
     g_router->register_handler("window.close", [](const std::string& args) -> std::string {
         g_running.store(false);
-        HWND hwnd = FindWindowW(L"GraftWindow", nullptr);
-        if (hwnd) PostMessageW(hwnd, WM_CLOSE, 0, 0);
+        graft::WindowManager::instance().close();
         return "{\"ok\":true}";
     });
     g_router->register_handler("window.setSize", [](const std::string& args) -> std::string {
@@ -407,72 +398,42 @@ int main(int argc, char* argv[]) {
             auto j = nlohmann::json::parse(args);
             int w = j.value("width", 0);
             int h = j.value("height", 0);
-            HWND hwnd = FindWindowW(L"GraftWindow", nullptr);
-            if (hwnd && w > 0 && h > 0) {
-                SetWindowPos(hwnd, nullptr, 0, 0, w, h, SWP_NOMOVE | SWP_NOZORDER);
-            }
+            if (w > 0 && h > 0) graft::WindowManager::instance().setSize(w, h);
             return "{\"ok\":true}";
         } catch (...) { return "{\"ok\":true}"; }
     });
     g_router->register_handler("window.getSize", [](const std::string& args) -> std::string {
-        HWND hwnd = FindWindowW(L"GraftWindow", nullptr);
-        if (hwnd) {
-            RECT rect;
-            GetWindowRect(hwnd, &rect);
-            nlohmann::json j = {
-                {"width", rect.right - rect.left},
-                {"height", rect.bottom - rect.top}
-            };
-            return j.dump();
-        }
-        return "{\"width\":0,\"height\":0}";
+        int w = 0, h = 0;
+        graft::WindowManager::instance().getSize(w, h);
+        nlohmann::json j = {{"width", w}, {"height", h}};
+        return j.dump();
     });
     g_router->register_handler("window.setPosition", [](const std::string& args) -> std::string {
         try {
             auto j = nlohmann::json::parse(args);
             int x = j.value("x", 0);
             int y = j.value("y", 0);
-            HWND hwnd = FindWindowW(L"GraftWindow", nullptr);
-            if (hwnd) {
-                SetWindowPos(hwnd, nullptr, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER);
-            }
+            graft::WindowManager::instance().setPosition(x, y);
             return "{\"ok\":true}";
         } catch (...) { return "{\"ok\":true}"; }
     });
     g_router->register_handler("window.getPosition", [](const std::string& args) -> std::string {
-        HWND hwnd = FindWindowW(L"GraftWindow", nullptr);
-        if (hwnd) {
-            RECT rect;
-            GetWindowRect(hwnd, &rect);
-            nlohmann::json j = {{"x", rect.left}, {"y", rect.top}};
-            return j.dump();
-        }
-        return "{\"x\":0,\"y\":0}";
+        int x = 0, y = 0;
+        graft::WindowManager::instance().getPosition(x, y);
+        nlohmann::json j = {{"x", x}, {"y", y}};
+        return j.dump();
     });
     g_router->register_handler("window.setFullscreen", [](const std::string& args) -> std::string {
         try {
             auto j = nlohmann::json::parse(args);
             bool fs = j.value("fullscreen", false);
-            HWND hwnd = FindWindowW(L"GraftWindow", nullptr);
-            if (hwnd) {
-                if (fs) {
-                    // Remove window border and maximize
-                    LONG style = GetWindowLong(hwnd, GWL_STYLE);
-                    SetWindowLong(hwnd, GWL_STYLE, style & ~WS_OVERLAPPEDWINDOW);
-                    ShowWindow(hwnd, SW_MAXIMIZE);
-                } else {
-                    LONG style = GetWindowLong(hwnd, GWL_STYLE);
-                    SetWindowLong(hwnd, GWL_STYLE, style | WS_OVERLAPPEDWINDOW);
-                    ShowWindow(hwnd, SW_RESTORE);
-                }
-            }
+            graft::WindowManager::instance().setFullscreen(fs);
             return "{\"ok\":true}";
         } catch (...) { return "{\"ok\":true}"; }
     });
     g_router->register_handler("app.exit", [](const std::string& args) -> std::string {
         g_running.store(false);
-        HWND hwnd = FindWindowW(L"GraftWindow", nullptr);
-        if (hwnd) PostMessageW(hwnd, WM_CLOSE, 0, 0);
+        graft::WindowManager::instance().close();
         return "{\"ok\":true}";
     });
     g_router->register_handler("app.getVersion", [&config](const std::string& args) -> std::string {
@@ -527,6 +488,12 @@ int main(int argc, char* argv[]) {
     webview.set_message_handler([](const std::string& msg) {
         return g_router->handle_request(msg);
     });
+
+    // Inject initialization variables securely
+    std::string init_script = "window.__GRAFT_TOKEN__='" + g_token + "'; "
+                              "window.__GRAFT_PIPE__='" + g_pipe_name + "'; "
+                              "window.__GRAFT_PORT__=" + std::to_string(http_port) + ";";
+    webview.inject_script(init_script);
 
     if (!webview.initialize()) {
         GRAFT_LOG_ERROR("Failed to initialize WebView2");
