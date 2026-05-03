@@ -1,6 +1,8 @@
 #include "router.h"
 #include "message.h"
 #include "../plugins/registry.h"
+#include "../auth/permission.h"
+#include "../core/errors.h"
 #include <nlohmann/json.hpp>
 #include <iostream>
 
@@ -30,30 +32,39 @@ std::string Router::handle_request(const std::string& json_request) {
     try {
         Message req = Message::parse(json_request);
 
+        // Validate token
         if (req.token != token_) {
-            Response resp{req.id, false, "", "Invalid token"};
-            return resp.to_json();
+            return GraftError::make_json(ErrorCode::GE_RT_INVTOKN, "Invalid authentication token");
+        }
+
+        // Check permissions
+        if (!auth::PermissionManager::instance().is_allowed(req.method)) {
+            return GraftError::make_json(ErrorCode::GE_RT_NOPERM,
+                "Permission denied for method: " + req.method);
         }
 
         std::string result = route(req.method, req.args);
         Response resp{req.id, true, result, ""};
         return resp.to_json();
+    } catch (const nlohmann::json::exception& e) {
+        return GraftError::make_json(ErrorCode::GE_RT_JSONERR,
+            std::string("JSON parse error: ") + e.what());
     } catch (const std::exception& e) {
-        Response resp{0, false, "", e.what()};
-        return resp.to_json();
+        return GraftError::make_json(ErrorCode::GE_RT_UNKNOWN, e.what());
     }
 }
 
 std::string Router::route(const std::string& method, const std::string& args) {
     auto handler = plugins::Registry::instance().get_handler(method);
     if (!handler) {
-        return "{\"error\": \"Method not found: " + method + "\"}";
+        return GraftError::make_json(ErrorCode::GE_RT_NOTFOUND,
+            "Method not found: " + method);
     }
 
     try {
         return handler(method, args);
     } catch (const std::exception& e) {
-        return "{\"error\": \"" + std::string(e.what()) + "\"}";
+        return GraftError::make_json(ErrorCode::GE_RT_UNKNOWN, e.what());
     }
 }
 

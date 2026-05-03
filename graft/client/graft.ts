@@ -1,18 +1,22 @@
 // GRAFT TypeScript Client Library
 //
-// Phase 1: Handshake
-// The window.__GRAFT_PIPE__ and window.__GRAFT_TOKEN__ are received via 
-// WebView2 postMessage during startup.
-// 
-// Phase 2: Communication
-// All subsequent API calls go over a native Win32 Named Pipe for
-// maximum performance (~0.4ms round-trip).
+// Communication Model:
+// - Primary: WebView2 postMessage bridge (~0.1ms round-trip)
+//   Used when running inside the native Graft window.
+//
+// - Fallback: HTTP POST to /api (~2-5ms round-trip)
+//   Used when running in a browser for development.
+//
+// The token and port are injected by the native host via
+// window.__GRAFT_TOKEN__ and window.__GRAFT_PORT__.
 
 declare global {
   interface Window {
     __GRAFT_TOKEN__: string;
     __GRAFT_PIPE__: string;
     __GRAFT_PORT__: number;
+    __GRAFT_IPC_RESPONSE__: (resp: GraftResponse) => void;
+    chrome?: { webview?: { postMessage: (msg: string) => void } };
   }
 }
 
@@ -70,26 +74,29 @@ class Graft extends EventEmitter {
   private token: string;
   private port: number;
   private id: number = 0;
-  private pending: Map<number, { resolve: Function; reject: Function }> = new Map();
-  private event_source: EventSource | null = null;
+  private pending: Map<number, { resolve: Function; reject: Function; timeout: ReturnType<typeof setTimeout> }> = new Map();
   private has_bridge: boolean = false;
+  private ready: boolean = false;
 
   constructor() {
     super();
     this.token = typeof window !== 'undefined' ? (window.__GRAFT_TOKEN__ || '') : '';
     this.port = typeof window !== 'undefined' ? (window.__GRAFT_PORT__ || 9876) : 9876;
-    this.has_bridge = typeof window !== 'undefined' && (window as any).chrome?.webview?.postMessage !== undefined;
-    this.setup_event_listeners();
+    this.has_bridge = typeof window !== 'undefined' &&
+      window.chrome?.webview?.postMessage !== undefined;
     this.setup_bridge();
+    this.setup_native_events();
+    this.ready = true;
   }
 
   private setup_bridge(): void {
     if (typeof window === 'undefined') return;
 
     // Listen for responses from native via the bridge
-    (window as any).__GRAFT_IPC_RESPONSE__ = (resp: GraftResponse) => {
+    window.__GRAFT_IPC_RESPONSE__ = (resp: GraftResponse) => {
       const pending = this.pending.get(resp.id);
       if (pending) {
+        clearTimeout(pending.timeout);
         this.pending.delete(resp.id);
         if (resp.ok) {
           pending.resolve(resp.data);
@@ -100,43 +107,29 @@ class Graft extends EventEmitter {
     };
   }
 
-  private setup_event_listeners(): void {
+  private setup_native_events(): void {
     if (typeof window === 'undefined') return;
 
-    // Listen for custom events from native
+    // Listen for custom events dispatched by the native host
     window.addEventListener('graft-event', ((e: CustomEvent) => {
-      this.emit(e.type, e.detail);
-    }) as EventListener);
-
-    // Alternative: poll for events via HTTP
-    this.poll_events();
-  }
-
-  private async poll_events(): Promise<void> {
-    while (true) {
-      try {
-        const response = await fetch(`http://localhost:${this.port}/api/events`, {
-          method: 'GET',
-          headers: { 'Authorization': `Bearer ${this.token}` }
-        });
-        if (response.ok) {
-          const events = await response.json();
-          events.forEach((evt: any) => {
-            this.emit(evt.name, evt.data);
-          });
-        }
-      } catch (e) {
-        // Ignore polling errors
+      if (e.detail && e.detail.name) {
+        this.emit(e.detail.name, e.detail.data);
       }
-      await new Promise(resolve => setTimeout(resolve, 1000));
-    }
+    }) as EventListener);
   }
 
   private async request(method: string, args: object = {}): Promise<any> {
     const id = ++this.id;
+    const REQUEST_TIMEOUT = 30000; // 30 second timeout
 
     return new Promise((resolve, reject) => {
-      this.pending.set(id, { resolve, reject });
+      // Set up timeout to prevent leaked promises
+      const timeout = setTimeout(() => {
+        this.pending.delete(id);
+        reject(new Error(`Request timeout: ${method}`));
+      }, REQUEST_TIMEOUT);
+
+      this.pending.set(id, { resolve, reject, timeout });
 
       const payload = {
         id,
@@ -146,16 +139,15 @@ class Graft extends EventEmitter {
       };
 
       if (this.has_bridge) {
-        (window as any).chrome.webview.postMessage(JSON.stringify(payload));
+        window.chrome!.webview!.postMessage(JSON.stringify(payload));
         return;
       }
 
       // Fallback to HTTP
-      fetch(`http://localhost:${this.port}/api`, {
+      fetch(`http://127.0.0.1:${this.port}/api`, {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${this.token}`
+          'Content-Type': 'application/json'
         },
         body: JSON.stringify(payload)
       })
@@ -168,6 +160,7 @@ class Graft extends EventEmitter {
         .then((resp: GraftResponse) => {
           const pending = this.pending.get(id);
           if (pending) {
+            clearTimeout(pending.timeout);
             this.pending.delete(id);
             if (resp.ok) {
               pending.resolve(resp.data);
@@ -179,6 +172,7 @@ class Graft extends EventEmitter {
         .catch(err => {
           const pending = this.pending.get(id);
           if (pending) {
+            clearTimeout(pending.timeout);
             this.pending.delete(id);
             pending.reject(err);
           }
@@ -213,7 +207,8 @@ class Graft extends EventEmitter {
       getPlatform: () => this.request('os.getPlatform', {}),
       getArch: () => this.request('os.getArch', {}),
       getHomeDir: () => this.request('os.getHomeDir', {}),
-      getTempDir: () => this.request('os.getTempDir', {})
+      getTempDir: () => this.request('os.getTempDir', {}),
+      getHostname: () => this.request('os.getHostname', {})
     };
   }
 
@@ -254,8 +249,7 @@ class Graft extends EventEmitter {
     return {
       readText: () => this.request('clipboard.readText', {}),
       writeText: (text: string) => this.request('clipboard.writeText', { text }),
-      readImage: () => this.request('clipboard.readImage', {}),
-      writeImage: (base64: string) => this.request('clipboard.writeImage', { base64 })
+      hasText: () => this.request('clipboard.hasText', {})
     };
   }
 
@@ -281,23 +275,22 @@ class Graft extends EventEmitter {
         title?: string;
         message: string;
         type?: 'info' | 'warning' | 'error' | 'question';
-        buttons?: string[];
       }) => this.request('dialog.showMessage', options),
       showConfirm: (message: string, type?: 'info' | 'warning' | 'error' | 'question') =>
         this.request('dialog.showConfirm', { message, type })
     };
   }
 
-  // Events - inherited from EventEmitter
-  on(event: string, cb: Function): void {
+  // Events
+  on(event: string, cb: EventHandler): void {
     super.on(event, cb);
   }
 
-  off(event: string, cb: Function): void {
+  off(event: string, cb: EventHandler): void {
     super.off(event, cb);
   }
 
-  once(event: string, cb: Function): void {
+  once(event: string, cb: EventHandler): void {
     const handler = (data: any) => {
       cb(data);
       this.off(event, handler);
@@ -305,7 +298,7 @@ class Graft extends EventEmitter {
     super.on(event, handler);
   }
 
-  // Plugin API - dynamically typed
+  // Plugin API - dynamically typed via Proxy
   get plugins() {
     return new Proxy(
       {},

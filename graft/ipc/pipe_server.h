@@ -26,15 +26,17 @@ public:
 private:
     void accept_loop();
     void handle_client(HANDLE pipe);
-    void read_message(HANDLE pipe, uint8_t* buffer, DWORD size);
 
     std::string pipe_name_;
-    HANDLE server_pipe_;
     HANDLE stop_event_;
     HANDLE accept_thread_;
     MessageHandler handler_;
     bool running_;
+    // Note: server_pipe_ removed — each client gets its own pipe handle
+    //       as a local variable in accept_loop() to prevent data races
 };
 
 } // namespace ipc
 } // namespace graft
+
+#endif

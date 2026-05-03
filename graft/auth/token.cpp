@@ -1,16 +1,18 @@
 #include "token.h"
 #include "../core/logger.h"
 #include <windows.h>
-#include <wincrypt.h>
+#include <bcrypt.h>
 #include <iomanip>
 #include <sstream>
+#include <random>
+#include <chrono>
 
-#pragma comment(lib, "advapi32.lib")
+#pragma comment(lib, "bcrypt.lib")
 
 namespace graft {
 namespace auth {
 
-TokenGenerator::TokenGenerator() : secret_("default-secret-key") {}
+TokenGenerator::TokenGenerator() : secret_("") {}
 
 TokenGenerator::TokenGenerator(const std::string& secret) : secret_(secret) {}
 
@@ -26,65 +28,82 @@ std::string TokenGenerator::bytes_to_hex(const uint8_t* bytes, size_t len) const
     return ss.str();
 }
 
-std::string TokenGenerator::compute_hmac(const std::string& data) const {
-    // Generate random data
-    std::string random_data;
-    random_data.reserve(32);
+std::string TokenGenerator::generate() {
+    // Generate 32 bytes of cryptographically secure random data
+    uint8_t random_bytes[32] = {};
+    NTSTATUS status = BCryptGenRandom(nullptr, random_bytes, sizeof(random_bytes),
+        BCRYPT_USE_SYSTEM_PREFERRED_RNG);
 
-    HCRYPTPROV prov = 0;
-    if (CryptAcquireContextW(&prov, nullptr, nullptr, PROV_RSA_FULL, 0)) {
-        std::vector<uint8_t> random(32);
-        if (CryptGenRandom(prov, 32, random.data())) {
-            random_data = std::string(random.begin(), random.end());
-        }
-        CryptReleaseContext(prov, 0);
-    }
-
-    if (random_data.empty()) {
-        // Fallback to simple random
+    if (status != 0) {
+        // Fallback: use a combination of sources for entropy
+        GRAFT_LOG_WARN("BCryptGenRandom failed, using fallback token generation");
+        std::random_device rd;
+        std::mt19937_64 gen(rd());
+        std::uniform_int_distribution<int> dis(0, 255);
         for (int i = 0; i < 32; i++) {
-            random_data += static_cast<char>((rand() % 256));
+            random_bytes[i] = static_cast<uint8_t>(dis(gen));
         }
     }
 
-    // Create HMAC using Windows API
-    HCRYPTHASH hash = 0;
-    std::string hmac_result;
-
-    if (CryptCreateHash(prov, CALG_HMAC, 0, 0, &hash)) {
-        HMAC_INFO info = {};
-        info.HashAlgid = CALG_SHA_256;
-
-        std::vector<uint8_t> key(secret_.begin(), secret_.end());
-        CryptHashData(hash, key.data(), static_cast<DWORD>(key.size()), 0);
-
-        std::vector<uint8_t> hmac(32);
-        DWORD hmac_len = 32;
-
-        if (CryptSignHash(hash, AT_KEYEXCHANGE, nullptr, 0, hmac.data(), &hmac_len)) {
-            hmac_result = bytes_to_hex(hmac.data(), hmac_len);
-        }
-
-        CryptDestroyHash(hash);
-    }
-
-    if (hmac_result.empty()) {
-        // Simple fallback - not secure
-        hmac_result = "fallback-hmac-placeholder";
-    }
-
-    return random_data + ":" + hmac_result;
+    return bytes_to_hex(random_bytes, sizeof(random_bytes));
 }
 
-std::string TokenGenerator::generate() {
-    std::string timestamp = std::to_string(GetCurrentThreadId());
-    return compute_hmac(timestamp);
+std::string TokenGenerator::compute_hmac(const std::string& data) const {
+    // Use BCrypt for HMAC-SHA256
+    BCRYPT_ALG_HANDLE alg = nullptr;
+    BCRYPT_HASH_HANDLE hash = nullptr;
+    NTSTATUS status;
+
+    status = BCryptOpenAlgorithmProvider(&alg, BCRYPT_SHA256_ALGORITHM, nullptr,
+        BCRYPT_ALG_HANDLE_HMAC_FLAG);
+    if (status != 0) {
+        GRAFT_LOG_ERROR("BCryptOpenAlgorithmProvider failed");
+        return "";
+    }
+
+    DWORD hash_length = 0;
+    DWORD result_length = 0;
+    BCryptGetProperty(alg, BCRYPT_HASH_LENGTH, reinterpret_cast<PUCHAR>(&hash_length),
+        sizeof(hash_length), &result_length, 0);
+
+    const uint8_t* key = reinterpret_cast<const uint8_t*>(secret_.c_str());
+    DWORD key_len = static_cast<DWORD>(secret_.size());
+
+    status = BCryptCreateHash(alg, &hash, nullptr, 0,
+        const_cast<PUCHAR>(key), key_len, 0);
+    if (status != 0) {
+        BCryptCloseAlgorithmProvider(alg, 0);
+        return "";
+    }
+
+    status = BCryptHashData(hash,
+        reinterpret_cast<PUCHAR>(const_cast<char*>(data.c_str())),
+        static_cast<ULONG>(data.size()), 0);
+    if (status != 0) {
+        BCryptDestroyHash(hash);
+        BCryptCloseAlgorithmProvider(alg, 0);
+        return "";
+    }
+
+    std::vector<uint8_t> hash_output(hash_length);
+    status = BCryptFinishHash(hash, hash_output.data(), hash_length, 0);
+
+    BCryptDestroyHash(hash);
+    BCryptCloseAlgorithmProvider(alg, 0);
+
+    if (status != 0) return "";
+    return bytes_to_hex(hash_output.data(), hash_output.size());
 }
 
 bool TokenGenerator::validate(const std::string& token) const {
-    if (token.empty()) return false;
-    // In production, validate the HMAC
-    return token.find(':') != std::string::npos;
+    // Validate token is a 64-character hex string
+    if (token.size() != 64) return false;
+    for (char c : token) {
+        if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'))) {
+            return false;
+        }
+    }
+    return true;
 }
 
 TokenValidator::TokenValidator(const std::string& secret) : secret_(secret) {}
@@ -97,13 +116,18 @@ bool TokenValidator::validate(const std::string& token) const {
         return false;
     }
 
-    // Check format
-    if (token.find(':') == std::string::npos) {
-        last_error_ = "Invalid token format";
+    if (token.size() != 64) {
+        last_error_ = "Invalid token length";
         return false;
     }
 
-    // Additional validation could be done here
+    for (char c : token) {
+        if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'))) {
+            last_error_ = "Invalid token format";
+            return false;
+        }
+    }
+
     return true;
 }
 

@@ -24,7 +24,11 @@ bool Settings::load(const std::string& config_path) {
 
         config_.applicationId = j.value("applicationId", "com.graft.app");
         config_.version = j.value("version", "1.0.0");
+        config_.startUrl = j.value("startUrl", "app/index.html");
+        config_.httpPort = j.value("httpPort", 0);
+        config_.devMode = j.value("devMode", false);
 
+        // Window config
         if (j.contains("window")) {
             const auto& w = j["window"];
             config_.window.title = w.value("title", "Graft App");
@@ -34,19 +38,50 @@ bool Settings::load(const std::string& config_path) {
             config_.window.minHeight = w.value("minHeight", 300);
             config_.window.resizable = w.value("resizable", true);
             config_.window.fullScreen = w.value("fullScreen", false);
+            config_.window.center = w.value("center", true);
+            config_.window.alwaysOnTop = w.value("alwaysOnTop", false);
         }
 
-        if (j.contains("plugins")) {
+        // Plugins config
+        if (j.contains("plugins") && j["plugins"].is_array()) {
             for (const auto& p : j["plugins"]) {
                 std::string name = p.value("name", "");
                 std::string path = p.value("path", "");
-                if (!name.empty() && !path.empty()) {
+                bool enabled = p.value("enabled", true);
+                if (!name.empty() && !path.empty() && enabled) {
                     config_.plugins[name] = path;
                 }
             }
         }
 
-        config_.startUrl = j.value("startUrl", "app/index.html");
+        // Permissions config
+        if (j.contains("permissions") && j["permissions"].is_object()) {
+            for (auto& [key, val] : j["permissions"].items()) {
+                if (val.is_array()) {
+                    std::vector<std::string> perms;
+                    for (const auto& p : val) {
+                        if (p.is_string()) {
+                            perms.push_back(p.get<std::string>());
+                        }
+                    }
+                    config_.permissions[key] = perms;
+                }
+            }
+        }
+
+        // Security config
+        if (j.contains("security")) {
+            const auto& s = j["security"];
+            if (s.contains("allowedOrigins") && s["allowedOrigins"].is_array()) {
+                for (const auto& o : s["allowedOrigins"]) {
+                    if (o.is_string()) {
+                        config_.security.allowedOrigins.push_back(o.get<std::string>());
+                    }
+                }
+            }
+            config_.security.csp = s.value("csp", "");
+            config_.security.enableRemoteDebugging = s.value("enableRemoteDebugging", false);
+        }
 
         return true;
     } catch (const std::exception& e) {
@@ -60,6 +95,7 @@ std::string Settings::get(const std::string& key) const {
     if (key == "version") return config_.version;
     if (key == "startUrl") return config_.startUrl;
     if (key == "window.title") return config_.window.title;
+    if (key == "httpPort") return std::to_string(config_.httpPort);
     return "";
 }
 

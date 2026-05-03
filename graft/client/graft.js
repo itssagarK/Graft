@@ -1,5 +1,5 @@
 // GRAFT JavaScript Client Library
-// Compiled from graft.ts
+// Compiled from graft.ts — all APIs synced
 
 (function (global, factory) {
   typeof exports === 'object' && typeof module !== 'undefined' ? module.exports = factory() :
@@ -52,19 +52,21 @@
       this.port = typeof window !== 'undefined' ? (window.__GRAFT_PORT__ || 9876) : 9876;
       this.id = 0;
       this.pending = new Map();
-      this.has_bridge = typeof window !== 'undefined' && window.chrome && window.chrome.webview && window.chrome.webview.postMessage !== undefined;
-      
-      this.setup_event_listeners();
+      this.has_bridge = typeof window !== 'undefined' &&
+        window.chrome && window.chrome.webview &&
+        window.chrome.webview.postMessage !== undefined;
+
       this.setup_bridge();
+      this.setup_native_events();
     }
 
     setup_bridge() {
       if (typeof window === 'undefined') return;
 
-      // Listen for responses from native via the bridge
       window.__GRAFT_IPC_RESPONSE__ = (resp) => {
         const pending = this.pending.get(resp.id);
         if (pending) {
+          clearTimeout(pending.timeout);
           this.pending.delete(resp.id);
           if (resp.ok) {
             pending.resolve(resp.data);
@@ -75,40 +77,27 @@
       };
     }
 
-    setup_event_listeners() {
+    setup_native_events() {
       if (typeof window === 'undefined') return;
 
       window.addEventListener('graft-event', (e) => {
-        this.emit(e.type, e.detail);
+        if (e.detail && e.detail.name) {
+          this.emit(e.detail.name, e.detail.data);
+        }
       });
-
-      // Poll as fallback for events if needed
-      this.poll_events();
-    }
-
-    async poll_events() {
-      while (true) {
-        try {
-          const response = await fetch(`http://localhost:${this.port}/api/events`, {
-            method: 'GET',
-            headers: { 'Authorization': `Bearer ${this.token}` }
-          });
-          if (response.ok) {
-            const events = await response.json();
-            events.forEach(evt => {
-              this.emit(evt.name, evt.data);
-            });
-          }
-        } catch (e) {}
-        await new Promise(resolve => setTimeout(resolve, 1000));
-      }
     }
 
     async request(method, args = {}) {
       const id = ++this.id;
+      const REQUEST_TIMEOUT = 30000;
 
       return new Promise((resolve, reject) => {
-        this.pending.set(id, { resolve, reject });
+        const timeout = setTimeout(() => {
+          this.pending.delete(id);
+          reject(new Error(`Request timeout: ${method}`));
+        }, REQUEST_TIMEOUT);
+
+        this.pending.set(id, { resolve, reject, timeout });
 
         const payload = {
           id,
@@ -122,11 +111,10 @@
           return;
         }
 
-        fetch(`http://localhost:${this.port}/api`, {
+        fetch(`http://127.0.0.1:${this.port}/api`, {
           method: 'POST',
           headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${this.token}`
+            'Content-Type': 'application/json'
           },
           body: JSON.stringify(payload)
         })
@@ -137,6 +125,7 @@
           .then(resp => {
             const pending = this.pending.get(id);
             if (pending) {
+              clearTimeout(pending.timeout);
               this.pending.delete(id);
               if (resp.ok) {
                 pending.resolve(resp.data);
@@ -148,6 +137,7 @@
           .catch(err => {
             const pending = this.pending.get(id);
             if (pending) {
+              clearTimeout(pending.timeout);
               this.pending.delete(id);
               pending.reject(err);
             }
@@ -162,7 +152,10 @@
         exists: (path) => this.request('fs.exists', { path }),
         readDir: (path) => this.request('fs.readDir', { path }),
         createDir: (path) => this.request('fs.createDir', { path }),
-        deleteFile: (path) => this.request('fs.deleteFile', { path })
+        deleteFile: (path) => this.request('fs.deleteFile', { path }),
+        deleteDir: (path) => this.request('fs.deleteDir', { path }),
+        copyFile: (src, dest) => this.request('fs.copyFile', { src, dest }),
+        getStats: (path) => this.request('fs.getStats', { path })
       };
     }
 
@@ -170,8 +163,12 @@
       return {
         execCommand: (cmd) => this.request('os.execCommand', { cmd }),
         getEnv: (key) => this.request('os.getEnv', { key }),
+        setEnv: (key, value) => this.request('os.setEnv', { key, value }),
         getPlatform: () => this.request('os.getPlatform', {}),
-        getHomeDir: () => this.request('os.getHomeDir', {})
+        getArch: () => this.request('os.getArch', {}),
+        getHomeDir: () => this.request('os.getHomeDir', {}),
+        getTempDir: () => this.request('os.getTempDir', {}),
+        getHostname: () => this.request('os.getHostname', {})
       };
     }
 
@@ -180,21 +177,32 @@
         setTitle: (title) => this.request('window.setTitle', { title }),
         minimize: () => this.request('window.minimize', {}),
         maximize: () => this.request('window.maximize', {}),
-        close: () => this.request('window.close', {})
+        unmaximize: () => this.request('window.unmaximize', {}),
+        close: () => this.request('window.close', {}),
+        setSize: (width, height) => this.request('window.setSize', { width, height }),
+        getSize: () => this.request('window.getSize', {}),
+        setPosition: (x, y) => this.request('window.setPosition', { x, y }),
+        getPosition: () => this.request('window.getPosition', {}),
+        setFullscreen: (fullscreen) => this.request('window.setFullscreen', { fullscreen }),
+        isFullscreen: () => this.request('window.isFullscreen', {}),
+        setAlwaysOnTop: (onTop) => this.request('window.setAlwaysOnTop', { onTop })
       };
     }
 
     get app() {
       return {
         exit: (code) => this.request('app.exit', { code: code || 0 }),
-        getVersion: () => this.request('app.getVersion', {})
+        getVersion: () => this.request('app.getVersion', {}),
+        getName: () => this.request('app.getName', {}),
+        getPath: (name) => this.request('app.getPath', { name })
       };
     }
 
     get clipboard() {
       return {
         readText: () => this.request('clipboard.readText', {}),
-        writeText: (text) => this.request('clipboard.writeText', { text })
+        writeText: (text) => this.request('clipboard.writeText', { text }),
+        hasText: () => this.request('clipboard.hasText', {})
       };
     }
 
@@ -203,7 +211,8 @@
         openFile: (options) => this.request('dialog.openFile', options || {}),
         openFolder: (options) => this.request('dialog.openFolder', options || {}),
         saveFile: (options) => this.request('dialog.saveFile', options || {}),
-        showMessage: (options) => this.request('dialog.showMessage', options)
+        showMessage: (options) => this.request('dialog.showMessage', options),
+        showConfirm: (message, type) => this.request('dialog.showConfirm', { message, type })
       };
     }
 
@@ -242,4 +251,3 @@
   }
   return graft;
 })));
-

@@ -3,25 +3,38 @@
 
 #include <string>
 #include <unordered_map>
+#include <vector>
 
 namespace graft {
 
 struct WindowConfig {
-    std::string title;
+    std::string title = "Graft App";
     int width = 1200;
     int height = 800;
     int minWidth = 400;
     int minHeight = 300;
     bool resizable = true;
     bool fullScreen = false;
+    bool center = true;
+    bool alwaysOnTop = false;
+};
+
+struct SecurityConfig {
+    std::vector<std::string> allowedOrigins;
+    std::string csp;
+    bool enableRemoteDebugging = false;
 };
 
 struct AppConfig {
-    std::string applicationId;
-    std::string version;
+    std::string applicationId = "com.graft.app";
+    std::string version = "1.0.0";
     WindowConfig window;
     std::unordered_map<std::string, std::string> plugins;
-    std::string startUrl;
+    std::unordered_map<std::string, std::vector<std::string>> permissions;
+    SecurityConfig security;
+    std::string startUrl = "app/index.html";
+    int httpPort = 0;  // 0 = auto-find free port
+    bool devMode = false;
 };
 
 class Settings {
@@ -38,3 +51,5 @@ private:
 };
 
 } // namespace graft
+
+#endif

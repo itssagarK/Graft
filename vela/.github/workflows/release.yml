@@ -1,0 +1,47 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup CMake
+        uses: lukka/get-cmake@latest
+
+      - name: Configure
+        run: |
+          cd vela
+          cmake -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: |
+          cd vela
+          cmake --build build --config Release
+
+      - name: Create release package
+        run: |
+          mkdir -p release/vela-windows-x64
+          cp vela/bin/Release/vela.exe release/vela-windows-x64/
+          cp -r vela/app release/vela-windows-x64/
+          cp -r vela/client release/vela-windows-x64/
+          cp vela/vela.config.json release/vela-windows-x64/
+          cp vela/sdk/vela_plugin.h release/vela-windows-x64/sdk/
+          cp vela/README.md release/vela-windows-x64/
+          cd release
+          powershell -Command "Compress-Archive -Path 'vela-windows-x64' -DestinationPath 'vela-windows-x64.zip' -Force"
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v1
+        with:
+          files: release/vela-windows-x64.zip
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

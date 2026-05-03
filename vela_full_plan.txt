@@ -1,4 +1,4 @@
-VELA
+GRAFT
 
 A Lightweight, Plugin-First Desktop App Framework
 
@@ -8,9 +8,9 @@ Version 1.0  |  Windows-First  |  C++ Core
 
 1. What is Vela?
 
-Vela is a desktop application framework that lets developers build cross-platform apps using web technologies (HTML, CSS, JavaScript) while calling native OS capabilities through a first-class plugin system.
+Graft is a desktop application framework that lets developers build cross-platform apps using web technologies (HTML, CSS, JavaScript) while calling native OS capabilities through a first-class plugin system.
 
-Unlike Electron (too heavy, bundles Chrome) or Neutralinojs (plugin system is an afterthought), Vela's core design decision is:
+Unlike Electron (too heavy, bundles Chrome) or Neutralinojs (plugin system is an afterthought), Graft's core design decision is:
 
 Core Philosophy
 
@@ -86,7 +86,7 @@ Good
 
 Poor
 
-VELA (ours)
+GRAFT (ours)
 
 ~2MB
 
@@ -104,17 +104,17 @@ The key gap nobody fills: a webview framework where plugins are in-process nativ
 
 3.1 The Plugin ABI — The Most Critical Design Decision
 
-The plugin ABI (Application Binary Interface) is the contract between Vela's core and any plugin. Get this wrong and every plugin ever written breaks when you fix it. This must be designed carefully before writing any other code.
+The plugin ABI (Application Binary Interface) is the contract between Graft's core and any plugin. Get this wrong and every plugin ever written breaks when you fix it. This must be designed carefully before writing any other code.
 
-// vela_plugin.h — The only header plugin authors ever include
+// graft_plugin.h — The only header plugin authors ever include
 
-typedef struct VelaValue {
+typedef struct GraftValue {
 
     const char* json;   // All data is JSON strings for simplicity
 
-} VelaValue;
+} GraftValue;
 
-typedef struct VelaContext {
+typedef struct GraftContext {
 
     void (*emit_event)(const char* event_name, const char* json_payload);
 
@@ -122,13 +122,13 @@ typedef struct VelaContext {
 
     const char* (*get_config)(const char* key);
 
-} VelaContext;
+} GraftContext;
 
 // Every plugin exports exactly these two symbols:
 
-void   vela_plugin_init(VelaContext* ctx);
+void   graft_plugin_init(GraftContext* ctx);
 
-VelaValue vela_plugin_call(const char* method, const char* json_args);
+GraftValue graft_plugin_call(const char* method, const char* json_args);
 
 Why this design:
 
@@ -138,31 +138,31 @@ JSON strings for all data — no memory ownership issues across DLL boundaries
 
 Only 2 exported symbols — maximum language compatibility
 
-VelaContext gives plugins a safe way to call back into the host
+GraftContext gives plugins a safe way to call back into the host
 
 3.2 IPC Transport — Named Pipes over WebSocket
 
-Neutralinojs uses WebSocket over localhost for all JS-to-native communication. This has real latency overhead (TCP stack, HTTP upgrade, JSON framing). Vela uses OS-native IPC:
+Neutralinojs uses WebSocket over localhost for all JS-to-native communication. This has real latency overhead (TCP stack, HTTP upgrade, JSON framing). Graft uses OS-native IPC:
 
 IPC Performance Comparison
 
 WebSocket localhost (Neutralino): ~5-15ms round trip
 
-Named Pipe Windows (Vela):        ~0.3-0.8ms round trip
+Named Pipe Windows (Graft):        ~0.3-0.8ms round trip
 
-Unix Domain Socket Linux (Vela):  ~0.1-0.3ms round trip
+Unix Domain Socket Linux (Graft):  ~0.1-0.3ms round trip
 
 Result: 10-50x faster IPC for plugin calls. Critical for real-time apps.
 
 3.3 Full Folder Structure
 
-vela/
+graft/
 
 ├── core/
 
 │   ├── main.cpp              # Entry point, lifecycle
 
-│   ├── settings.cpp/h        # Reads vela.config.json
+│   ├── settings.cpp/h        # Reads graft.config.json
 
 │   ├── helpers.cpp/h         # String utils, path normalization
 
@@ -216,21 +216,21 @@ vela/
 
 ├── sdk/
 
-│   ├── vela_plugin.h         # THE plugin ABI — only header plugins need
+│   ├── graft_plugin.h         # THE plugin ABI — only header plugins need
 
-│   ├── vela_plugin_cpp.h     # Optional C++ convenience wrappers
+│   ├── graft_plugin_cpp.h     # Optional C++ convenience wrappers
 
 │   └── cmake/
 
-│       └── VelaPlugin.cmake  # CMake template for plugin authors
+│       └── GraftPlugin.cmake  # CMake template for plugin authors
 
 │
 
 ├── client/
 
-│   ├── vela.ts               # TypeScript client library
+│   ├── graft.ts               # TypeScript client library
 
-│   ├── vela.js               # Compiled JS (served at runtime)
+│   ├── graft.js               # Compiled JS (served at runtime)
 
 │   └── types/                # Auto-generated plugin type definitions
 
@@ -238,15 +238,15 @@ vela/
 
 ├── plugins_builtin/
 
-│   ├── vela-fs/              # Filesystem plugin (built-in)
+│   ├── graft-fs/              # Filesystem plugin (built-in)
 
-│   ├── vela-os/              # OS commands, env vars
+│   ├── graft-os/              # OS commands, env vars
 
-│   ├── vela-window/          # Window manipulation
+│   ├── graft-window/          # Window manipulation
 
-│   ├── vela-clipboard/       # Clipboard read/write
+│   ├── graft-clipboard/       # Clipboard read/write
 
-│   └── vela-dialog/          # Native file dialogs
+│   └── graft-dialog/          # Native file dialogs
 
 │
 
@@ -264,7 +264,7 @@ vela/
 
 ├── scripts/                  # Build automation
 
-├── schemas/                  # vela.config.schema.json
+├── schemas/                  # graft.config.schema.json
 
 └── CMakeLists.txt
 
@@ -272,53 +272,53 @@ vela/
 
 Full Request Lifecycle
 
-1. JS calls:  await vela.plugins.myPlugin.compress({ file: 'data.bin' })
+1. JS calls:  await graft.plugins.myPlugin.compress({ file: 'data.bin' })
 
-2. vela.ts serializes to JSON: { id: 42, method: 'myPlugin.compress', args: {...} }
+2. graft.ts serializes to JSON: { id: 42, method: 'myPlugin.compress', args: {...} }
 
-3. Message sent over named pipe to Vela core
+3. Message sent over named pipe to Graft core
 
 4. router.cpp receives, validates HMAC token, checks permissions
 
 5. registry.cpp looks up 'myPlugin.compress' -> function pointer in myPlugin.dll
 
-6. loader calls vela_plugin_call('myPlugin.compress', '{"file":"data.bin"}')
+6. loader calls graft_plugin_call('myPlugin.compress', '{"file":"data.bin"}')
 
 7. Plugin executes, returns JSON result string
 
 8. router.cpp wraps in response envelope, sends back over pipe
 
-9. vela.ts resolves the Promise with parsed result
+9. graft.ts resolves the Promise with parsed result
 
 Total round trip: ~0.5ms on Windows
 
-3.5 The JS Client (vela.ts)
+3.5 The JS Client (graft.ts)
 
-// How developers use Vela from JavaScript/TypeScript
+// How developers use Graft from JavaScript/TypeScript
 
-import vela from './vela';
+import graft from './graft';
 
 // Built-in APIs
 
-const result = await vela.fs.readFile('/path/to/file');
+const result = await graft.fs.readFile('/path/to/file');
 
-const pid = await vela.os.execCommand('git status');
+const pid = await graft.os.execCommand('git status');
 
-await vela.window.setTitle('My App');
+await graft.window.setTitle('My App');
 
 // Third-party plugin — fully typed from plugin manifest
 
-const compressed = await vela.plugins.velaCompress.gzip({ input: data });
+const compressed = await graft.plugins.graftCompress.gzip({ input: data });
 
 // Events from native side
 
-vela.events.on('fileChanged', (payload) => {
+graft.events.on('fileChanged', (payload) => {
 
     console.log('File changed:', payload.path);
 
 });
 
-4. Configuration File (vela.config.json)
+4. Configuration File (graft.config.json)
 
 {
 
@@ -336,7 +336,7 @@ vela.events.on('fileChanged', (payload) => {
 
   "window": {
 
-    "title": "My Vela App",
+    "title": "My Graft App",
 
     "width": 1200,
 
@@ -360,17 +360,17 @@ vela.events.on('fileChanged', (payload) => {
 
   "plugins": [
 
-    { "name": "vela-fs",       "builtin": true },
+    { "name": "graft-fs",       "builtin": true },
 
-    { "name": "vela-compress", "path": "./plugins/vela-compress.dll" }
+    { "name": "graft-compress", "path": "./plugins/graft-compress.dll" }
 
   ],
 
   "permissions": {
 
-    "vela-fs":       ["read", "write"],
+    "graft-fs":       ["read", "write"],
 
-    "vela-compress": ["*"]
+    "graft-compress": ["*"]
 
   },
 
@@ -410,7 +410,7 @@ Weeks 5-10
 
 Plugin ABI + Loader
 
-vela_plugin.h ABI, LoadLibrary loader, vela-fs plugin as DLL, plugin SDK CMake template
+graft_plugin.h ABI, LoadLibrary loader, graft-fs plugin as DLL, plugin SDK CMake template
 
 Critical
 
@@ -420,7 +420,7 @@ Weeks 11-13
 
 JS/TS Client Library
 
-vela.ts TypeScript client, Promise-based API, dev-time type generation, npm package
+graft.ts TypeScript client, Promise-based API, dev-time type generation, npm package
 
 Critical
 
@@ -440,7 +440,7 @@ Weeks 21-24
 
 Ecosystem + Docs
 
-Plugin registry concept, vela CLI, full documentation site, sample apps
+Plugin registry concept, graft CLI, full documentation site, sample apps
 
 Critical
 
@@ -464,17 +464,17 @@ Success criteria: 'Hello from native!' displayed in webview triggered by a JS pi
 
 The plugin ABI is the most critical phase. Take extra time here.
 
-Finalize vela_plugin.h — this is a versioned API, treat it like a public API from day 1
+Finalize graft_plugin.h — this is a versioned API, treat it like a public API from day 1
 
-Write the first plugin in C++ (vela-fs) — use it to stress-test the ABI
+Write the first plugin in C++ (graft-fs) — use it to stress-test the ABI
 
 Write the second plugin in Rust — proves the multi-language promise
 
 Write plugin SDK CMake template so plugin authors can bootstrap in minutes
 
-Document every field in VelaContext — plugin authors will depend on this
+Document every field in GraftContext — plugin authors will depend on this
 
-6. Why Vela Beats the Competition
+6. Why Graft Beats the Competition
 
 vs Neutralinojs
 
@@ -614,11 +614,11 @@ Do not let plugin authors allocate VelaValue themselves — host must own all me
 
 9. One-Paragraph Pitch
 
-"Vela is a desktop framework under 3MB that starts in 80ms. Plugins are native shared libraries — write them in C, C++, Rust, Zig, or Go, and they load directly into the host process with no WebSocket roundtrips. A TypeScript client with auto-generated types for every plugin. Windows-first, genuinely cross-platform. The plugin ecosystem nobody else built."
+"Graft is a desktop framework under 3MB that starts in 80ms. Plugins are native shared libraries — write them in C, C++, Rust, Zig, or Go, and they load directly into the host process with no WebSocket roundtrips. A TypeScript client with auto-generated types for every plugin. Windows-first, genuinely cross-platform. The plugin ecosystem nobody else built."
 
 10. Next Action Items
 
-Finalize and freeze vela_plugin.h — this is Step 0.
+Finalize and freeze graft_plugin.h — this is Step 0.
 
 Write the named pipe benchmark (C++, no deps, Windows-only).
 

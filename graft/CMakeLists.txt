@@ -25,12 +25,14 @@ endif()
 
 # Include directories
 include_directories(
+  ${CMAKE_SOURCE_DIR}
   ${CMAKE_SOURCE_DIR}/lib
   ${CMAKE_SOURCE_DIR}/core
   ${CMAKE_SOURCE_DIR}/ipc
   ${CMAKE_SOURCE_DIR}/sdk
   ${CMAKE_SOURCE_DIR}/webview
   ${CMAKE_SOURCE_DIR}/plugins
+  ${CMAKE_SOURCE_DIR}/auth
 )
 
 # Include plugin helper
@@ -47,6 +49,9 @@ set(CORE_SOURCES
   core/main.cpp
   core/settings.cpp
   core/logger.cpp
+  core/helpers.cpp
+  core/errors.cpp
+  core/resources.cpp
 )
 
 # IPC sources
@@ -65,6 +70,14 @@ set(WEBVIEW_SOURCES
 set(PLUGIN_SOURCES
   plugins/loader.cpp
   plugins/registry.cpp
+  plugins/hot_reload.cpp
+  plugins/sandbox.cpp
+)
+
+# Auth sources
+set(AUTH_SOURCES
+  auth/token.cpp
+  auth/permission.cpp
 )
 
 # Create main executable
@@ -73,6 +86,7 @@ add_executable(graft
   ${IPC_SOURCES}
   ${WEBVIEW_SOURCES}
   ${PLUGIN_SOURCES}
+  ${AUTH_SOURCES}
 )
 
 # Built-in Plugins
@@ -91,6 +105,12 @@ add_graft_plugin(graft-clipboard
 )
 target_include_directories(graft-clipboard PRIVATE ${CMAKE_SOURCE_DIR}/lib)
 
+add_graft_plugin(graft-dialog
+  plugins_builtin/graft-dialog/dialog_plugin.cpp
+)
+target_include_directories(graft-dialog PRIVATE ${CMAKE_SOURCE_DIR}/lib)
+target_link_libraries(graft-dialog PRIVATE comdlg32 ole32)
+
 # Windows-specific libraries
 if(WIN32)
   target_link_libraries(graft PRIVATE
@@ -99,6 +119,8 @@ if(WIN32)
     shell32
     user32
     kernel32
+    bcrypt
+    ole32
   )
 
   if(WebView2_FOUND)
@@ -124,6 +146,26 @@ add_custom_command(TARGET graft POST_BUILD
     $<TARGET_FILE_DIR:graft>/client
 )
 
+# Copy config file
+add_custom_command(TARGET graft POST_BUILD
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different
+    ${CMAKE_SOURCE_DIR}/graft.config.json
+    $<TARGET_FILE_DIR:graft>/graft.config.json
+)
+
+# Copy plugin DLLs to graft output/plugins/
+add_custom_command(TARGET graft POST_BUILD
+  COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:graft>/plugins
+)
+
+foreach(PLUGIN graft-fs graft-os graft-clipboard graft-dialog)
+  add_custom_command(TARGET graft POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+      $<TARGET_FILE:${PLUGIN}>
+      $<TARGET_FILE_DIR:graft>/plugins/$<TARGET_FILE_NAME:${PLUGIN}>
+  )
+endforeach()
+
 # Set output directory
 set_target_properties(graft PROPERTIES
   RUNTIME_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}/bin
@@ -132,4 +174,3 @@ set_target_properties(graft PROPERTIES
 message(STATUS "GRAFT v${PROJECT_VERSION}")
 message(STATUS "CMAKE_SYSTEM_PROCESSOR: ${CMAKE_SYSTEM_PROCESSOR}")
 message(STATUS "WebView2 SDK: ${WEBVIEW2_SDK_DIR}")
-
