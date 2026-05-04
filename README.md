@@ -464,3 +464,5 @@ MIT License — see LICENSE file.
 - WebView2: Microsoft
 - JSON: nlohmann/json
 - Logging: easylogging++
+
+---
