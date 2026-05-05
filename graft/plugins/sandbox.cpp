@@ -22,7 +22,7 @@ void Sandbox::load_permissions(
             perm_set.insert(perm);
         }
         permissions_[plugin_name] = perm_set;
-        GRAFT_LOG_INFO("Permissions loaded for plugin: " + plugin_name +
+        GLOG_INFO("Permissions loaded for plugin: " + plugin_name +
                        " (" + std::to_string(perms.size()) + " permissions)");
     }
 }

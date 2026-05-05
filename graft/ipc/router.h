@@ -8,7 +8,7 @@
 namespace graft {
 namespace ipc {
 
-using HandlerFn = std::string(*)(const std::string& json_args);
+using HandlerFn = std::function<std::string(const std::string&)>;
 
 class Router {
 public:
@@ -28,3 +28,5 @@ private:
 
 } // namespace ipc
 } // namespace graft
+
+#endif // GRAFT_ROUTER_H

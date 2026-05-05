@@ -12,7 +12,7 @@ Registry& Registry::instance() {
 
 void Registry::register_handler(const std::string& method, std::function<std::string(const std::string&)> handler) {
     handlers_[method] = handler;
-    GRAFT_LOG_INFO("Handler registered: " + method);
+    GLOG_INFO("Handler registered: " + method);
 }
 
 void Registry::register_plugin_handler(const std::string& plugin_name, PluginCallFn call_fn) {
@@ -29,17 +29,17 @@ void Registry::register_plugin_handler(const std::string& plugin_name, PluginCal
 
     // Store as a special type of handler that knows its method name
     plugin_handlers_[plugin_name] = wrapper;
-    GRAFT_LOG_INFO("Plugin registered: " + plugin_name);
+    GLOG_INFO("Plugin registered: " + plugin_name);
 }
 
 void Registry::unregister_handler(const std::string& method) {
     handlers_.erase(method);
-    GRAFT_LOG_INFO("Handler unregistered: " + method);
+    GLOG_INFO("Handler unregistered: " + method);
 }
 
 void Registry::unregister_plugin(const std::string& plugin_name) {
     plugin_handlers_.erase(plugin_name);
-    GRAFT_LOG_INFO("Plugin handlers unregistered: " + plugin_name);
+    GLOG_INFO("Plugin handlers unregistered: " + plugin_name);
 }
 
 std::function<std::string(const std::string&, const std::string&)> Registry::get_handler(const std::string& method) {

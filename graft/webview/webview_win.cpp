@@ -7,8 +7,6 @@
 #include <webview2.h>
 #include <ShlObj.h>
 
-#pragma comment(lib, "WebView2Loader.lib")
-
 using namespace Microsoft::WRL;
 
 namespace graft {
@@ -62,8 +60,8 @@ bool WebView::initialize() {
     wc.lpfnWndProc = wnd_proc;
     wc.hInstance = GetModuleHandleW(nullptr);
     wc.lpszClassName = L"GraftWindow";
-    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-    wc.hIcon = LoadIconW(nullptr, IDI_APPLICATION);
+    wc.hCursor = LoadCursorW(nullptr, (LPCWSTR)IDC_ARROW);
+    wc.hIcon = LoadIconW(nullptr, (LPCWSTR)IDI_APPLICATION);
     RegisterClassExW(&wc);
 
     // Create window
@@ -75,7 +73,7 @@ bool WebView::initialize() {
     );
 
     if (!window_) {
-        GRAFT_LOG_ERROR("Failed to create window");
+        GLOG_ERROR("Failed to create window");
         return false;
     }
 
@@ -103,34 +101,34 @@ bool WebView::initialize() {
         emit_event(eventName, jsonData);
     });
 
-    GRAFT_LOG_INFO("Window created, initializing WebView2...");
+    GLOG_INFO("Window created, initializing WebView2...");
 
     // Create WebView2 environment
     HRESULT hr = CreateCoreWebView2EnvironmentWithOptions(
         nullptr, nullptr, nullptr,
-        Callback<ICoreWebView2EnvironmentCompletedHandler>([this](HRESULT result, ICoreWebView2Environment* env) -> HRESULT {
+        Callback<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler>([this](HRESULT result, ICoreWebView2Environment* env) -> HRESULT {
             if (FAILED(result)) {
-                GRAFT_LOG_ERROR("Failed to create WebView2 environment: " + std::to_string(result));
+                GLOG_ERROR("Failed to create WebView2 environment: " + std::to_string(result));
                 return result;
             }
 
-            GRAFT_LOG_INFO("WebView2 environment created");
+            GLOG_INFO("WebView2 environment created");
 
-            env->CreateCoreWebView2Controller(window_, Callback<ICoreWebView2ControllerCompletedHandler>([this](HRESULT result, ICoreWebView2Controller* controller) -> HRESULT {
+            env->CreateCoreWebView2Controller(window_, Callback<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler>([this](HRESULT result, ICoreWebView2Controller* controller) -> HRESULT {
                 if (FAILED(result)) {
-                    GRAFT_LOG_ERROR("Failed to create WebView2 controller: " + std::to_string(result));
+                    GLOG_ERROR("Failed to create WebView2 controller: " + std::to_string(result));
                     return result;
                 }
 
                 controller_ = controller;
-                controller->get_WebView(&webview_);
+                controller->get_CoreWebView2(&webview_);
 
                 if (!webview_) {
-                    GRAFT_LOG_ERROR("Failed to get WebView");
+                    GLOG_ERROR("Failed to get WebView");
                     return E_FAIL;
                 }
 
-                GRAFT_LOG_INFO("WebView2 controller created");
+                GLOG_INFO("WebView2 controller created");
 
                 if (webview_created_callback_) {
                     webview_created_callback_(webview_);
@@ -156,7 +154,7 @@ bool WebView::initialize() {
                 // Make window visible through WindowManager
                 WindowManager::instance().show();
 
-                GRAFT_LOG_INFO("WebView2 initialized successfully");
+                GLOG_INFO("WebView2 initialized successfully");
 
                 return S_OK;
             }).Get());
@@ -166,7 +164,7 @@ bool WebView::initialize() {
     );
 
     if (FAILED(hr)) {
-        GRAFT_LOG_ERROR("Failed to create WebView2 environment (hr): " + std::to_string(hr));
+        GLOG_ERROR("Failed to create WebView2 environment (hr): " + std::to_string(hr));
         return false;
     }
 
@@ -175,7 +173,7 @@ bool WebView::initialize() {
 
 void WebView::navigate(const std::string& url) {
     if (webview_) {
-        GRAFT_LOG_INFO("Navigating to: " + url);
+        GLOG_INFO("Navigating to: " + url);
         std::wstring wurl = helpers::utf8_to_wide(url);
         webview_->Navigate(wurl.c_str());
     } else {
@@ -245,6 +243,15 @@ void WebView::resize_webview() {
         GetClientRect(window_, &bounds);
         controller_->put_Bounds(bounds);
     }
+}
+
+int WebView::run() {
+    MSG msg;
+    while (GetMessage(&msg, nullptr, 0, 0)) {
+        TranslateMessage(&msg);
+        DispatchMessage(&msg);
+    }
+    return (int)msg.wParam;
 }
 
 } // namespace graft

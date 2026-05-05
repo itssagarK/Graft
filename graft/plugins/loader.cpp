@@ -19,15 +19,15 @@ typedef GraftValue (*PluginCallFn)(const char*, const char*);
 typedef void (*PluginShutdownFn)(void);
 
 static void plugin_emit_event(const char* name, const char* json) {
-    GRAFT_LOG_INFO(std::string("Plugin event: ") + name);
+    GLOG_INFO(std::string("Plugin event: ") + name);
 }
 
 static void plugin_log(int level, const char* msg) {
     switch (level) {
-        case GRAFT_LOG_DEBUG: GRAFT_LOG_DEBUG(msg); break;
-        case GRAFT_LOG_INFO:  GRAFT_LOG_INFO(msg); break;
-        case GRAFT_LOG_WARN:  GRAFT_LOG_WARN(msg); break;
-        case GRAFT_LOG_ERROR: GRAFT_LOG_ERROR(msg); break;
+        case GRAFT_LOG_DEBUG: GLOG_DEBUG(msg); break;
+        case GRAFT_LOG_INFO:  GLOG_INFO(msg); break;
+        case GRAFT_LOG_WARN:  GLOG_WARN(msg); break;
+        case GRAFT_LOG_ERROR: GLOG_ERROR(msg); break;
     }
 }
 
@@ -60,7 +60,7 @@ bool PluginLoader::load_symbols(PluginInfo* plugin) {
         GetProcAddress(static_cast<HMODULE>(plugin->handle), "graft_plugin_init"));
 
     if (!init_fn) {
-        GRAFT_LOG_ERROR("Failed to find graft_plugin_init in " + plugin->name);
+        GLOG_ERROR("Failed to find graft_plugin_init in " + plugin->name);
         return false;
     }
 
@@ -75,7 +75,7 @@ bool PluginLoader::load_symbols(PluginInfo* plugin) {
         Registry::instance().register_plugin_handler(plugin->name, call_fn);
     }
 
-    GRAFT_LOG_INFO("Plugin loaded: " + plugin->name);
+    GLOG_INFO("Plugin loaded: " + plugin->name);
     return true;
 }
 
@@ -83,7 +83,7 @@ std::shared_ptr<PluginInfo> PluginLoader::load_plugin(const std::string& name, c
     // Check if already loaded
     auto existing = get_plugin(name);
     if (existing && existing->loaded) {
-        GRAFT_LOG_WARN("Plugin already loaded: " + name);
+        GLOG_WARN("Plugin already loaded: " + name);
         return existing;
     }
 
@@ -95,7 +95,7 @@ std::shared_ptr<PluginInfo> PluginLoader::load_plugin(const std::string& name, c
     HMODULE handle = LoadLibraryA(path.c_str());
     if (!handle) {
         DWORD error = GetLastError();
-        GRAFT_LOG_ERROR("Failed to load plugin " + name + ": error " + std::to_string(error));
+        GLOG_ERROR("Failed to load plugin " + name + ": error " + std::to_string(error));
         return nullptr;
     }
 
@@ -127,7 +127,7 @@ bool PluginLoader::unload_plugin(const std::string& name) {
             try {
                 shutdown_fn();
             } catch (...) {
-                GRAFT_LOG_ERROR("Plugin shutdown threw exception: " + name);
+                GLOG_ERROR("Plugin shutdown threw exception: " + name);
             }
         }
 
@@ -137,7 +137,7 @@ bool PluginLoader::unload_plugin(const std::string& name) {
     Registry::instance().unregister_plugin(name);
 
     impl_->plugins.erase(it);
-    GRAFT_LOG_INFO("Plugin unloaded: " + name);
+    GLOG_INFO("Plugin unloaded: " + name);
 
     return true;
 }

@@ -33,3 +33,5 @@ std::string unframe_message(const std::uint8_t* data, std::size_t size);
 
 } // namespace ipc
 } // namespace graft
+
+#endif // GRAFT_MESSAGE_H

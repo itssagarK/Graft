@@ -33,7 +33,7 @@ HotReload& HotReload::instance() {
 
 void HotReload::start_watching(const std::string& plugin_dir) {
     if (impl_->directory_handle != INVALID_HANDLE_VALUE) {
-        GRAFT_LOG_WARN("Already watching: " + plugin_dir);
+        GLOG_WARN("Already watching: " + plugin_dir);
         return;
     }
 
@@ -52,7 +52,7 @@ void HotReload::start_watching(const std::string& plugin_dir) {
     );
 
     if (impl_->directory_handle == INVALID_HANDLE_VALUE) {
-        GRAFT_LOG_ERROR("Failed to watch directory: " + plugin_dir);
+        GLOG_ERROR("Failed to watch directory: " + plugin_dir);
         return;
     }
 
@@ -76,7 +76,7 @@ void HotReload::start_watching(const std::string& plugin_dir) {
             );
 
             if (!result) {
-                GRAFT_LOG_ERROR("ReadDirectoryChangesW failed: " + std::to_string(GetLastError()));
+                GLOG_ERROR("ReadDirectoryChangesW failed: " + std::to_string(GetLastError()));
                 break;
             }
 
@@ -112,7 +112,7 @@ void HotReload::start_watching(const std::string& plugin_dir) {
                                 
                                 std::lock_guard<std::mutex> lock(impl_->mutex);
 
-                                GRAFT_LOG_INFO("Plugin file changed: " + filename);
+                                GLOG_INFO("Plugin file changed: " + filename);
 
                                 // Small delay to allow file write to complete
                                 std::this_thread::sleep_for(std::chrono::milliseconds(200));
@@ -120,9 +120,9 @@ void HotReload::start_watching(const std::string& plugin_dir) {
                                 // Attempt reload
                                 auto& loader = PluginLoader::instance();
                                 if (loader.reload_plugin(plugin_name)) {
-                                    GRAFT_LOG_INFO("Plugin hot-reloaded: " + plugin_name);
+                                    GLOG_INFO("Plugin hot-reloaded: " + plugin_name);
                                 } else {
-                                    GRAFT_LOG_WARN("Plugin hot-reload failed: " + plugin_name);
+                                    GLOG_WARN("Plugin hot-reload failed: " + plugin_name);
                                 }
 
                                 if (impl_->callback) {
@@ -148,7 +148,7 @@ void HotReload::start_watching(const std::string& plugin_dir) {
         CloseHandle(overlap.hEvent);
     });
 
-    GRAFT_LOG_INFO("Started watching for plugin changes: " + plugin_dir);
+    GLOG_INFO("Started watching for plugin changes: " + plugin_dir);
 }
 
 void HotReload::stop_watching() {
@@ -170,7 +170,7 @@ void HotReload::stop_watching() {
         impl_->stop_event = nullptr;
     }
 
-    GRAFT_LOG_INFO("Stopped watching for plugin changes");
+    GLOG_INFO("Stopped watching for plugin changes");
 }
 
 void HotReload::set_callback(ChangeCallback cb) {

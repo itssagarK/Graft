@@ -28,7 +28,7 @@ void WindowManager::init(HWND hwnd) {
     setDpiAwareness();
     applyDarkMode();
 
-    GRAFT_LOG_INFO("WindowManager initialized");
+    GLOG_INFO("WindowManager initialized");
 }
 
 void WindowManager::setEventHandler(WindowEventHandler handler) {
@@ -322,7 +322,7 @@ void WindowManager::setIcon(const std::string& iconPath) {
         SendMessage(hwnd_, WM_SETICON, ICON_BIG, (LPARAM)icon);
         SendMessage(hwnd_, WM_SETICON, ICON_SMALL, (LPARAM)icon);
     } else {
-        GRAFT_LOG_WARN("Failed to load icon: " + iconPath);
+        GLOG_WARN("Failed to load icon: " + iconPath);
     }
 }
 
@@ -501,7 +501,7 @@ void WindowManager::applyDarkMode() {
     DwmSetWindowAttribute(hwnd_, DWMWA_USE_IMMERSIVE_DARK_MODE,
         &darkMode, sizeof(darkMode));
 
-    GRAFT_LOG_INFO(std::string("Dark mode: ") + (darkMode ? "enabled" : "disabled"));
+    GLOG_INFO(std::string("Dark mode: ") + (darkMode ? "enabled" : "disabled"));
 }
 
 } // namespace graft

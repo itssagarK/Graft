@@ -12,10 +12,10 @@
 namespace graft {
 
 enum class LogLevel {
-    DEBUG = 0,
-    INFO = 1,
-    WARN = 2,
-    ERROR = 3
+    LevelDebug = 0,
+    LevelInfo = 1,
+    LevelWarn = 2,
+    LevelError = 3
 };
 
 class Logger {
@@ -54,9 +54,11 @@ private:
     LogCallback callback_;
 };
 
-#define GRAFT_LOG_DEBUG(msg) graft::Logger::instance().debug(msg)
-#define GRAFT_LOG_INFO(msg) graft::Logger::instance().info(msg)
-#define GRAFT_LOG_WARN(msg) graft::Logger::instance().warn(msg)
-#define GRAFT_LOG_ERROR(msg) graft::Logger::instance().error(msg)
+#define GLOG_DEBUG(msg) graft::Logger::instance().debug(msg)
+#define GLOG_INFO(msg)  graft::Logger::instance().info(msg)
+#define GLOG_WARN(msg)  graft::Logger::instance().warn(msg)
+#define GLOG_ERROR(msg) graft::Logger::instance().error(msg)
 
 } // namespace graft
+
+#endif // GRAFT_LOGGER_H

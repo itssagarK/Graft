@@ -29,3 +29,5 @@ private:
 
 } // namespace plugins
 } // namespace graft
+
+#endif // GRAFT_PLUGIN_HOT_RELOAD_H

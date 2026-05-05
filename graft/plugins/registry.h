@@ -37,3 +37,5 @@ private:
 
 } // namespace plugins
 } // namespace graft
+
+#endif // GRAFT_PLUGIN_REGISTRY_H

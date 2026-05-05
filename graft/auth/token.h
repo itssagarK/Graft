@@ -36,3 +36,5 @@ private:
 
 } // namespace auth
 } // namespace graft
+
+#endif // GRAFT_TOKEN_H

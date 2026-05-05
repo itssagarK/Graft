@@ -23,16 +23,30 @@ if(NOT WebView2_FOUND)
   endforeach()
 endif()
 
+# Fallback: Download WebView2 SDK if not found
+if(WIN32 AND NOT WebView2_FOUND AND NOT WEBVIEW2_SDK_DIR)
+  include(FetchContent)
+  FetchContent_Declare(
+    webview2_sdk
+    URL https://www.nuget.org/api/v2/package/Microsoft.Web.WebView2/1.0.2849.39
+  )
+  FetchContent_MakeAvailable(webview2_sdk)
+  # The NuGet package has a different structure than the SDK
+  set(WEBVIEW2_SDK_DIR ${webview2_sdk_SOURCE_DIR}/build/native)
+  set(WEBVIEW2_RUNTIME_DIR ${webview2_sdk_SOURCE_DIR}/runtimes/win-x64/native)
+  message(STATUS "WebView2 SDK downloaded: ${WEBVIEW2_SDK_DIR}")
+endif()
+
 # Include directories
 include_directories(
-  ${CMAKE_SOURCE_DIR}
-  ${CMAKE_SOURCE_DIR}/lib
-  ${CMAKE_SOURCE_DIR}/core
-  ${CMAKE_SOURCE_DIR}/ipc
-  ${CMAKE_SOURCE_DIR}/sdk
-  ${CMAKE_SOURCE_DIR}/webview
-  ${CMAKE_SOURCE_DIR}/plugins
-  ${CMAKE_SOURCE_DIR}/auth
+  ${CMAKE_CURRENT_SOURCE_DIR}
+  ${CMAKE_CURRENT_SOURCE_DIR}/lib
+  ${CMAKE_CURRENT_SOURCE_DIR}/core
+  ${CMAKE_CURRENT_SOURCE_DIR}/ipc
+  ${CMAKE_CURRENT_SOURCE_DIR}/sdk
+  ${CMAKE_CURRENT_SOURCE_DIR}/webview
+  ${CMAKE_CURRENT_SOURCE_DIR}/plugins
+  ${CMAKE_CURRENT_SOURCE_DIR}/auth
 )
 
 # Include plugin helper
@@ -94,22 +108,22 @@ add_executable(graft
 add_graft_plugin(graft-fs
   plugins_builtin/graft-fs/fs_plugin.cpp
 )
-target_include_directories(graft-fs PRIVATE ${CMAKE_SOURCE_DIR}/lib)
+target_include_directories(graft-fs PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/lib)
 
 add_graft_plugin(graft-os
   plugins_builtin/graft-os/os_plugin.cpp
 )
-target_include_directories(graft-os PRIVATE ${CMAKE_SOURCE_DIR}/lib)
+target_include_directories(graft-os PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/lib)
 
 add_graft_plugin(graft-clipboard
   plugins_builtin/graft-clipboard/clipboard_plugin.cpp
 )
-target_include_directories(graft-clipboard PRIVATE ${CMAKE_SOURCE_DIR}/lib)
+target_include_directories(graft-clipboard PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/lib)
 
 add_graft_plugin(graft-dialog
   plugins_builtin/graft-dialog/dialog_plugin.cpp
 )
-target_include_directories(graft-dialog PRIVATE ${CMAKE_SOURCE_DIR}/lib)
+target_include_directories(graft-dialog PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/lib)
 target_link_libraries(graft-dialog PRIVATE comdlg32 ole32)
 
 # Windows-specific libraries
@@ -127,7 +141,13 @@ if(WIN32)
   if(WebView2_FOUND)
     target_link_libraries(graft PRIVATE ${WebView2_LIBRARIES})
   elseif(WEBVIEW2_SDK_DIR)
-    target_link_libraries(graft PRIVATE "${WEBVIEW2_SDK_DIR}/lib/x64/WebView2Loader.lib")
+    if(EXISTS "${WEBVIEW2_SDK_DIR}/x64/WebView2Loader.dll.lib")
+      target_link_libraries(graft PRIVATE "${WEBVIEW2_SDK_DIR}/x64/WebView2Loader.dll.lib")
+    elseif(EXISTS "${WEBVIEW2_SDK_DIR}/x64/WebView2Loader.lib")
+      target_link_libraries(graft PRIVATE "${WEBVIEW2_SDK_DIR}/x64/WebView2Loader.lib")
+    else()
+      target_link_libraries(graft PRIVATE "${WEBVIEW2_SDK_DIR}/lib/x64/WebView2Loader.lib")
+    endif()
   else()
     message(WARNING "WebView2 SDK not found. Please install WebView2 SDK.")
     target_link_libraries(graft PRIVATE WebView2Loader)
@@ -137,20 +157,20 @@ endif()
 # Copy app and client files to output directory
 add_custom_command(TARGET graft POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E copy_directory
-    ${CMAKE_SOURCE_DIR}/app
+    ${CMAKE_CURRENT_SOURCE_DIR}/app
     $<TARGET_FILE_DIR:graft>/app
 )
 
 add_custom_command(TARGET graft POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E copy_directory
-    ${CMAKE_SOURCE_DIR}/client
+    ${CMAKE_CURRENT_SOURCE_DIR}/client
     $<TARGET_FILE_DIR:graft>/client
 )
 
 # Copy config file
 add_custom_command(TARGET graft POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E copy_if_different
-    ${CMAKE_SOURCE_DIR}/graft.config.json
+    ${CMAKE_CURRENT_SOURCE_DIR}/graft.config.json
     $<TARGET_FILE_DIR:graft>/graft.config.json
 )
 
@@ -167,9 +187,33 @@ foreach(PLUGIN graft-fs graft-os graft-clipboard graft-dialog)
   )
 endforeach()
 
+# Copy WebView2Loader.dll if found in WEBVIEW2_RUNTIME_DIR or WEBVIEW2_SDK_DIR
+if(WEBVIEW2_RUNTIME_DIR)
+  add_custom_command(TARGET graft POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+      "${WEBVIEW2_RUNTIME_DIR}/WebView2Loader.dll"
+      $<TARGET_FILE_DIR:graft>/WebView2Loader.dll
+  )
+elseif(WEBVIEW2_SDK_DIR)
+  # Check multiple possible locations in the SDK/NuGet package
+  if(EXISTS "${WEBVIEW2_SDK_DIR}/x64/WebView2Loader.dll")
+    add_custom_command(TARGET graft POST_BUILD
+      COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${WEBVIEW2_SDK_DIR}/x64/WebView2Loader.dll"
+        $<TARGET_FILE_DIR:graft>/WebView2Loader.dll
+    )
+  elseif(EXISTS "${WEBVIEW2_SDK_DIR}/bin/x64/WebView2Loader.dll")
+    add_custom_command(TARGET graft POST_BUILD
+      COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${WEBVIEW2_SDK_DIR}/bin/x64/WebView2Loader.dll"
+        $<TARGET_FILE_DIR:graft>/WebView2Loader.dll
+    )
+  endif()
+endif()
+
 # Set output directory
 set_target_properties(graft PROPERTIES
-  RUNTIME_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}/bin
+  RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/bin
 )
 
 message(STATUS "GRAFT v${PROJECT_VERSION}")

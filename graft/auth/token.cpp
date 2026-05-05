@@ -36,7 +36,7 @@ std::string TokenGenerator::generate() {
 
     if (status != 0) {
         // Fallback: use a combination of sources for entropy
-        GRAFT_LOG_WARN("BCryptGenRandom failed, using fallback token generation");
+        GLOG_WARN("BCryptGenRandom failed, using fallback token generation");
         std::random_device rd;
         std::mt19937_64 gen(rd());
         std::uniform_int_distribution<int> dis(0, 255);
@@ -57,7 +57,7 @@ std::string TokenGenerator::compute_hmac(const std::string& data) const {
     status = BCryptOpenAlgorithmProvider(&alg, BCRYPT_SHA256_ALGORITHM, nullptr,
         BCRYPT_ALG_HANDLE_HMAC_FLAG);
     if (status != 0) {
-        GRAFT_LOG_ERROR("BCryptOpenAlgorithmProvider failed");
+        GLOG_ERROR("BCryptOpenAlgorithmProvider failed");
         return "";
     }
 

@@ -81,7 +81,7 @@ void PipeServer::accept_loop() {
         );
 
         if (pipe == INVALID_HANDLE_VALUE) {
-            GRAFT_LOG_ERROR("Failed to create pipe: " + std::to_string(GetLastError()));
+            GLOG_ERROR("Failed to create pipe: " + std::to_string(GetLastError()));
             break;
         }
 

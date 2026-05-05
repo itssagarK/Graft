@@ -30,11 +30,11 @@ public:
 
     std::vector<std::shared_ptr<PluginInfo>> get_all_plugins() const;
 
+    void cleanup();
     static PluginLoader& instance();
 
 private:
     bool load_symbols(PluginInfo* plugin);
-    void cleanup();
 
     struct Impl;
     std::unique_ptr<Impl> impl_;

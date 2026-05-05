@@ -7,9 +7,9 @@
 #include <vector>
 #include <windows.h>
 
-interface ICoreWebView2;
-interface ICoreWebView2Controller;
-interface ICoreWebView2Environment;
+struct ICoreWebView2;
+struct ICoreWebView2Controller;
+struct ICoreWebView2Environment;
 
 namespace graft {
 

@@ -30,7 +30,7 @@ void PermissionManager::load(
         }
     }
 
-    GRAFT_LOG_INFO("Permission manager loaded with " +
+    GLOG_INFO("Permission manager loaded with " +
                    std::to_string(allowed_methods_.size()) + " explicit methods and " +
                    std::to_string(allowed_patterns_.size()) + " patterns");
 }
@@ -60,7 +60,7 @@ bool PermissionManager::is_allowed(const std::string& method) const {
         if (matches_pattern(method, pattern)) return true;
     }
 
-    GRAFT_LOG_WARN("Permission denied for method: " + method);
+    GLOG_WARN("Permission denied for method: " + method);
     return false;
 }
 

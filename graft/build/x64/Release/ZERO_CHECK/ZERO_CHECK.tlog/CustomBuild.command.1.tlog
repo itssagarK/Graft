@@ -1,0 +1,10 @@
+^C:\USERS\HOME\DESKTOP\PROJECTS\GRAFT\GRAFT\BUILD\CMAKEFILES\C3104351E4AB99F97B881D765E52984E\GENERATE.STAMP.RULE
+setlocal
+"C:\Program Files\CMake\bin\cmake.exe" -SC:/Users/Home/Desktop/projects/Graft/graft -BC:/Users/Home/Desktop/projects/Graft/graft/build --check-stamp-list CMakeFiles/generate.stamp.list --vs-solution-file C:/Users/Home/Desktop/projects/Graft/graft/build/graft.sln
+if %errorlevel% neq 0 goto :cmEnd
+:cmEnd
+endlocal & call :cmErrorLevel %errorlevel% & goto :cmDone
+:cmErrorLevel
+exit /b %1
+:cmDone
+if %errorlevel% neq 0 goto :VCEnd

@@ -1,3 +1,12 @@
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#include <windows.h>
+#include <objbase.h>
+
 #include "core/settings.h"
 #include "core/logger.h"
 #include "core/helpers.h"
@@ -21,9 +30,6 @@
 #include <fstream>
 #include <atomic>
 #include <mutex>
-#include <WS2tcpip.h>
-#include <winsock2.h>
-#include <windows.h>
 #include <shellapi.h>
 
 #pragma comment(lib, "ws2_32.lib")
@@ -42,13 +48,13 @@ static std::shared_ptr<graft::ipc::Router> g_router;
 void start_http_server(int port) {
     WSADATA wsa;
     if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) {
-        GRAFT_LOG_ERROR("WSAStartup failed");
+        GLOG_ERROR("WSAStartup failed");
         return;
     }
 
     SOCKET server_socket = socket(AF_INET, SOCK_STREAM, 0);
     if (server_socket == INVALID_SOCKET) {
-        GRAFT_LOG_ERROR("Failed to create socket");
+        GLOG_ERROR("Failed to create socket");
         WSACleanup();
         return;
     }
@@ -65,21 +71,21 @@ void start_http_server(int port) {
     addr.sin_port = htons(port);
 
     if (bind(server_socket, (sockaddr*)&addr, sizeof(addr)) == SOCKET_ERROR) {
-        GRAFT_LOG_ERROR("Failed to bind socket on port " + std::to_string(port));
+        GLOG_ERROR("Failed to bind socket on port " + std::to_string(port));
         closesocket(server_socket);
         WSACleanup();
         return;
     }
 
     if (listen(server_socket, SOMAXCONN) == SOCKET_ERROR) {
-        GRAFT_LOG_ERROR("Failed to listen");
+        GLOG_ERROR("Failed to listen");
         closesocket(server_socket);
         WSACleanup();
         return;
     }
 
     g_server_socket.store(server_socket);
-    GRAFT_LOG_INFO("HTTP server listening on http://127.0.0.1:" + std::to_string(port));
+    GLOG_INFO("HTTP server listening on http://127.0.0.1:" + std::to_string(port));
 
     while (g_running.load()) {
         // Use select() with timeout so we can check g_running
@@ -100,7 +106,7 @@ void start_http_server(int port) {
 
         if (client == INVALID_SOCKET) {
             if (g_running.load()) {
-                GRAFT_LOG_ERROR("Accept failed");
+                GLOG_ERROR("Accept failed");
             }
             continue;
         }
@@ -276,7 +282,7 @@ void start_http_server(int port) {
 
 BOOL WINAPI console_ctrl_handler(DWORD dwCtrlType) {
     if (dwCtrlType == CTRL_C_EVENT || dwCtrlType == CTRL_BREAK_EVENT) {
-        GRAFT_LOG_INFO("Shutting down...");
+        GLOG_INFO("Shutting down...");
         g_running.store(false);
 
         // Close the server socket to unblock accept()
@@ -293,12 +299,12 @@ BOOL WINAPI console_ctrl_handler(DWORD dwCtrlType) {
 int main(int argc, char* argv[]) {
     // Initialize logging
     graft::Logger::instance().init("graft.log");
-    GRAFT_LOG_INFO("GRAFT v1.0.0 - Starting...");
+    GLOG_INFO("GRAFT v1.0.0 - Starting...");
 
     // Initialize COM
     HRESULT hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     if (FAILED(hr) && hr != RPC_E_CHANGED_MODE) {
-        GRAFT_LOG_WARN("COM initialization returned: " + std::to_string(hr));
+        GLOG_WARN("COM initialization returned: " + std::to_string(hr));
     }
 
     // Set console ctrl handler
@@ -311,7 +317,7 @@ int main(int argc, char* argv[]) {
     exe_dir = exe_dir.substr(0, exe_dir.find_last_of("\\/"));
     g_app_path = exe_dir;
 
-    GRAFT_LOG_INFO("App path: " + g_app_path);
+    GLOG_INFO("App path: " + g_app_path);
 
     // Initialize resources
     graft::Resources::instance().init(g_app_path);
@@ -319,7 +325,7 @@ int main(int argc, char* argv[]) {
     // Load settings
     graft::Settings settings;
     if (!settings.load(g_app_path + "/graft.config.json")) {
-        GRAFT_LOG_WARN("Failed to load config, using defaults");
+        GLOG_WARN("Failed to load config, using defaults");
     }
 
     const auto& config = settings.get_app_config();
@@ -327,7 +333,7 @@ int main(int argc, char* argv[]) {
     // Generate security token using proper cryptographic RNG
     graft::auth::TokenGenerator token_gen;
     g_token = token_gen.generate();
-    GRAFT_LOG_INFO("Security token generated (64-char hex)");
+    GLOG_INFO("Security token generated (64-char hex)");
 
     // Setup IPC
     DWORD pid = GetCurrentProcessId();
@@ -338,7 +344,7 @@ int main(int argc, char* argv[]) {
     g_router->set_token(g_token);
 
     // Load built-in plugins
-    GRAFT_LOG_INFO("Loading built-in plugins...");
+    GLOG_INFO("Loading built-in plugins...");
     auto& loader = graft::plugins::PluginLoader::instance();
 
     // Load plugins from config, with fallback to default paths
@@ -352,7 +358,7 @@ int main(int argc, char* argv[]) {
     for (const auto& [name, path] : default_plugins) {
         auto plugin = loader.load_plugin(name, path);
         if (!plugin) {
-            GRAFT_LOG_WARN("Built-in plugin not found: " + name + " at " + path);
+            GLOG_WARN("Built-in plugin not found: " + name + " at " + path);
         }
     }
 
@@ -363,7 +369,7 @@ int main(int argc, char* argv[]) {
     }
 
     // Create webview first so we can reference it in handlers
-    GRAFT_LOG_INFO("Creating WebView2 window: " + config.window.title);
+    GLOG_INFO("Creating WebView2 window: " + config.window.title);
     graft::WebView webview(config.window.title, config.window.width, config.window.height);
     g_webview = &webview;
 
@@ -445,7 +451,7 @@ int main(int argc, char* argv[]) {
         return j.dump();
     });
 
-    GRAFT_LOG_INFO("Handlers registered");
+    GLOG_INFO("Handlers registered");
 
     // Determine HTTP port — configurable from config
     int http_port = config.httpPort > 0 ? config.httpPort : 0;
@@ -479,7 +485,7 @@ int main(int argc, char* argv[]) {
         return g_router->handle_request(msg);
     });
     pipe_server.start();
-    GRAFT_LOG_INFO("Pipe server started: " + g_pipe_name);
+    GLOG_INFO("Pipe server started: " + g_pipe_name);
 
     // Start hot-reload in dev mode
     graft::plugins::HotReload::instance().start_watching(g_app_path + "/plugins");
@@ -496,7 +502,7 @@ int main(int argc, char* argv[]) {
     webview.inject_script(init_script);
 
     if (!webview.initialize()) {
-        GRAFT_LOG_ERROR("Failed to initialize WebView2");
+        GLOG_ERROR("Failed to initialize WebView2");
         MessageBoxA(nullptr,
             "Failed to initialize WebView2. Please install Microsoft Edge WebView2 Runtime.",
             "GRAFT Error", MB_OK | MB_ICONERROR);
@@ -505,14 +511,14 @@ int main(int argc, char* argv[]) {
 
     // Navigate to app
     std::string url = "http://127.0.0.1:" + std::to_string(http_port) + "/";
-    GRAFT_LOG_INFO("Loading URL: " + url);
+    GLOG_INFO("Loading URL: " + url);
     webview.navigate(url);
 
-    GRAFT_LOG_INFO("Running main loop...");
+    GLOG_INFO("Running main loop...");
     int result = webview.run();
 
     // Graceful shutdown
-    GRAFT_LOG_INFO("GRAFT shutting down...");
+    GLOG_INFO("GRAFT shutting down...");
     g_running.store(false);
 
     // Stop hot-reload watcher
@@ -533,6 +539,6 @@ int main(int argc, char* argv[]) {
     g_webview = nullptr;
     CoUninitialize();
 
-    GRAFT_LOG_INFO("GRAFT shutdown complete");
+    GLOG_INFO("GRAFT shutdown complete");
     return result;
 }

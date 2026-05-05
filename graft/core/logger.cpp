@@ -11,7 +11,7 @@ Logger& Logger::instance() {
     return instance;
 }
 
-Logger::Logger() : min_level_(LogLevel::DEBUG), console_enabled_(true) {}
+Logger::Logger() : min_level_(LogLevel::LevelDebug), console_enabled_(true) {}
 
 void Logger::init(const std::string& log_file) {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -54,10 +54,10 @@ std::string Logger::get_timestamp() {
 
 std::string Logger::level_to_string(LogLevel level) {
     switch (level) {
-        case LogLevel::DEBUG: return "DEBUG";
-        case LogLevel::INFO:  return "INFO ";
-        case LogLevel::WARN:  return "WARN ";
-        case LogLevel::ERROR: return "ERROR";
+        case LogLevel::LevelDebug: return "DEBUG";
+        case LogLevel::LevelInfo:  return "INFO ";
+        case LogLevel::LevelWarn:  return "WARN ";
+        case LogLevel::LevelError: return "ERROR";
         default: return "UNKN ";
     }
 }
@@ -73,7 +73,7 @@ void Logger::write(LogLevel level, const std::string& msg) {
     std::lock_guard<std::mutex> lock(mutex_);
 
     if (console_enabled_) {
-        if (level >= LogLevel::ERROR) {
+        if (level >= LogLevel::LevelError) {
             std::cerr << line << std::endl;
         } else {
             std::cout << line << std::endl;
@@ -91,19 +91,19 @@ void Logger::write(LogLevel level, const std::string& msg) {
 }
 
 void Logger::debug(const std::string& msg) {
-    write(LogLevel::DEBUG, msg);
+    write(LogLevel::LevelDebug, msg);
 }
 
 void Logger::info(const std::string& msg) {
-    write(LogLevel::INFO, msg);
+    write(LogLevel::LevelInfo, msg);
 }
 
 void Logger::warn(const std::string& msg) {
-    write(LogLevel::WARN, msg);
+    write(LogLevel::LevelWarn, msg);
 }
 
 void Logger::error(const std::string& msg) {
-    write(LogLevel::ERROR, msg);
+    write(LogLevel::LevelError, msg);
 }
 
 void Logger::log(LogLevel level, const std::string& msg) {

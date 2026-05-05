@@ -20,16 +20,16 @@ void Resources::init(const std::string& app_path, const std::string& bundle_path
         std::ifstream bundle(bundle_path_, std::ios::binary);
         if (bundle.is_open()) {
             bundled_ = true;
-            GRAFT_LOG_INFO("Resource bundle loaded: " + bundle_path_);
+            GLOG_INFO("Resource bundle loaded: " + bundle_path_);
             // TODO: Parse bundle index (header with file offsets)
             // For now, fall through to disk reads
             bundle.close();
         } else {
-            GRAFT_LOG_WARN("Bundle file not found, using filesystem: " + bundle_path_);
+            GLOG_WARN("Bundle file not found, using filesystem: " + bundle_path_);
         }
     }
 
-    GRAFT_LOG_INFO("Resources initialized from: " + app_path_);
+    GLOG_INFO("Resources initialized from: " + app_path_);
 }
 
 std::string Resources::read(const std::string& relative_path) const {
@@ -38,7 +38,7 @@ std::string Resources::read(const std::string& relative_path) const {
 
     // Security: prevent path traversal
     if (normalized.find("..") != std::string::npos) {
-        GRAFT_LOG_ERROR("Path traversal attempt blocked: " + relative_path);
+        GLOG_ERROR("Path traversal attempt blocked: " + relative_path);
         return "";
     }
 
@@ -53,7 +53,7 @@ std::string Resources::read(const std::string& relative_path) const {
 
     // Verify the resolved path is within app_path_
     if (!helpers::is_path_within(full_path, app_path_)) {
-        GRAFT_LOG_ERROR("Path traversal attempt blocked: " + full_path);
+        GLOG_ERROR("Path traversal attempt blocked: " + full_path);
         return "";
     }
 

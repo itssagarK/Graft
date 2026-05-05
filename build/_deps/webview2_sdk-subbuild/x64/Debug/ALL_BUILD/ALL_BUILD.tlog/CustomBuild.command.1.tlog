@@ -1,0 +1,10 @@
+^C:\USERS\HOME\DESKTOP\PROJECTS\GRAFT\BUILD\_DEPS\WEBVIEW2_SDK-SUBBUILD\CMAKELISTS.TXT
+setlocal
+"C:\Program Files\CMake\bin\cmake.exe" -SC:/Users/Home/Desktop/projects/Graft/build/_deps/webview2_sdk-subbuild -BC:/Users/Home/Desktop/projects/Graft/build/_deps/webview2_sdk-subbuild --check-stamp-file C:/Users/Home/Desktop/projects/Graft/build/_deps/webview2_sdk-subbuild/CMakeFiles/generate.stamp
+if %errorlevel% neq 0 goto :cmEnd
+:cmEnd
+endlocal & call :cmErrorLevel %errorlevel% & goto :cmDone
+:cmErrorLevel
+exit /b %1
+:cmDone
+if %errorlevel% neq 0 goto :VCEnd
