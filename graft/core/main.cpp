@@ -117,24 +117,26 @@ void start_http_server(int port) {
             char buffer[65536] = {};
             int bytes = recv(client, buffer, sizeof(buffer) - 1, 0);
 
-            if (bytes > 0) {
-                buffer[bytes] = '\0';
-                std::string request(buffer, bytes);
-                std::string response;
+                if (bytes > 0) {
+                    buffer[bytes] = '\0';
+                    std::string request(buffer, bytes);
+                    std::string response;
 
-                // Determine request method and path
-                std::string method_str;
-                std::string req_path;
-                {
-                    size_t first_space = request.find(' ');
-                    if (first_space != std::string::npos) {
-                        method_str = request.substr(0, first_space);
-                        size_t second_space = request.find(' ', first_space + 1);
-                        if (second_space != std::string::npos) {
-                            req_path = request.substr(first_space + 1, second_space - first_space - 1);
+                    // Determine request method and path
+                    std::string method_str;
+                    std::string req_path;
+                    {
+                        size_t first_space = request.find(' ');
+                        if (first_space != std::string::npos) {
+                            method_str = request.substr(0, first_space);
+                            size_t second_space = request.find(' ', first_space + 1);
+                            if (second_space != std::string::npos) {
+                                req_path = request.substr(first_space + 1, second_space - first_space - 1);
+                            }
                         }
                     }
-                }
+
+                    GLOG_INFO("HTTP Request: " + method_str + " " + req_path);
 
                 // Security: CORS restricted to localhost only
                 auto make_cors_headers = [](int port) -> std::string {
@@ -496,8 +498,8 @@ int main(int argc, char* argv[]) {
     });
 
     // Inject initialization variables securely
-    std::string init_script = "window.__GRAFT_TOKEN__='" + g_token + "'; "
-                              "window.__GRAFT_PIPE__='" + g_pipe_name + "'; "
+    std::string init_script = "window.__GRAFT_TOKEN__='" + graft::helpers::json_escape(g_token) + "'; "
+                              "window.__GRAFT_PIPE__='" + graft::helpers::json_escape(g_pipe_name) + "'; "
                               "window.__GRAFT_PORT__=" + std::to_string(http_port) + ";";
     webview.inject_script(init_script);
 

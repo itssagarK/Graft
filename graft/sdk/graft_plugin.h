@@ -7,6 +7,16 @@
 extern "C" {
 #endif
 
+#ifdef _WIN32
+  #ifdef GRAFT_PLUGIN_BUILDING
+    #define GRAFT_PLUGIN_API __declspec(dllexport)
+  #else
+    #define GRAFT_PLUGIN_API __declspec(dllimport)
+  #endif
+#else
+  #define GRAFT_PLUGIN_API
+#endif
+
 #define GRAFT_ABI_VERSION 1
 
 /**
@@ -35,9 +45,9 @@ typedef struct GraftContext {
 /**
  * @brief Every plugin must export these symbols.
  */
-void      graft_plugin_init(GraftContext* ctx);
-GraftValue graft_plugin_call(const char* method, const char* json_args);
-void      graft_plugin_shutdown(void);
+GRAFT_PLUGIN_API void      graft_plugin_init(GraftContext* ctx);
+GRAFT_PLUGIN_API GraftValue graft_plugin_call(const char* method, const char* json_args);
+GRAFT_PLUGIN_API void      graft_plugin_shutdown(void);
 
 #ifdef __cplusplus
 }
