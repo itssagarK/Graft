@@ -12,9 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### 🚀 Roadmap Phase 1: Core Foundation & DX
 - [x] Multi-window architecture support ([Step #1])
 - [x] VFS asset bundling system ([Step #2])
-- [ ] Graft CLI tool ([Step #3])
+- [x] Graft CLI tool ([Step #3])
 
 ### Added
+- `create-graft-app` CLI tool for rapid project scaffolding.
+- Vanilla JS project template with built-in system monitoring example.
 - Professional project restructuring:
   - `src/`: Core engine source code.
   - `include/`: Public API and SDK headers.

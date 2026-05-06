@@ -32,7 +32,7 @@ The strategy focuses on capitalizing on Graft's unique strengths (C++ performanc
 *   **Problem:** `assets/app/` and `assets/client/` directories are shipped as raw folders, exposing source code and slowing down load times.
 *   **Action:** Implement a build step that compiles the HTML/JS/CSS into a binary `.pak` file or embeds it directly into the C++ executable. The internal HTTP server will read from memory instead of the disk.
 
-**3. Graft CLI (`create-graft-app`)**
+**3. Graft CLI (`create-graft-app`) (✅ Completed)**
 *   **Problem:** Setting up CMake, downloading SDKs, and wiring up the project is too hard for Web developers.
 *   **Action:** Build a Node.js/Go CLI tool that scaffolds a new Graft project with React/Vue/Svelte in one command (e.g., `npx create-graft-app my-app --template react-ts`). It will abstract away the CMake build process entirely.
 

@@ -1,0 +1,15 @@
+{
+  "name": "@graft/cli",
+  "version": "1.0.0",
+  "description": "CLI for scaffolding Graft native applications",
+  "main": "src/index.js",
+  "bin": {
+    "create-graft-app": "src/index.js"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": ["graft", "desktop", "framework", "native", "cpp"],
+  "author": "",
+  "license": "MIT"
+}
