@@ -1,0 +1,35 @@
+# 📜 Changelog
+
+All notable changes to the **Graft** project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+---
+
+## [Unreleased]
+
+### 🚀 Roadmap Phase 1: Core Foundation & DX
+- [ ] Multi-window architecture support ([Step #1])
+- [ ] VFS asset bundling system ([Step #2])
+- [ ] Graft CLI tool ([Step #3])
+
+---
+
+## [1.0.0] - 2026-05-05
+
+### Added
+- Initial release of the Graft application shell.
+- WebView2 integration for Windows.
+- C++ Plugin SDK (C-ABI compatible).
+- Built-in plugins: `fs`, `os`, `clipboard`, `dialog`.
+- Token-based secure IPC bridge.
+- TypeScript client library (`client/graft.ts`).
+- Basic project structure and CMake build system.
+- Comprehensive `README.md` and `ROADMAP.md`.
+
+---
+
+[Step #1]: /graft-evolution-roadmap.md
+[Step #2]: /graft-evolution-roadmap.md
+[Step #3]: /graft-evolution-roadmap.md
