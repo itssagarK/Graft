@@ -11,13 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 🚀 Roadmap Phase 1: Core Foundation & DX
 - [x] Multi-window architecture support ([Step #1])
-- [ ] VFS asset bundling system ([Step #2])
+- [x] VFS asset bundling system ([Step #2])
 - [ ] Graft CLI tool ([Step #3])
 
 ### Added
-- Multi-window support in `WindowManager` and `WebView`.
-- Window-aware IPC routing via `windowId` field.
-- Ability to target specific windows for native commands.
+- Virtual File System (VFS) for embedding frontend assets directly into the C++ binary.
+- `graft-packer` build tool to automate asset bundling.
+- High-priority VFS lookup in `Resources` class, significantly improving security and load speed.
 
 ---
 

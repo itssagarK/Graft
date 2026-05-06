@@ -95,6 +95,29 @@ set(AUTH_SOURCES
   auth/permission.cpp
 )
 
+# --- VFS Asset Bundling (Roadmap Step #2) ---
+add_executable(graft-packer tools/packer/main.cpp)
+
+set(ASSETS_DIR "${CMAKE_CURRENT_BINARY_DIR}/assets_to_pack")
+set(EMBEDDED_ASSETS_CPP "${CMAKE_CURRENT_BINARY_DIR}/embedded_assets.cpp")
+
+# Create a staging area for assets
+add_custom_command(
+    OUTPUT ${ASSETS_DIR}
+    COMMAND ${CMAKE_COMMAND} -E make_directory ${ASSETS_DIR}
+    COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/app ${ASSETS_DIR}/app
+    COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/client ${ASSETS_DIR}/client
+    COMMENT "Staging assets for bundling..."
+)
+
+# Run the packer on the staging area
+add_custom_command(
+    OUTPUT ${EMBEDDED_ASSETS_CPP}
+    COMMAND graft-packer ${ASSETS_DIR} ${EMBEDDED_ASSETS_CPP}
+    DEPENDS graft-packer ${ASSETS_DIR}
+    COMMENT "Packing assets into C++ source..."
+)
+
 # Create main executable
 add_executable(graft
   ${CORE_SOURCES}
@@ -102,6 +125,7 @@ add_executable(graft
   ${WEBVIEW_SOURCES}
   ${PLUGIN_SOURCES}
   ${AUTH_SOURCES}
+  ${EMBEDDED_ASSETS_CPP}
 )
 
 # Built-in Plugins

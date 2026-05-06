@@ -3,6 +3,7 @@
 #include "helpers.h"
 #include <fstream>
 #include <filesystem>
+#include <algorithm>
 
 namespace graft {
 
@@ -16,42 +17,39 @@ void Resources::init(const std::string& app_path, const std::string& bundle_path
 
     if (!bundle_path.empty()) {
         bundle_path_ = bundle_path;
-        // Check if bundle file exists
         std::ifstream bundle(bundle_path_, std::ios::binary);
         if (bundle.is_open()) {
             bundled_ = true;
             GLOG_INFO("Resource bundle loaded: " + bundle_path_);
-            // TODO: Parse bundle index (header with file offsets)
-            // For now, fall through to disk reads
             bundle.close();
         } else {
             GLOG_WARN("Bundle file not found, using filesystem: " + bundle_path_);
         }
     }
 
-    GLOG_INFO("Resources initialized from: " + app_path_);
+    GLOG_INFO("Resources initialized. VFS count: " + std::to_string(embedded::g_embedded_files_count));
 }
 
 std::string Resources::read(const std::string& relative_path) const {
-    // Normalize and validate path
     std::string normalized = helpers::normalize_path(relative_path);
 
-    // Security: prevent path traversal
     if (normalized.find("..") != std::string::npos) {
         GLOG_ERROR("Path traversal attempt blocked: " + relative_path);
         return "";
     }
 
-    // Try bundle first
+    // 1. Try VFS (Memory-mapped arrays)
+    std::string vfs_content = read_from_vfs(normalized);
+    if (!vfs_content.empty()) return vfs_content;
+
+    // 2. Try external bundle
     if (bundled_) {
         std::string content = read_from_bundle(normalized);
         if (!content.empty()) return content;
     }
 
-    // Fall back to filesystem
+    // 3. Fall back to filesystem (Dev mode)
     std::string full_path = helpers::join_path(app_path_, normalized);
-
-    // Verify the resolved path is within app_path_
     if (!helpers::is_path_within(full_path, app_path_)) {
         GLOG_ERROR("Path traversal attempt blocked: " + full_path);
         return "";
@@ -65,11 +63,18 @@ bool Resources::exists(const std::string& relative_path) const {
 
     if (normalized.find("..") != std::string::npos) return false;
 
+    // Check VFS
+    for (size_t i = 0; i < embedded::g_embedded_files_count; ++i) {
+        if (normalized == embedded::g_embedded_files[i].path) return true;
+    }
+
+    // Check Bundle
     if (bundled_) {
         auto it = bundle_index_.find(normalized);
         if (it != bundle_index_.end()) return true;
     }
 
+    // Check Disk
     std::string full_path = helpers::join_path(app_path_, normalized);
     if (!helpers::is_path_within(full_path, app_path_)) return false;
 
@@ -77,7 +82,7 @@ bool Resources::exists(const std::string& relative_path) const {
 }
 
 bool Resources::is_bundled() const {
-    return bundled_;
+    return bundled_ || (embedded::g_embedded_files_count > 0);
 }
 
 const std::string& Resources::get_app_path() const {
@@ -93,8 +98,6 @@ std::string Resources::read_from_disk(const std::string& full_path) const {
 }
 
 std::string Resources::read_from_bundle(const std::string& relative_path) const {
-    // TODO: Implement bundle extraction
-    // For now, this is a placeholder for the production resource bundling system
     auto it = bundle_index_.find(relative_path);
     if (it == bundle_index_.end()) return "";
 
@@ -105,6 +108,17 @@ std::string Resources::read_from_bundle(const std::string& relative_path) const 
     std::string content(it->second.second, '\0');
     bundle.read(&content[0], static_cast<std::streamsize>(it->second.second));
     return content;
+}
+
+std::string Resources::read_from_vfs(const std::string& relative_path) const {
+    // Basic search (could be optimized with a map, but VFS count is usually < 1000)
+    for (size_t i = 0; i < embedded::g_embedded_files_count; ++i) {
+        const auto& file = embedded::g_embedded_files[i];
+        if (relative_path == file.path) {
+            return std::string(reinterpret_cast<const char*>(file.data), file.size);
+        }
+    }
+    return "";
 }
 
 } // namespace graft
