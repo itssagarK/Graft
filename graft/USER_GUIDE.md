@@ -34,16 +34,25 @@ To build and run Graft applications, you need:
 - **WebView2 Runtime** (usually pre-installed on Windows 10/11)
 
 ### 2. Creating Your First App
-The easiest way to start is using the Graft CLI:
+Since Graft is in active development, the CLI is run locally from the source. To create a new project:
 
-```bash
-npx create-graft-app my-awesome-app
-cd my-awesome-app
-npm install
-npm run dev
-```
+1. Navigate to the Graft root directory.
+2. Run the CLI tool:
+   ```bash
+   node tools/graft-cli/src/index.js my-awesome-app
+   ```
+3. Navigate to your new app and install dependencies:
+   ```bash
+   cd my-awesome-app
+   npm install
+   ```
 
-### 3. Building from Source
+### 3. Running Your App
+To run your app, you must first build the Graft engine:
+1. Follow the **Building from Source** instructions below.
+2. Once built, copy the `graft.exe` (and its `.dll` dependencies) from `bin/Release` to your app folder, or update the `graft.config.json` in the root to point to your app's `index.html`.
+
+### 4. Building from Source
 If you want to build the Graft engine itself:
 ```bash
 git clone https://github.com/your-repo/graft.git
