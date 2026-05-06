@@ -15,6 +15,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - [ ] Graft CLI tool ([Step #3])
 
 ### Added
+- Professional project restructuring:
+  - `src/`: Core engine source code.
+  - `include/`: Public API and SDK headers.
+  - `assets/`: Frontend resources.
+  - `plugins/`: Native plugin implementations.
+  - `tools/`: Development and build utilities.
+- Cleaned up all AI-related boilerplate and ensured brand neutrality.
+- Updated CMake build system for the new directory layout.
 - Virtual File System (VFS) for embedding frontend assets directly into the C++ binary.
 - `graft-packer` build tool to automate asset bundling.
 - High-priority VFS lookup in `Resources` class, significantly improving security and load speed.

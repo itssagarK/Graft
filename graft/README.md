@@ -117,14 +117,13 @@ GRAFT_PLUGIN_API GraftValue graft_plugin_call(const char* method, const char* js
 
 ## 📂 Project Structure
 
-- `/auth`: Security token and permission management.
-- `/client`: TypeScript bridge and API wrappers.
-- `/core`: Application entry, settings, and lifecycle.
-- `/ipc`: JSON-RPC router and Pipe/HTTP servers.
-- `/plugins`: Core plugin loader and hot-reload logic.
-- `/plugins_builtin`: Native implementations for FS, OS, Dialog, etc.
-- `/sdk`: Header-only SDK for building custom plugins.
-- `/webview`: WebView2 integration and Window management.
+- `assets/`: Frontend source (HTML, JS, TS).
+- `include/graft/`: Public C++ SDK headers.
+- `plugins/`: Built-in native plugins (File System, OS, etc.).
+- `src/`: Core Graft engine logic (IPC, WebView, Auth, Plugin System).
+- `tools/`: Internal development tools (e.g., `graft-packer`).
+- `lib/`: Third-party header-only libraries.
+- `bin/`: Compiled output and binaries.
 
 ---
 

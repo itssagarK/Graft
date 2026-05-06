@@ -41,16 +41,17 @@ endif()
 include_directories(
   ${CMAKE_CURRENT_SOURCE_DIR}
   ${CMAKE_CURRENT_SOURCE_DIR}/lib
-  ${CMAKE_CURRENT_SOURCE_DIR}/core
-  ${CMAKE_CURRENT_SOURCE_DIR}/ipc
-  ${CMAKE_CURRENT_SOURCE_DIR}/sdk
-  ${CMAKE_CURRENT_SOURCE_DIR}/webview
-  ${CMAKE_CURRENT_SOURCE_DIR}/plugins
-  ${CMAKE_CURRENT_SOURCE_DIR}/auth
+  ${CMAKE_CURRENT_SOURCE_DIR}/include
+  ${CMAKE_CURRENT_SOURCE_DIR}/src
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/core
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/ipc
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/webview
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/plugins_system
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/auth
 )
 
 # Include plugin helper
-include(sdk/cmake/GraftPlugin.cmake)
+include(include/graft/cmake/GraftPlugin.cmake)
 
 if(WebView2_FOUND)
   include_directories(${WebView2_INCLUDE_DIRS})
@@ -60,39 +61,39 @@ endif()
 
 # Core sources
 set(CORE_SOURCES
-  core/main.cpp
-  core/settings.cpp
-  core/logger.cpp
-  core/helpers.cpp
-  core/errors.cpp
-  core/resources.cpp
+  src/core/main.cpp
+  src/core/settings.cpp
+  src/core/logger.cpp
+  src/core/helpers.cpp
+  src/core/errors.cpp
+  src/core/resources.cpp
 )
 
 # IPC sources
 set(IPC_SOURCES
-  ipc/message.cpp
-  ipc/pipe_server.cpp
-  ipc/router.cpp
+  src/ipc/message.cpp
+  src/ipc/pipe_server.cpp
+  src/ipc/router.cpp
 )
 
 # WebView sources
 set(WEBVIEW_SOURCES
-  webview/webview_win.cpp
-  webview/window_manager.cpp
+  src/webview/webview_win.cpp
+  src/webview/window_manager.cpp
 )
 
 # Plugin system sources
 set(PLUGIN_SOURCES
-  plugins/loader.cpp
-  plugins/registry.cpp
-  plugins/hot_reload.cpp
-  plugins/sandbox.cpp
+  src/plugins_system/loader.cpp
+  src/plugins_system/registry.cpp
+  src/plugins_system/hot_reload.cpp
+  src/plugins_system/sandbox.cpp
 )
 
 # Auth sources
 set(AUTH_SOURCES
-  auth/token.cpp
-  auth/permission.cpp
+  src/auth/token.cpp
+  src/auth/permission.cpp
 )
 
 # --- VFS Asset Bundling (Roadmap Step #2) ---
@@ -105,8 +106,8 @@ set(EMBEDDED_ASSETS_CPP "${CMAKE_CURRENT_BINARY_DIR}/embedded_assets.cpp")
 add_custom_command(
     OUTPUT ${ASSETS_DIR}
     COMMAND ${CMAKE_COMMAND} -E make_directory ${ASSETS_DIR}
-    COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/app ${ASSETS_DIR}/app
-    COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/client ${ASSETS_DIR}/client
+    COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/assets/app ${ASSETS_DIR}/app
+    COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/assets/client ${ASSETS_DIR}/client
     COMMENT "Staging assets for bundling..."
 )
 
@@ -130,22 +131,22 @@ add_executable(graft
 
 # Built-in Plugins
 add_graft_plugin(graft-fs
-  plugins_builtin/graft-fs/fs_plugin.cpp
+  plugins/graft-fs/fs_plugin.cpp
 )
 target_include_directories(graft-fs PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/lib)
 
 add_graft_plugin(graft-os
-  plugins_builtin/graft-os/os_plugin.cpp
+  plugins/graft-os/os_plugin.cpp
 )
 target_include_directories(graft-os PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/lib)
 
 add_graft_plugin(graft-clipboard
-  plugins_builtin/graft-clipboard/clipboard_plugin.cpp
+  plugins/graft-clipboard/clipboard_plugin.cpp
 )
 target_include_directories(graft-clipboard PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/lib)
 
 add_graft_plugin(graft-dialog
-  plugins_builtin/graft-dialog/dialog_plugin.cpp
+  plugins/graft-dialog/dialog_plugin.cpp
 )
 target_include_directories(graft-dialog PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/lib)
 target_link_libraries(graft-dialog PRIVATE comdlg32 ole32)
@@ -181,13 +182,13 @@ endif()
 # Copy app and client files to output directory
 add_custom_command(TARGET graft POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E copy_directory
-    ${CMAKE_CURRENT_SOURCE_DIR}/app
+    ${CMAKE_CURRENT_SOURCE_DIR}/assets/app
     $<TARGET_FILE_DIR:graft>/app
 )
 
 add_custom_command(TARGET graft POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E copy_directory
-    ${CMAKE_CURRENT_SOURCE_DIR}/client
+    ${CMAKE_CURRENT_SOURCE_DIR}/assets/client
     $<TARGET_FILE_DIR:graft>/client
 )
 

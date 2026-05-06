@@ -26,10 +26,10 @@ The strategy focuses on capitalizing on Graft's unique strengths (C++ performanc
 
 **1. Multi-Window Architecture (✅ Completed)**
 *   **Problem:** Graft currently seems to support only a single main window. Modern apps need multiple windows (settings, popups, detached tools).
-*   **Action:** Refactor `window_manager.cpp` to support a registry of active windows. Update the IPC router to route messages to specific window IDs.
+*   **Action:** Refactor `src/webview/window_manager.cpp` to support a registry of active windows. Update the IPC router to route messages to specific window IDs.
 
 **2. Virtual File System (VFS) Asset Bundling (✅ Completed)**
-*   **Problem:** `app/` and `client/` directories are shipped as raw folders, exposing source code and slowing down load times.
+*   **Problem:** `assets/app/` and `assets/client/` directories are shipped as raw folders, exposing source code and slowing down load times.
 *   **Action:** Implement a build step that compiles the HTML/JS/CSS into a binary `.pak` file or embeds it directly into the C++ executable. The internal HTTP server will read from memory instead of the disk.
 
 **3. Graft CLI (`create-graft-app`)**
