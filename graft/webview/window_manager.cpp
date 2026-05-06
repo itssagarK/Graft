@@ -21,22 +21,46 @@ WindowManager& WindowManager::instance() {
     return inst;
 }
 
-void WindowManager::init(HWND hwnd) {
-    hwnd_ = hwnd;
-    state_ = {};
+void WindowManager::registerWindow(const std::string& id, HWND hwnd) {
+    windows_[id] = hwnd;
+    hwndToId_[hwnd] = id;
+    states_[id] = {};
 
     setDpiAwareness();
-    applyDarkMode();
+    applyDarkMode(hwnd);
 
-    GLOG_INFO("WindowManager initialized");
+    GLOG_INFO("WindowManager: Registered window " + id);
+}
+
+void WindowManager::unregisterWindow(const std::string& id) {
+    auto it = windows_.find(id);
+    if (it != windows_.end()) {
+        hwndToId_.erase(it->second);
+        windows_.erase(it);
+        states_.erase(id);
+        minSizes_.erase(id);
+        maxSizes_.erase(id);
+        GLOG_INFO("WindowManager: Unregistered window " + id);
+    }
+}
+
+HWND WindowManager::getHandle(const std::string& id) const {
+    auto it = windows_.find(id);
+    return (it != windows_.end()) ? it->second : nullptr;
+}
+
+std::string WindowManager::getWindowId(HWND hwnd) const {
+    auto it = hwndToId_.find(hwnd);
+    return (it != hwndToId_.end()) ? it->second : "";
 }
 
 void WindowManager::setEventHandler(WindowEventHandler handler) {
     eventHandler_ = handler;
 }
 
-void WindowManager::dispatchEvent(WindowEvent event, const std::string& jsonData) {
+void WindowManager::dispatchEvent(const std::string& id, WindowEvent event, const std::string& jsonData) {
     if (eventHandler_) {
+        // We might want to include the window ID in the event data
         eventHandler_(event, jsonData);
     }
 }
@@ -61,101 +85,110 @@ std::string WindowManager::eventToName(WindowEvent event) const {
 
 // ===== State Queries =====
 
-bool WindowManager::isFullscreen() const {
-    return state_.isFullscreen;
+bool WindowManager::isFullscreen(const std::string& id) const {
+    auto it = states_.find(id);
+    return (it != states_.end()) ? it->second.isFullscreen : false;
 }
 
-bool WindowManager::isMaximized() const {
-    return hwnd_ ? (IsZoomed(hwnd_) != 0) : false;
+bool WindowManager::isMaximized(const std::string& id) const {
+    HWND hwnd = getHandle(id);
+    return hwnd ? (IsZoomed(hwnd) != 0) : false;
 }
 
-bool WindowManager::isMinimized() const {
-    return hwnd_ ? (IsIconic(hwnd_) != 0) : false;
+bool WindowManager::isMinimized(const std::string& id) const {
+    HWND hwnd = getHandle(id);
+    return hwnd ? (IsIconic(hwnd) != 0) : false;
 }
 
-bool WindowManager::isVisible() const {
-    return hwnd_ ? (IsWindowVisible(hwnd_) != 0) : false;
+bool WindowManager::isVisible(const std::string& id) const {
+    HWND hwnd = getHandle(id);
+    return hwnd ? (IsWindowVisible(hwnd) != 0) : false;
 }
 
 // ===== Window Control =====
 
-void WindowManager::setTitle(const std::string& title) {
-    if (!hwnd_) return;
+void WindowManager::setTitle(const std::string& id, const std::string& title) {
+    HWND hwnd = getHandle(id);
+    if (!hwnd) return;
     std::wstring wtitle = helpers::utf8_to_wide(title);
-    SetWindowTextW(hwnd_, wtitle.c_str());
+    SetWindowTextW(hwnd, wtitle.c_str());
 }
 
-std::string WindowManager::getTitle() const {
-    if (!hwnd_) return "";
-    int len = GetWindowTextLengthW(hwnd_);
+std::string WindowManager::getTitle(const std::string& id) const {
+    HWND hwnd = getHandle(id);
+    if (!hwnd) return "";
+    int len = GetWindowTextLengthW(hwnd);
     if (len == 0) return "";
     std::wstring wtitle(len + 1, 0);
-    if (!GetWindowTextW(hwnd_, &wtitle[0], len + 1)) return "";
+    if (!GetWindowTextW(hwnd, &wtitle[0], len + 1)) return "";
     wtitle.resize(len);
     return helpers::wide_to_utf8(wtitle);
 }
 
-void WindowManager::setSize(int width, int height) {
-    if (!hwnd_ || width <= 0 || height <= 0) return;
-    SetWindowPos(hwnd_, nullptr, 0, 0, width, height,
+void WindowManager::setSize(const std::string& id, int width, int height) {
+    HWND hwnd = getHandle(id);
+    if (!hwnd || width <= 0 || height <= 0) return;
+    SetWindowPos(hwnd, nullptr, 0, 0, width, height,
         SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
 }
 
-void WindowManager::getSize(int& width, int& height) const {
+void WindowManager::getSize(const std::string& id, int& width, int& height) const {
     width = 0; height = 0;
-    if (!hwnd_) return;
+    HWND hwnd = getHandle(id);
+    if (!hwnd) return;
 
-    if (IsIconic(hwnd_)) {
+    if (IsIconic(hwnd)) {
         WINDOWPLACEMENT wp = { sizeof(WINDOWPLACEMENT) };
-        GetWindowPlacement(hwnd_, &wp);
+        GetWindowPlacement(hwnd, &wp);
         width = wp.rcNormalPosition.right - wp.rcNormalPosition.left;
         height = wp.rcNormalPosition.bottom - wp.rcNormalPosition.top;
     } else {
         RECT rect;
-        GetWindowRect(hwnd_, &rect);
+        GetWindowRect(hwnd, &rect);
         width = rect.right - rect.left;
         height = rect.bottom - rect.top;
     }
 }
 
-void WindowManager::setMinSize(int minWidth, int minHeight) {
-    minSize_.x = minWidth;
-    minSize_.y = minHeight;
+void WindowManager::setMinSize(const std::string& id, int minWidth, int minHeight) {
+    minSizes_[id] = { minWidth, minHeight };
 }
 
-void WindowManager::setMaxSize(int maxWidth, int maxHeight) {
-    maxSize_.x = maxWidth;
-    maxSize_.y = maxHeight;
+void WindowManager::setMaxSize(const std::string& id, int maxWidth, int maxHeight) {
+    maxSizes_[id] = { maxWidth, maxHeight };
 }
 
-void WindowManager::setPosition(int x, int y) {
-    if (!hwnd_) return;
-    SetWindowPos(hwnd_, nullptr, x, y, 0, 0,
+void WindowManager::setPosition(const std::string& id, int x, int y) {
+    HWND hwnd = getHandle(id);
+    if (!hwnd) return;
+    SetWindowPos(hwnd, nullptr, x, y, 0, 0,
         SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
-void WindowManager::getPosition(int& x, int& y) const {
+void WindowManager::getPosition(const std::string& id, int& x, int& y) const {
     x = 0; y = 0;
-    if (!hwnd_) return;
+    HWND hwnd = getHandle(id);
+    if (!hwnd) return;
 
-    if (IsIconic(hwnd_)) {
+    if (IsIconic(hwnd)) {
         WINDOWPLACEMENT wp = { sizeof(WINDOWPLACEMENT) };
-        GetWindowPlacement(hwnd_, &wp);
+        GetWindowPlacement(hwnd, &wp);
         x = wp.rcNormalPosition.left;
         y = wp.rcNormalPosition.top;
     } else {
         RECT rect;
-        GetWindowRect(hwnd_, &rect);
+        GetWindowRect(hwnd, &rect);
         x = rect.left;
         y = rect.top;
     }
 }
 
-void WindowManager::center() {
-    if (!hwnd_) return;
+void WindowManager::center(const std::string& id) {
+    HWND hwnd = getHandle(id);
+    if (!hwnd) return;
 
     int width, height;
-    getSize(width, height);
+    getSize(id, width, height);
 
     RECT screenRect;
     GetWindowRect(GetDesktopWindow(), &screenRect);
@@ -163,154 +196,164 @@ void WindowManager::center() {
     int x = ((screenRect.right - screenRect.left) - width) / 2;
     int y = ((screenRect.bottom - screenRect.top) - height) / 2;
 
-    setPosition(x, y);
+    setPosition(id, x, y);
 }
 
-void WindowManager::minimize() {
-    if (!hwnd_ || isMinimized()) return;
-    ShowWindow(hwnd_, SW_MINIMIZE);
+void WindowManager::minimize(const std::string& id) {
+    HWND hwnd = getHandle(id);
+    if (!hwnd || isMinimized(id)) return;
+    ShowWindow(hwnd, SW_MINIMIZE);
 }
 
-void WindowManager::maximize() {
-    if (!hwnd_ || isMaximized()) return;
-    ShowWindow(hwnd_, SW_MAXIMIZE);
-    SetForegroundWindow(hwnd_);
+void WindowManager::maximize(const std::string& id) {
+    HWND hwnd = getHandle(id);
+    if (!hwnd || isMaximized(id)) return;
+    ShowWindow(hwnd, SW_MAXIMIZE);
+    SetForegroundWindow(hwnd);
 }
 
-void WindowManager::unmaximize() {
-    if (!hwnd_ || !isMaximized()) return;
-    ShowWindow(hwnd_, SW_RESTORE);
-    SetForegroundWindow(hwnd_);
+void WindowManager::unmaximize(const std::string& id) {
+    HWND hwnd = getHandle(id);
+    if (!hwnd || !isMaximized(id)) return;
+    ShowWindow(hwnd, SW_RESTORE);
+    SetForegroundWindow(hwnd);
 }
 
-void WindowManager::restore() {
-    if (!hwnd_) return;
-    ShowWindow(hwnd_, SW_RESTORE);
+void WindowManager::restore(const std::string& id) {
+    HWND hwnd = getHandle(id);
+    if (!hwnd) return;
+    ShowWindow(hwnd, SW_RESTORE);
 }
 
-void WindowManager::show() {
-    if (!hwnd_ || isVisible()) return;
-    ShowWindow(hwnd_, SW_SHOW);
-    SetWindowPos(hwnd_, HWND_TOP, 0, 0, 0, 0,
+void WindowManager::show(const std::string& id) {
+    HWND hwnd = getHandle(id);
+    if (!hwnd || isVisible(id)) return;
+    ShowWindow(hwnd, SW_SHOW);
+    SetWindowPos(hwnd, HWND_TOP, 0, 0, 0, 0,
         SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
 
-    if (!SetForegroundWindow(hwnd_)) {
-        // Flash the taskbar if we can't take foreground
+    if (!SetForegroundWindow(hwnd)) {
         FLASHWINFO fi = {};
         fi.cbSize = sizeof(FLASHWINFO);
-        fi.hwnd = hwnd_;
+        fi.hwnd = hwnd;
         fi.dwFlags = FLASHW_TRAY | FLASHW_TIMERNOFG;
         fi.uCount = 0;
         fi.dwTimeout = 0;
         FlashWindowEx(&fi);
     }
 
-    state_.isVisible = true;
-    dispatchEvent(WindowEvent::Show);
+    states_[id].isVisible = true;
+    dispatchEvent(id, WindowEvent::Show);
 }
 
-void WindowManager::hide() {
-    if (!hwnd_ || !isVisible()) return;
-    ShowWindow(hwnd_, SW_HIDE);
-    state_.isVisible = false;
-    dispatchEvent(WindowEvent::Hide);
+void WindowManager::hide(const std::string& id) {
+    HWND hwnd = getHandle(id);
+    if (!hwnd || !isVisible(id)) return;
+    ShowWindow(hwnd, SW_HIDE);
+    states_[id].isVisible = false;
+    dispatchEvent(id, WindowEvent::Hide);
 }
 
-void WindowManager::focus() {
-    if (!hwnd_) return;
-    SetForegroundWindow(hwnd_);
+void WindowManager::focus(const std::string& id) {
+    HWND hwnd = getHandle(id);
+    if (!hwnd) return;
+    SetForegroundWindow(hwnd);
 }
 
-void WindowManager::close() {
-    if (!hwnd_) return;
-    PostMessageW(hwnd_, WM_CLOSE, 0, 0);
+void WindowManager::close(const std::string& id) {
+    HWND hwnd = getHandle(id);
+    if (!hwnd) return;
+    PostMessageW(hwnd, WM_CLOSE, 0, 0);
 }
 
 // ===== Advanced Window Features =====
 
-void WindowManager::setFullscreen(bool fullscreen) {
-    if (!hwnd_) return;
+void WindowManager::setFullscreen(const std::string& id, bool fullscreen) {
+    HWND hwnd = getHandle(id);
+    if (!hwnd) return;
 
-    if (fullscreen && !state_.isFullscreen) {
-        // Save current state for restoration
-        state_.savedStyle = GetWindowLong(hwnd_, GWL_STYLE);
-        state_.savedExStyle = GetWindowLong(hwnd_, GWL_EXSTYLE);
-        GetWindowRect(hwnd_, &state_.savedRect);
+    auto& state = states_[id];
 
-        // Strip window chrome
-        DWORD newStyle = state_.savedStyle & ~(WS_CAPTION | WS_THICKFRAME);
-        DWORD newExStyle = state_.savedExStyle & ~(WS_EX_DLGMODALFRAME |
+    if (fullscreen && !state.isFullscreen) {
+        state.savedStyle = GetWindowLong(hwnd, GWL_STYLE);
+        state.savedExStyle = GetWindowLong(hwnd, GWL_EXSTYLE);
+        GetWindowRect(hwnd, &state.savedRect);
+
+        DWORD newStyle = state.savedStyle & ~(WS_CAPTION | WS_THICKFRAME);
+        DWORD newExStyle = state.savedExStyle & ~(WS_EX_DLGMODALFRAME |
             WS_EX_WINDOWEDGE | WS_EX_CLIENTEDGE | WS_EX_STATICEDGE);
 
-        SetWindowLong(hwnd_, GWL_STYLE, newStyle);
-        SetWindowLong(hwnd_, GWL_EXSTYLE, newExStyle);
+        SetWindowLong(hwnd, GWL_STYLE, newStyle);
+        SetWindowLong(hwnd, GWL_EXSTYLE, newExStyle);
 
-        // Fill the monitor
         MONITORINFO mi = {};
         mi.cbSize = sizeof(mi);
-        GetMonitorInfo(MonitorFromWindow(hwnd_, MONITOR_DEFAULTTONEAREST), &mi);
+        GetMonitorInfo(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &mi);
 
-        SetWindowPos(hwnd_, nullptr,
+        SetWindowPos(hwnd, nullptr,
             mi.rcMonitor.left, mi.rcMonitor.top,
             mi.rcMonitor.right - mi.rcMonitor.left,
             mi.rcMonitor.bottom - mi.rcMonitor.top,
             SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
 
-        state_.isFullscreen = true;
-        dispatchEvent(WindowEvent::FullscreenEnter);
+        state.isFullscreen = true;
+        dispatchEvent(id, WindowEvent::FullscreenEnter);
 
-    } else if (!fullscreen && state_.isFullscreen) {
-        // Restore
-        SetWindowLong(hwnd_, GWL_STYLE, state_.savedStyle);
-        SetWindowLong(hwnd_, GWL_EXSTYLE, state_.savedExStyle);
+    } else if (!fullscreen && state.isFullscreen) {
+        SetWindowLong(hwnd, GWL_STYLE, state.savedStyle);
+        SetWindowLong(hwnd, GWL_EXSTYLE, state.savedExStyle);
 
-        SetWindowPos(hwnd_, nullptr,
-            state_.savedRect.left, state_.savedRect.top,
-            state_.savedRect.right - state_.savedRect.left,
-            state_.savedRect.bottom - state_.savedRect.top,
+        SetWindowPos(hwnd, nullptr,
+            state.savedRect.left, state.savedRect.top,
+            state.savedRect.right - state.savedRect.left,
+            state.savedRect.bottom - state.savedRect.top,
             SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
 
-        state_.isFullscreen = false;
-        dispatchEvent(WindowEvent::FullscreenExit);
+        state.isFullscreen = false;
+        dispatchEvent(id, WindowEvent::FullscreenExit);
     }
 }
 
-void WindowManager::setAlwaysOnTop(bool onTop) {
-    if (!hwnd_) return;
-    SetWindowPos(hwnd_, onTop ? HWND_TOPMOST : HWND_NOTOPMOST,
+void WindowManager::setAlwaysOnTop(const std::string& id, bool onTop) {
+    HWND hwnd = getHandle(id);
+    if (!hwnd) return;
+    SetWindowPos(hwnd, onTop ? HWND_TOPMOST : HWND_NOTOPMOST,
         0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
-    state_.isAlwaysOnTop = onTop;
+    states_[id].isAlwaysOnTop = onTop;
 }
 
-void WindowManager::setBorderless(bool borderless) {
-    if (!hwnd_) return;
-    DWORD style = GetWindowLong(hwnd_, GWL_STYLE);
+void WindowManager::setBorderless(const std::string& id, bool borderless) {
+    HWND hwnd = getHandle(id);
+    if (!hwnd) return;
+    DWORD style = GetWindowLong(hwnd, GWL_STYLE);
     if (borderless) {
         style &= ~(WS_CAPTION | WS_THICKFRAME);
     } else {
         style |= (WS_CAPTION | WS_THICKFRAME);
     }
-    SetWindowLong(hwnd_, GWL_STYLE, style);
-    SetWindowPos(hwnd_, nullptr, 0, 0, 0, 0,
+    SetWindowLong(hwnd, GWL_STYLE, style);
+    SetWindowPos(hwnd, nullptr, 0, 0, 0, 0,
         SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
-    state_.isBorderless = borderless;
+    states_[id].isBorderless = borderless;
 }
 
-void WindowManager::setResizable(bool resizable) {
-    if (!hwnd_) return;
-    DWORD style = GetWindowLong(hwnd_, GWL_STYLE);
+void WindowManager::setResizable(const std::string& id, bool resizable) {
+    HWND hwnd = getHandle(id);
+    if (!hwnd) return;
+    DWORD style = GetWindowLong(hwnd, GWL_STYLE);
     if (!resizable) {
         style &= ~(WS_THICKFRAME | WS_MAXIMIZEBOX);
     } else {
         style |= (WS_THICKFRAME | WS_MAXIMIZEBOX);
     }
-    SetWindowLong(hwnd_, GWL_STYLE, style);
-    SetWindowPos(hwnd_, nullptr, 0, 0, 0, 0,
+    SetWindowLong(hwnd, GWL_STYLE, style);
+    SetWindowPos(hwnd, nullptr, 0, 0, 0, 0,
         SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
 }
 
-void WindowManager::setIcon(const std::string& iconPath) {
-    if (!hwnd_) return;
+void WindowManager::setIcon(const std::string& id, const std::string& iconPath) {
+    HWND hwnd = getHandle(id);
+    if (!hwnd) return;
 
     std::wstring wpath = helpers::utf8_to_wide(iconPath);
     HICON icon = (HICON)LoadImageW(
@@ -319,44 +362,45 @@ void WindowManager::setIcon(const std::string& iconPath) {
         LR_LOADFROMFILE | LR_DEFAULTCOLOR);
 
     if (icon) {
-        SendMessage(hwnd_, WM_SETICON, ICON_BIG, (LPARAM)icon);
-        SendMessage(hwnd_, WM_SETICON, ICON_SMALL, (LPARAM)icon);
+        SendMessage(hwnd, WM_SETICON, ICON_BIG, (LPARAM)icon);
+        SendMessage(hwnd, WM_SETICON, ICON_SMALL, (LPARAM)icon);
     } else {
         GLOG_WARN("Failed to load icon: " + iconPath);
     }
 }
 
-void WindowManager::setOpacity(float opacity) {
-    if (!hwnd_) return;
-    // Clamp to valid range
+void WindowManager::setOpacity(const std::string& id, float opacity) {
+    HWND hwnd = getHandle(id);
+    if (!hwnd) return;
     if (opacity < 0.0f) opacity = 0.0f;
     if (opacity > 1.0f) opacity = 1.0f;
 
-    LONG exStyle = GetWindowLong(hwnd_, GWL_EXSTYLE);
-    SetWindowLong(hwnd_, GWL_EXSTYLE, exStyle | WS_EX_LAYERED);
-    SetLayeredWindowAttributes(hwnd_, 0, (BYTE)(255 * opacity), LWA_ALPHA);
+    LONG exStyle = GetWindowLong(hwnd, GWL_EXSTYLE);
+    SetWindowLong(hwnd, GWL_EXSTYLE, exStyle | WS_EX_LAYERED);
+    SetLayeredWindowAttributes(hwnd, 0, (BYTE)(255 * opacity), LWA_ALPHA);
 }
 
-void WindowManager::beginDrag() {
-    if (!hwnd_) return;
+void WindowManager::beginDrag(const std::string& id) {
+    HWND hwnd = getHandle(id);
+    if (!hwnd) return;
     ReleaseCapture();
-    SendMessage(hwnd_, WM_SYSCOMMAND, SC_MOVE | HTCAPTION, 0);
+    SendMessage(hwnd, WM_SYSCOMMAND, SC_MOVE | HTCAPTION, 0);
 }
 
 // ===== DPI =====
 
-double WindowManager::getScaleFactor() const {
-    return getDpi() / 96.0;
+double WindowManager::getScaleFactor(const std::string& id) const {
+    return getDpi(id) / 96.0;
 }
 
-int WindowManager::getDpi() const {
-    // Try modern API first (Windows 10 1607+)
+int WindowManager::getDpi(const std::string& id) const {
+    HWND hwnd = getHandle(id);
     HMODULE user32 = GetModuleHandleA("User32.dll");
     if (user32) {
         typedef UINT (WINAPI *GetDpiForWindowFn)(HWND);
         auto fn = (GetDpiForWindowFn)GetProcAddress(user32, "GetDpiForWindow");
-        if (fn && hwnd_) {
-            return fn(hwnd_);
+        if (fn && hwnd) {
+            return fn(hwnd);
         }
 
         typedef UINT (WINAPI *GetDpiForSystemFn)();
@@ -365,40 +409,43 @@ int WindowManager::getDpi() const {
             return fn2();
         }
     }
-    return 96; // Fallback
+    return 96;
 }
 
 // ===== Win32 WndProc Integration =====
 
 LRESULT WindowManager::handleMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, bool& handled) {
     handled = false;
+    std::string id = getWindowId(hwnd);
+    if (id.empty()) return 0;
+
+    auto& state = states_[id];
 
     switch (msg) {
         case WM_SIZE: {
             switch (wParam) {
                 case SIZE_MINIMIZED:
-                    state_.isMinimized = true;
-                    dispatchEvent(WindowEvent::Minimize);
+                    state.isMinimized = true;
+                    dispatchEvent(id, WindowEvent::Minimize);
                     break;
                 case SIZE_RESTORED:
-                    if (state_.isMinimized) {
-                        state_.isMinimized = false;
-                        dispatchEvent(WindowEvent::Restore);
+                    if (state.isMinimized) {
+                        state.isMinimized = false;
+                        dispatchEvent(id, WindowEvent::Restore);
                     }
                     break;
                 case SIZE_MAXIMIZED:
-                    state_.isMinimized = false;
-                    state_.isMaximized = true;
-                    dispatchEvent(WindowEvent::Maximize);
+                    state.isMinimized = false;
+                    state.isMaximized = true;
+                    dispatchEvent(id, WindowEvent::Maximize);
                     break;
             }
 
-            // Always dispatch resize with new dimensions
             int w = LOWORD(lParam);
             int h = HIWORD(lParam);
             std::string json = "{\"width\":" + std::to_string(w) +
                                ",\"height\":" + std::to_string(h) + "}";
-            dispatchEvent(WindowEvent::Resize, json);
+            dispatchEvent(id, WindowEvent::Resize, json);
             break;
         }
 
@@ -407,40 +454,38 @@ LRESULT WindowManager::handleMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM 
             int y = (int)(short)HIWORD(lParam);
             std::string json = "{\"x\":" + std::to_string(x) +
                                ",\"y\":" + std::to_string(y) + "}";
-            dispatchEvent(WindowEvent::Move, json);
+            dispatchEvent(id, WindowEvent::Move, json);
             break;
         }
 
         case WM_ACTIVATE: {
             if (LOWORD(wParam) == WA_INACTIVE) {
-                dispatchEvent(WindowEvent::Blur);
+                dispatchEvent(id, WindowEvent::Blur);
             } else {
-                dispatchEvent(WindowEvent::Focus);
+                dispatchEvent(id, WindowEvent::Focus);
             }
             break;
         }
 
         case WM_CLOSE: {
-            dispatchEvent(WindowEvent::Close);
-            // Let the default handler destroy the window
+            dispatchEvent(id, WindowEvent::Close);
             break;
         }
 
         case WM_GETMINMAXINFO: {
             auto mmi = (LPMINMAXINFO)lParam;
-            if (maxSize_.x > 0 && maxSize_.y > 0) {
-                mmi->ptMaxSize = maxSize_;
-                mmi->ptMaxTrackSize = maxSize_;
+            if (maxSizes_.count(id)) {
+                mmi->ptMaxSize = maxSizes_[id];
+                mmi->ptMaxTrackSize = maxSizes_[id];
             }
-            if (minSize_.x > 0 && minSize_.y > 0) {
-                mmi->ptMinTrackSize = minSize_;
+            if (minSizes_.count(id)) {
+                mmi->ptMinTrackSize = minSizes_[id];
             }
             handled = true;
             return 0;
         }
 
         case WM_DPICHANGED: {
-            // Resize window for new DPI
             RECT* suggested = (RECT*)lParam;
             SetWindowPos(hwnd, nullptr,
                 suggested->left, suggested->top,
@@ -458,7 +503,10 @@ LRESULT WindowManager::handleMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM 
 // ===== Private Helpers =====
 
 void WindowManager::setDpiAwareness() {
-    // Try Windows 10+ API
+    static bool initialized = false;
+    if (initialized) return;
+    initialized = true;
+
     HMODULE user32 = LoadLibraryA("User32.dll");
     if (user32) {
         typedef BOOL (WINAPI *SetPDAC)(DPI_AWARENESS_CONTEXT);
@@ -469,21 +517,19 @@ void WindowManager::setDpiAwareness() {
         }
     }
 
-    // Fallback to Windows 8.1 API
     HMODULE shcore = LoadLibraryA("Shcore.dll");
     if (shcore) {
         typedef HRESULT (WINAPI *SetPDA)(int);
         auto fn = (SetPDA)GetProcAddress(shcore, "SetProcessDpiAwareness");
         if (fn) {
-            fn(2); // PROCESS_PER_MONITOR_DPI_AWARE
+            fn(2);
         }
     }
 }
 
-void WindowManager::applyDarkMode() {
-    if (!hwnd_) return;
+void WindowManager::applyDarkMode(HWND hwnd) {
+    if (!hwnd) return;
 
-    // Detect system dark mode preference
     HKEY hKey;
     DWORD useLightTheme = 1;
     DWORD size = sizeof(useLightTheme);
@@ -496,12 +542,9 @@ void WindowManager::applyDarkMode() {
         RegCloseKey(hKey);
     }
 
-    // Apply dark mode to title bar
     BOOL darkMode = (useLightTheme == 0) ? TRUE : FALSE;
-    DwmSetWindowAttribute(hwnd_, DWMWA_USE_IMMERSIVE_DARK_MODE,
+    DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE,
         &darkMode, sizeof(darkMode));
-
-    GLOG_INFO(std::string("Dark mode: ") + (darkMode ? "enabled" : "disabled"));
 }
 
 } // namespace graft

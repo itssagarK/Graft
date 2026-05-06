@@ -13,6 +13,7 @@ struct Message {
     std::string token;
     std::string method;
     std::string args;
+    std::string window_id;
 
     std::string to_json() const;
     static Message parse(const std::string& json);

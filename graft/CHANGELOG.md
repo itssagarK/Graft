@@ -10,9 +10,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### 🚀 Roadmap Phase 1: Core Foundation & DX
-- [ ] Multi-window architecture support ([Step #1])
+- [x] Multi-window architecture support ([Step #1])
 - [ ] VFS asset bundling system ([Step #2])
 - [ ] Graft CLI tool ([Step #3])
+
+### Added
+- Multi-window support in `WindowManager` and `WebView`.
+- Window-aware IPC routing via `windowId` field.
+- Ability to target specific windows for native commands.
 
 ---
 

@@ -3,6 +3,7 @@
 
 #include <string>
 #include <functional>
+#include <unordered_map>
 #include <windows.h>
 
 namespace graft {
@@ -50,57 +51,64 @@ class WindowManager {
 public:
     static WindowManager& instance();
 
-    /// Initialize with the main window handle
-    void init(HWND hwnd);
+    /// Register a window and its handle
+    void registerWindow(const std::string& id, HWND hwnd);
+
+    /// Unregister a window
+    void unregisterWindow(const std::string& id);
+
+    /// Get HWND by WindowID
+    HWND getHandle(const std::string& id) const;
+
+    /// Get WindowID by HWND
+    std::string getWindowId(HWND hwnd) const;
 
     /// Set the event handler (called from main.cpp)
     void setEventHandler(WindowEventHandler handler);
 
     /// Dispatch a window event to the handler
-    void dispatchEvent(WindowEvent event, const std::string& jsonData = "{}");
+    void dispatchEvent(const std::string& id, WindowEvent event, const std::string& jsonData = "{}");
 
     // --- Window State Queries ---
-    bool isFullscreen() const;
-    bool isMaximized() const;
-    bool isMinimized() const;
-    bool isVisible() const;
+    bool isFullscreen(const std::string& id) const;
+    bool isMaximized(const std::string& id) const;
+    bool isMinimized(const std::string& id) const;
+    bool isVisible(const std::string& id) const;
 
     // --- Window Control ---
-    void setTitle(const std::string& title);
-    std::string getTitle() const;
-    void setSize(int width, int height);
-    void getSize(int& width, int& height) const;
-    void setMinSize(int minWidth, int minHeight);
-    void setMaxSize(int maxWidth, int maxHeight);
-    void setPosition(int x, int y);
-    void getPosition(int& x, int& y) const;
-    void center();
-    void minimize();
-    void maximize();
-    void unmaximize();
-    void restore();
-    void show();
-    void hide();
-    void focus();
-    void close();
+    void setTitle(const std::string& id, const std::string& title);
+    std::string getTitle(const std::string& id) const;
+    void setSize(const std::string& id, int width, int height);
+    void getSize(const std::string& id, int& width, int& height) const;
+    void setMinSize(const std::string& id, int minWidth, int minHeight);
+    void setMaxSize(const std::string& id, int maxWidth, int maxHeight);
+    void setPosition(const std::string& id, int x, int y);
+    void getPosition(const std::string& id, int& x, int& y) const;
+    void center(const std::string& id);
+    void minimize(const std::string& id);
+    void maximize(const std::string& id);
+    void unmaximize(const std::string& id);
+    void restore(const std::string& id);
+    void show(const std::string& id);
+    void hide(const std::string& id);
+    void focus(const std::string& id);
+    void close(const std::string& id);
 
     // --- Advanced Window Features ---
-    void setFullscreen(bool fullscreen);
-    void setAlwaysOnTop(bool onTop);
-    void setBorderless(bool borderless);
-    void setResizable(bool resizable);
-    void setIcon(const std::string& iconPath);
-    void setOpacity(float opacity);  // 0.0 - 1.0
-    void beginDrag();
+    void setFullscreen(const std::string& id, bool fullscreen);
+    void setAlwaysOnTop(const std::string& id, bool onTop);
+    void setBorderless(const std::string& id, bool borderless);
+    void setResizable(const std::string& id, bool resizable);
+    void setIcon(const std::string& id, const std::string& iconPath);
+    void setOpacity(const std::string& id, float opacity);  // 0.0 - 1.0
+    void beginDrag(const std::string& id);
 
     // --- DPI ---
-    double getScaleFactor() const;
-    int getDpi() const;
+    double getScaleFactor(const std::string& id) const;
+    int getDpi(const std::string& id) const;
 
     // --- Win32 WndProc integration ---
     LRESULT handleMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, bool& handled);
-
-    HWND getHandle() const { return hwnd_; }
 
 private:
     WindowManager() = default;
@@ -108,16 +116,18 @@ private:
     WindowManager& operator=(const WindowManager&) = delete;
 
     void setDpiAwareness();
-    void applyDarkMode();
+    void applyDarkMode(HWND hwnd);
     std::string eventToName(WindowEvent event) const;
 
-    HWND hwnd_ = nullptr;
-    WindowState state_;
-    WindowEventHandler eventHandler_;
+    std::unordered_map<std::string, HWND> windows_;
+    std::unordered_map<HWND, std::string> hwndToId_;
+    std::unordered_map<std::string, WindowState> states_;
+    
+    // Min/max size constraints per window
+    std::unordered_map<std::string, POINT> minSizes_;
+    std::unordered_map<std::string, POINT> maxSizes_;
 
-    // Min/max size constraints
-    POINT minSize_ = {0, 0};
-    POINT maxSize_ = {0, 0};
+    WindowEventHandler eventHandler_;
 };
 
 } // namespace graft

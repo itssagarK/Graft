@@ -28,7 +28,7 @@ void Router::set_token(const std::string& token) {
     token_ = token;
 }
 
-std::string Router::handle_request(const std::string& json_request) {
+std::string Router::handle_request(const std::string& json_request, const std::string& origin_window_id) {
     try {
         Message req = Message::parse(json_request);
 
@@ -37,13 +37,16 @@ std::string Router::handle_request(const std::string& json_request) {
             return GraftError::make_json(ErrorCode::GE_RT_INVTOKN, "Invalid authentication token");
         }
 
+        // Use origin_window_id if provided and not present in request
+        std::string target_window_id = req.window_id.empty() ? origin_window_id : req.window_id;
+
         // Check permissions
         if (!auth::PermissionManager::instance().is_allowed(req.method)) {
             return GraftError::make_json(ErrorCode::GE_RT_NOPERM,
                 "Permission denied for method: " + req.method);
         }
 
-        std::string result = route(req.method, req.args);
+        std::string result = route(target_window_id, req.method, req.args);
         Response resp{req.id, true, result, ""};
         return resp.to_json();
     } catch (const nlohmann::json::exception& e) {
@@ -54,7 +57,7 @@ std::string Router::handle_request(const std::string& json_request) {
     }
 }
 
-std::string Router::route(const std::string& method, const std::string& args) {
+std::string Router::route(const std::string& window_id, const std::string& method, const std::string& args) {
     auto handler = plugins::Registry::instance().get_handler(method);
     if (!handler) {
         return GraftError::make_json(ErrorCode::GE_RT_NOTFOUND,
@@ -62,7 +65,7 @@ std::string Router::route(const std::string& method, const std::string& args) {
     }
 
     try {
-        return handler(method, args);
+        return handler(window_id, args);
     } catch (const std::exception& e) {
         return GraftError::make_json(ErrorCode::GE_RT_UNKNOWN, e.what());
     }

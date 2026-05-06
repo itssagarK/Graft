@@ -13,6 +13,9 @@ std::string Message::to_json() const {
         {"method", method},
         {"args", json::parse(args)}
     };
+    if (!window_id.empty()) {
+        j["windowId"] = window_id;
+    }
     return j.dump();
 }
 
@@ -22,6 +25,7 @@ Message Message::parse(const std::string& json_str) {
     msg.id = j.value("id", 0);
     msg.token = j.value("token", "");
     msg.method = j.value("method", "");
+    msg.window_id = j.value("windowId", "");
     if (j.contains("args") && !j["args"].is_null()) {
         msg.args = j["args"].dump();
     }

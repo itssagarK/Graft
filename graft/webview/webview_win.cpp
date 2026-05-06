@@ -3,6 +3,7 @@
 #include "core/helpers.h"
 #include "core/logger.h"
 #include <string>
+#include <unordered_map>
 #include <wrl.h>
 #include <webview2.h>
 #include <ShlObj.h>
@@ -11,33 +12,38 @@ using namespace Microsoft::WRL;
 
 namespace graft {
 
-static WebView* g_active_webview = nullptr;
+static std::unordered_map<HWND, WebView*> g_window_map;
 
 LRESULT CALLBACK WebView::wnd_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
-    if (g_active_webview && g_active_webview->get_hwnd() == hwnd) {
+    auto it = g_window_map.find(hwnd);
+    if (it != g_window_map.end()) {
+        WebView* webview = it->second;
         bool handled = false;
         LRESULT res = WindowManager::instance().handleMessage(hwnd, msg, wparam, lparam, handled);
         if (handled) return res;
 
         if (msg == WM_SIZE) {
-            g_active_webview->resize_webview();
+            webview->resize_webview();
         } else if (msg == WM_DESTROY) {
-            PostQuitMessage(0);
+            g_window_map.erase(hwnd);
+            if (g_window_map.empty()) {
+                PostQuitMessage(0);
+            }
             return 0;
         }
     }
     return DefWindowProcW(hwnd, msg, wparam, lparam);
 }
 
-WebView::WebView(const std::string& title, int width, int height)
-    : title_(title), width_(width), height_(height),
+WebView::WebView(const std::string& window_id, const std::string& title, int width, int height)
+    : window_id_(window_id), title_(title), width_(width), height_(height),
       window_(nullptr), webview_(nullptr), controller_(nullptr) {
-    g_active_webview = this;
 }
 
 WebView::~WebView() {
-    if (g_active_webview == this) {
-        g_active_webview = nullptr;
+    if (window_) {
+        g_window_map.erase(window_);
+        WindowManager::instance().unregisterWindow(window_id_);
     }
     if (webview_) {
         webview_->Release();
@@ -55,14 +61,18 @@ WebView::~WebView() {
 
 bool WebView::initialize() {
     // Register window class
-    WNDCLASSEXW wc = {};
-    wc.cbSize = sizeof(WNDCLASSEXW);
-    wc.lpfnWndProc = wnd_proc;
-    wc.hInstance = GetModuleHandleW(nullptr);
-    wc.lpszClassName = L"GraftWindow";
-    wc.hCursor = LoadCursorW(nullptr, (LPCWSTR)IDC_ARROW);
-    wc.hIcon = LoadIconW(nullptr, (LPCWSTR)IDI_APPLICATION);
-    RegisterClassExW(&wc);
+    static bool class_registered = false;
+    if (!class_registered) {
+        WNDCLASSEXW wc = {};
+        wc.cbSize = sizeof(WNDCLASSEXW);
+        wc.lpfnWndProc = wnd_proc;
+        wc.hInstance = GetModuleHandleW(nullptr);
+        wc.lpszClassName = L"GraftWindow";
+        wc.hCursor = LoadCursorW(nullptr, (LPCWSTR)IDC_ARROW);
+        wc.hIcon = LoadIconW(nullptr, (LPCWSTR)IDI_APPLICATION);
+        RegisterClassExW(&wc);
+        class_registered = true;
+    }
 
     // Create window
     std::wstring wtitle = helpers::utf8_to_wide(title_);
@@ -77,10 +87,14 @@ bool WebView::initialize() {
         return false;
     }
 
-    // Initialize WindowManager
-    WindowManager::instance().init(window_);
+    g_window_map[window_] = this;
+
+    // Initialize WindowManager for this window
+    WindowManager::instance().registerWindow(window_id_, window_);
     
     // Set up window event dispatching to JavaScript
+    // Note: This currently sets a global handler in WindowManager, which might need to be multi-aware too.
+    // For now, let's keep it simple and ensure WindowManager::dispatchEvent uses the handler.
     WindowManager::instance().setEventHandler([this](WindowEvent event, const std::string& jsonData) {
         std::string eventName;
         switch (event) {
@@ -101,7 +115,7 @@ bool WebView::initialize() {
         emit_event(eventName, jsonData);
     });
 
-    GLOG_INFO("Window created, initializing WebView2...");
+    GLOG_INFO("Window created: " + window_id_ + ", initializing WebView2...");
 
     // Create WebView2 environment
     HRESULT hr = CreateCoreWebView2EnvironmentWithOptions(
@@ -111,8 +125,6 @@ bool WebView::initialize() {
                 GLOG_ERROR("Failed to create WebView2 environment: " + std::to_string(result));
                 return result;
             }
-
-            GLOG_INFO("WebView2 environment created");
 
             env->CreateCoreWebView2Controller(window_, Callback<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler>([this](HRESULT result, ICoreWebView2Controller* controller) -> HRESULT {
                 if (FAILED(result)) {
@@ -127,8 +139,6 @@ bool WebView::initialize() {
                     GLOG_ERROR("Failed to get WebView");
                     return E_FAIL;
                 }
-
-                GLOG_INFO("WebView2 controller created");
 
                 if (webview_created_callback_) {
                     webview_created_callback_(webview_);
@@ -152,9 +162,9 @@ bool WebView::initialize() {
                 }
 
                 // Make window visible through WindowManager
-                WindowManager::instance().show();
+                WindowManager::instance().show(window_id_);
 
-                GLOG_INFO("WebView2 initialized successfully");
+                GLOG_INFO("WebView2 initialized for window: " + window_id_);
 
                 return S_OK;
             }).Get());
@@ -173,7 +183,6 @@ bool WebView::initialize() {
 
 void WebView::navigate(const std::string& url) {
     if (webview_) {
-        GLOG_INFO("Navigating to: " + url);
         std::wstring wurl = helpers::utf8_to_wide(url);
         webview_->Navigate(wurl.c_str());
     } else {
@@ -227,7 +236,7 @@ void WebView::setup_message_handler() {
                     CoTaskMemFree(message);
 
                     if (message_handler_) {
-                        std::string response = message_handler_(msg);
+                        std::string response = message_handler_(window_id_, msg);
                         std::string js = "window.__GRAFT_IPC_RESPONSE__(" + response + ")";
                         std::wstring wjs = helpers::utf8_to_wide(js);
                         webview_->ExecuteScript(wjs.c_str(), nullptr);

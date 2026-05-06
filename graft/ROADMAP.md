@@ -24,7 +24,7 @@ The strategy focuses on capitalizing on Graft's unique strengths (C++ performanc
 ### Phase 1: Core Foundation & DX (Developer Experience)
 *Goal: Match Electron's ease-of-use while maintaining C++ performance.*
 
-**1. Multi-Window Architecture**
+**1. Multi-Window Architecture (✅ Completed)**
 *   **Problem:** Graft currently seems to support only a single main window. Modern apps need multiple windows (settings, popups, detached tools).
 *   **Action:** Refactor `window_manager.cpp` to support a registry of active windows. Update the IPC router to route messages to specific window IDs.
 

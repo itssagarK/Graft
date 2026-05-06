@@ -23,9 +23,9 @@ namespace graft {
 class WebView {
 public:
     using EventCallback = std::function<void(const std::string&, const std::string&)>;
-    using MessageHandler = std::function<std::string(const std::string&)>;
+    using MessageHandler = std::function<std::string(const std::string&, const std::string&)>;
 
-    WebView(const std::string& title, int width, int height);
+    WebView(const std::string& window_id, const std::string& title, int width, int height);
     ~WebView();
 
     /// Initialize the Win32 window + WebView2. Returns false on failure.
@@ -52,6 +52,9 @@ public:
     /// Get the native window handle
     HWND get_hwnd() const { return window_; }
 
+    /// Get the window ID
+    std::string get_window_id() const { return window_id_; }
+
     /// Get the WebView2 interface
     ICoreWebView2* get_webview() const { return webview_; }
 
@@ -61,11 +64,14 @@ public:
     /// Run the Win32 message loop (blocks until WM_QUIT)
     int run();
 
-private:
+    /// Process a single window message
     static LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
+
+private:
     void setup_message_handler();
     void resize_webview();
 
+    std::string window_id_;
     std::string title_;
     int width_;
     int height_;

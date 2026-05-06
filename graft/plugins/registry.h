@@ -17,7 +17,7 @@ class Registry {
 public:
     static Registry& instance();
 
-    void register_handler(const std::string& method, std::function<std::string(const std::string&)> handler);
+    void register_handler(const std::string& method, std::function<std::string(const std::string&, const std::string&)> handler);
     void register_plugin_handler(const std::string& plugin_name, PluginCallFn call_fn);
 
     void unregister_handler(const std::string& method);
@@ -31,7 +31,7 @@ public:
 private:
     Registry() = default;
 
-    std::unordered_map<std::string, std::function<std::string(const std::string&)>> handlers_;
+    std::unordered_map<std::string, std::function<std::string(const std::string&, const std::string&)>> handlers_;
     std::unordered_map<std::string, std::function<std::string(const std::string&, const std::string&)>> plugin_handlers_;
 };
 
