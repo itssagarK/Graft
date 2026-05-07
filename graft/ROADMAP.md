@@ -72,9 +72,10 @@ The strategy focuses on capitalizing on Graft's unique strengths (C++ performanc
 ### Phase 4: Enterprise Distribution
 *Goal: Provide a complete end-to-end pipeline for shipping commercial software.*
 
-**9. Delta Auto-Updater Engine**
+**9. Delta Auto-Updater Engine (🟡 In Progress)**
 *   **Problem:** Users have to manually redownload the whole app.
-*   **Action:** Implement a background C++ service that checks an endpoint for updates, downloads differential binary patches, and applies them securely on restart.
+*   **Action:** Implement a background C++ service that checks an endpoint for updates, downloads full binary replacements, and applies them securely using a "sidecar" updater process (`graft-updater.exe`) while the main app is closed.
+*   **Progress:** Approved plan: Full Binary Replacement strategy with sidecar process. Implementation of Native HTTP client (WinHTTP) and IPC update lifecycle in progress.
 
 **10. Code Signing & Packaging Pipeline**
 *   **Problem:** Windows SmartScreen blocks unverified `.exe` files.
