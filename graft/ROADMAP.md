@@ -59,7 +59,7 @@ The strategy focuses on capitalizing on Graft's unique strengths (C++ performanc
 *   **Problem:** Web UIs can't draw outside the window frame natively.
 *   **Action:** Add cross-platform C++ APIs to create native Application Menus (File, Edit, View), Context Menus, and System Tray/Menu Bar icons.
 
-**7. Custom Protocol Interception (`graft://`)**
+**7. Custom Protocol Interception (`graft://`) (✅ Completed)**
 *   **Problem:** The current localhost HTTP server is fine, but custom schemes are safer and more robust.
 *   **Action:** Hook into the WebView's resource request interceptor. Serve frontend assets via `graft://app/index.html` instead of HTTP, closing loop-back network ports entirely for better security.
 

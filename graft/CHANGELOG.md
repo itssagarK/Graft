@@ -14,10 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - [x] VFS asset bundling system ([Step #2])
 - [x] Graft CLI tool ([Step #3])
 
-### 🚀 Roadmap Phase 2: Global Reach (Platform Expansion)
-- [ ] macOS Port (`WKWebView` / Cocoa) ([Step #4]) - *In Progress: OS layer abstracted.*
+### 🚀 Roadmap Phase 3: Deep Native Power
+- [x] Custom Protocol Interception (`graft://`) ([Step #7])
 
 ### Added
+- Custom Protocol Interception (`graft://`) to serve assets directly from VFS/Disk without a loopback HTTP server.
 - Cross-platform `WebView` interface to abstract the OS layer.
 - `WebViewMac` stub and Objective-C++ compilation support in CMake.
 - `create-graft-app` CLI tool for rapid project scaffolding.
@@ -37,6 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Refactored `WebViewWin` to implement the new `WebView` interface.
 - Updated `main.cpp` to construct windows via `WebView::create()` factory.
+- Moved default application navigation from `http://127.0.0.1` to `graft://app/index.html`.
 
 ---
 

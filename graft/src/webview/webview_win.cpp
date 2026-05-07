@@ -2,11 +2,15 @@
 #include "webview/window_manager.h"
 #include "core/helpers.h"
 #include "core/logger.h"
+#include "core/resources.h"
 #include <string>
 #include <unordered_map>
 #include <wrl.h>
 #include <webview2.h>
 #include <ShlObj.h>
+#include <shlwapi.h>
+
+#pragma comment(lib, "shlwapi.lib")
 
 using namespace Microsoft::WRL;
 
@@ -37,7 +41,7 @@ LRESULT CALLBACK WebViewWin::wnd_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM
 
 WebViewWin::WebViewWin(const std::string& window_id, const std::string& title, int width, int height)
     : window_id_(window_id), title_(title), width_(width), height_(height),
-      window_(nullptr), webview_(nullptr), controller_(nullptr) {
+      window_(nullptr), webview_(nullptr), controller_(nullptr), env_(nullptr) {
 }
 
 WebViewWin::~WebViewWin() {
@@ -52,6 +56,10 @@ WebViewWin::~WebViewWin() {
     if (controller_) {
         controller_->Release();
         controller_ = nullptr;
+    }
+    if (env_) {
+        env_->Release();
+        env_ = nullptr;
     }
     if (window_) {
         DestroyWindow(window_);
@@ -126,6 +134,9 @@ bool WebViewWin::initialize() {
                 return result;
             }
 
+            env_ = env;
+            env_->AddRef();
+
             env->CreateCoreWebView2Controller(window_, Callback<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler>([this](HRESULT result, ICoreWebView2Controller* controller) -> HRESULT {
                 if (FAILED(result)) {
                     GLOG_ERROR("Failed to create WebView2 controller: " + std::to_string(result));
@@ -146,6 +157,63 @@ bool WebViewWin::initialize() {
 
                 setup_message_handler();
                 resize_webview();
+
+                // --- graft:// Protocol Interception (Roadmap Step #7) ---
+                webview_->AddWebResourceRequestedFilter(L"*", COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL);
+                webview_->add_WebResourceRequested(
+                    Callback<ICoreWebView2WebResourceRequestedEventHandler>(
+                        [this](ICoreWebView2* sender, ICoreWebView2WebResourceRequestedEventArgs* args) -> HRESULT {
+                            ICoreWebView2WebResourceRequest* request = nullptr;
+                            args->get_Request(&request);
+                            if (!request) return S_OK;
+
+                            LPWSTR uri_w;
+                            request->get_Uri(&uri_w);
+                            std::string uri = helpers::wide_to_utf8(uri_w);
+                            CoTaskMemFree(uri_w);
+
+                            if (helpers::starts_with(uri, "graft://")) {
+                                // Extract path: graft://app/index.html -> app/index.html
+                                std::string path = uri.substr(8);
+                                if (path.empty() || path == "app" || path == "app/") path = "app/index.html";
+                                if (helpers::starts_with(path, "app/")) {
+                                    // OK
+                                } else if (helpers::starts_with(path, "client/")) {
+                                    // OK
+                                } else {
+                                    // Default to app
+                                    path = "app/" + path;
+                                }
+
+                                std::string content = Resources::instance().read(path);
+                                if (!content.empty()) {
+                                    std::string ext = helpers::get_extension(path);
+                                    std::string mime = helpers::get_content_type(ext);
+                                    std::wstring wmime = helpers::utf8_to_wide(mime);
+
+                                    // Create IStream from content
+                                    IStream* stream = SHCreateMemStream(
+                                        reinterpret_cast<const BYTE*>(content.data()),
+                                        static_cast<UINT>(content.size())
+                                    );
+
+                                    if (stream && env_) {
+                                        ComPtr<ICoreWebView2WebResourceResponse> response;
+                                        HRESULT hr = env_->CreateWebResourceResponse(
+                                            stream, 200, L"OK",
+                                            (L"Content-Type: " + wmime).c_str(),
+                                            &response
+                                        );
+
+                                        if (SUCCEEDED(hr)) {
+                                            args->put_Response(response.Get());
+                                        }
+                                        stream->Release();
+                                    }
+                                }
+                            }
+                            return S_OK;
+                        }).Get(), nullptr);
 
                 // Inject pending scripts
                 for (const auto& script : pending_scripts_) {

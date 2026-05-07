@@ -76,6 +76,7 @@ private:
     HWND window_;
     ICoreWebView2* webview_;
     ICoreWebView2Controller* controller_;
+    ICoreWebView2Environment* env_;
     EventCallback event_callback_;
     MessageHandler message_handler_;
     std::function<void(ICoreWebView2*)> webview_created_callback_;

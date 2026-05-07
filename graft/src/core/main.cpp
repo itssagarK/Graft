@@ -284,7 +284,7 @@ int main(int argc, char* argv[]) {
 
     if (!main_window->initialize()) return 1;
 
-    std::string url = "http://127.0.0.1:" + std::to_string(http_port) + "/";
+    std::string url = "graft://app/index.html";
     main_window->navigate(url);
 
     int result = main_window->run();
