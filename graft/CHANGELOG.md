@@ -15,9 +15,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - [x] Graft CLI tool ([Step #3])
 
 ### 🚀 Roadmap Phase 3: Deep Native Power
+- [x] Native Menus & System Tray ([Step #6])
 - [x] Custom Protocol Interception (`graft://`) ([Step #7])
 
 ### Added
+- Native Menus & System Tray API (Windows implementation via Win32 `Shell_NotifyIcon` and `CreateMenu`).
+- TypeScript client API for menus and tray (`graft.menu.*` and `graft.tray.*`).
 - Custom Protocol Interception (`graft://`) to serve assets directly from VFS/Disk without a loopback HTTP server.
 - Cross-platform `WebView` interface to abstract the OS layer.
 - `WebViewMac` stub and Objective-C++ compilation support in CMake.

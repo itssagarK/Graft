@@ -281,6 +281,26 @@ class Graft extends EventEmitter {
     };
   }
 
+  // Tray API
+  get tray() {
+    return {
+      init: (options: { icon: string; tooltip?: string }) => 
+        this.request('os.tray.init', options),
+      setMenu: (items: MenuItem[]) => 
+        this.request('os.tray.setMenu', items)
+    };
+  }
+
+  // Menu API
+  get menu() {
+    return {
+      setWindowMenu: (items: MenuItem[]) => 
+        this.request('os.menu.setWindowMenu', items),
+      showContextMenu: (items: MenuItem[]) => 
+        this.request('os.menu.showContextMenu', items)
+    };
+  }
+
   // Events
   on(event: string, cb: EventHandler): void {
     super.on(event, cb);

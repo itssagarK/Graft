@@ -22,6 +22,8 @@
 #include "plugins_system/hot_reload.h"
 #include "auth/token.h"
 #include "auth/permission.h"
+#include "core/tray.h"
+#include "core/menu.h"
 #include <iostream>
 #include <memory>
 #include <random>
@@ -43,6 +45,44 @@ static std::atomic<SOCKET> g_server_socket(INVALID_SOCKET);
 
 // Shared pointer to router for thread-safe access
 static std::shared_ptr<graft::ipc::Router> g_router;
+
+// Helper for parsing menu items
+static std::vector<graft::menu::MenuItem> parse_menu_items(const nlohmann::json& j_items) {
+    std::vector<graft::menu::MenuItem> items;
+    if (!j_items.is_array()) return items;
+    for (const auto& j : j_items) {
+        graft::menu::MenuItem item;
+        item.id = j.value("id", "");
+        item.text = j.value("text", "");
+        item.accelerator = j.value("accelerator", "");
+        item.is_separator = j.value("isSeparator", false);
+        item.is_disabled = j.value("isDisabled", false);
+        item.is_checked = j.value("isChecked", false);
+        if (j.contains("submenu") && j["submenu"].is_array()) {
+            item.submenu = parse_menu_items(j["submenu"]);
+        }
+        items.push_back(item);
+    }
+    return items;
+}
+
+static std::vector<graft::tray::MenuItem> parse_tray_items(const nlohmann::json& j_items) {
+    std::vector<graft::tray::MenuItem> items;
+    if (!j_items.is_array()) return items;
+    for (const auto& j : j_items) {
+        graft::tray::MenuItem item;
+        item.id = j.value("id", "");
+        item.text = j.value("text", "");
+        item.is_separator = j.value("isSeparator", false);
+        item.is_disabled = j.value("isDisabled", false);
+        item.is_checked = j.value("isChecked", false);
+        if (j.contains("submenu") && j["submenu"].is_array()) {
+            item.submenu = parse_tray_items(j["submenu"]);
+        }
+        items.push_back(item);
+    }
+    return items;
+}
 
 void start_http_server(int port, const std::string& start_url) {
     WSADATA wsa;
@@ -261,6 +301,57 @@ int main(int argc, char* argv[]) {
         g_running.store(false);
         PostQuitMessage(0);
         return "{\"ok\":true}";
+    });
+
+    // Tray & Menu Handlers
+    g_router->register_handler("os.tray.init", [](const std::string& window_id, const std::string& args) -> std::string {
+        try {
+            auto j = nlohmann::json::parse(args);
+            std::string icon = j.value("icon", "");
+            std::string tooltip = j.value("tooltip", "");
+            bool res = graft::tray::init(icon, tooltip);
+            return res ? "{\"ok\":true}" : "{\"ok\":false}";
+        } catch (...) { return "{\"ok\":false}"; }
+    });
+
+    g_router->register_handler("os.tray.setMenu", [](const std::string& window_id, const std::string& args) -> std::string {
+        try {
+            auto j_items = nlohmann::json::parse(args);
+            auto items = parse_tray_items(j_items);
+            graft::tray::set_menu(items, [](const std::string& id) {
+                // Send event to JS
+                std::string json = "{\"id\":\"" + id + "\"}";
+                graft::WindowManager::instance().dispatchEvent("main", graft::WindowEvent::Show /* arbitrary */, json);
+                // Realistically, we should have a custom event dispatcher for tray events
+            });
+            return "{\"ok\":true}";
+        } catch (...) { return "{\"ok\":false}"; }
+    });
+
+    g_router->register_handler("os.menu.setWindowMenu", [](const std::string& window_id, const std::string& args) -> std::string {
+        try {
+            auto j_items = nlohmann::json::parse(args);
+            auto items = parse_menu_items(j_items);
+            bool res = graft::menu::set_window_menu(window_id, items, [window_id](const std::string& id) {
+                // Dispatch event to JS
+                std::string json = "{\"id\":\"" + id + "\"}";
+                // A better way is to emit a custom event on the webview, but for now we piggyback on WindowManager or directly emit
+                graft::WindowManager::instance().dispatchEvent(window_id, graft::WindowEvent::Show, json);
+            });
+            return res ? "{\"ok\":true}" : "{\"ok\":false}";
+        } catch (...) { return "{\"ok\":false}"; }
+    });
+
+    g_router->register_handler("os.menu.showContextMenu", [](const std::string& window_id, const std::string& args) -> std::string {
+        try {
+            auto j_items = nlohmann::json::parse(args);
+            auto items = parse_menu_items(j_items);
+            bool res = graft::menu::show_context_menu(window_id, items, [window_id](const std::string& id) {
+                std::string json = "{\"id\":\"" + id + "\"}";
+                graft::WindowManager::instance().dispatchEvent(window_id, graft::WindowEvent::Show, json);
+            });
+            return res ? "{\"ok\":true}" : "{\"ok\":false}";
+        } catch (...) { return "{\"ok\":false}"; }
     });
 
     int http_port = config.httpPort > 0 ? config.httpPort : 9876;

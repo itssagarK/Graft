@@ -1,6 +1,7 @@
 #include "webview/window_manager.h"
 #include "core/helpers.h"
 #include "core/logger.h"
+#include "core/menu.h"
 
 #include <dwmapi.h>
 #include <shellscalingapi.h>
@@ -469,6 +470,16 @@ LRESULT WindowManager::handleMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM 
 
         case WM_CLOSE: {
             dispatchEvent(id, WindowEvent::Close);
+            break;
+        }
+
+        case WM_COMMAND: {
+            if (HIWORD(wParam) == 0) { // Menu command
+                UINT cmd_id = LOWORD(wParam);
+                graft::menu::handle_command(id, cmd_id);
+                handled = true;
+                return 0;
+            }
             break;
         }
 

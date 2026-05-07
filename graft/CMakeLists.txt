@@ -69,6 +69,13 @@ set(CORE_SOURCES
   src/core/resources.cpp
 )
 
+if(WIN32)
+  list(APPEND CORE_SOURCES
+    src/core/menu_win.cpp
+    src/core/tray_win.cpp
+  )
+endif()
+
 # IPC sources
 set(IPC_SOURCES
   src/ipc/message.cpp

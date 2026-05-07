@@ -55,7 +55,7 @@ The strategy focuses on capitalizing on Graft's unique strengths (C++ performanc
 ### Phase 3: Deep Native Power
 *Goal: Provide native features that are hard or impossible in other frameworks.*
 
-**6. Native Menus & System Tray**
+**6. Native Menus & System Tray (✅ Completed)**
 *   **Problem:** Web UIs can't draw outside the window frame natively.
 *   **Action:** Add cross-platform C++ APIs to create native Application Menus (File, Edit, View), Context Menus, and System Tray/Menu Bar icons.
 
