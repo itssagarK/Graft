@@ -80,6 +80,7 @@ endif()
 set(IPC_SOURCES
   src/ipc/message.cpp
   src/ipc/pipe_server.cpp
+  src/ipc/pipe_client.cpp
   src/ipc/router.cpp
 )
 
@@ -110,6 +111,15 @@ set(AUTH_SOURCES
 
 # --- VFS Asset Bundling (Roadmap Step #2) ---
 add_executable(graft-packer tools/packer/main.cpp)
+
+# --- Plugin Sandboxing Host (Roadmap Step #8) ---
+if(WIN32)
+  add_executable(graft-plugin-host tools/plugin-host/main.cpp)
+  target_include_directories(graft-plugin-host PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/lib)
+  set_target_properties(graft-plugin-host PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/bin
+  )
+endif()
 
 set(ASSETS_DIR "${CMAKE_CURRENT_BINARY_DIR}/assets_to_pack")
 set(EMBEDDED_ASSETS_CPP "${CMAKE_CURRENT_BINARY_DIR}/embedded_assets.cpp")

@@ -63,7 +63,7 @@ The strategy focuses on capitalizing on Graft's unique strengths (C++ performanc
 *   **Problem:** The current localhost HTTP server is fine, but custom schemes are safer and more robust.
 *   **Action:** Hook into the WebView's resource request interceptor. Serve frontend assets via `graft://app/index.html` instead of HTTP, closing loop-back network ports entirely for better security.
 
-**8. Out-of-Process Plugin Sandboxing**
+**8. Out-of-Process Plugin Sandboxing (✅ Completed)**
 *   **Problem:** A crash in a `.dll` plugin crashes the entire application because they run in the same process.
 *   **Action:** Upgrade the IPC bridge to optionally run plugins in detached child processes. If a plugin faults, the app survives and can restart the plugin (similar to Chrome's isolation).
 

@@ -253,8 +253,10 @@ int main(int argc, char* argv[]) {
 
     // Load built-in plugins
     auto& loader = graft::plugins::PluginLoader::instance();
+    loader.set_host_path(g_app_path + "/graft-plugin-host.exe");
+
     loader.load_plugin("fs", g_app_path + "/plugins/graft-fs.dll");
-    loader.load_plugin("os", g_app_path + "/plugins/graft-os.dll");
+    loader.load_plugin("os", g_app_path + "/plugins/graft-os.dll", true); // Enabled Sandbox for OS plugin
     loader.load_plugin("clipboard", g_app_path + "/plugins/graft-clipboard.dll");
     loader.load_plugin("dialog", g_app_path + "/plugins/graft-dialog.dll");
 

@@ -15,16 +15,8 @@ void Registry::register_handler(const std::string& method, std::function<std::st
     GLOG_INFO("Handler registered: " + method);
 }
 
-void Registry::register_plugin_handler(const std::string& plugin_name, PluginCallFn call_fn) {
-    auto wrapper = [call_fn](const std::string& method, const std::string& json_args) -> std::string {
-        GraftValue result = call_fn(method.c_str(), json_args.c_str());
-        if (result.json) {
-            return result.json;
-        }
-        return "{\"ok\":true}";
-    };
-
-    plugin_handlers_[plugin_name] = wrapper;
+void Registry::register_plugin_handler(const std::string& plugin_name, std::function<std::string(const std::string&, const std::string&)> handler) {
+    plugin_handlers_[plugin_name] = handler;
     GLOG_INFO("Plugin registered: " + plugin_name);
 }
 
@@ -51,15 +43,10 @@ std::function<std::string(const std::string&, const std::string&)> Registry::get
         std::string plugin_name = method.substr(0, dot_pos);
         auto p_it = plugin_handlers_.find(plugin_name);
         if (p_it != plugin_handlers_.end()) {
-            auto wrapped_call = p_it->second;
-            // The handler returned must take (window_id, args)
-            // But wrapped_call in p_it->second was (method, args)? 
-            // Let's look at how register_plugin_handler was supposed to work.
-            
-            // Re-implementing correctly:
-            return [wrapped_call, method](const std::string& window_id, const std::string& args) {
-                // Here we might want to inject window_id into the args if the plugin needs it
-                return wrapped_call(method, args); 
+            auto handler = p_it->second;
+            // The stored handler takes (method, args)
+            return [handler, method](const std::string& window_id, const std::string& args) {
+                return handler(method, args);
             };
         }
     }

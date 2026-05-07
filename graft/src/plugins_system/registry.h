@@ -18,7 +18,7 @@ public:
     static Registry& instance();
 
     void register_handler(const std::string& method, std::function<std::string(const std::string&, const std::string&)> handler);
-    void register_plugin_handler(const std::string& plugin_name, PluginCallFn call_fn);
+    void register_plugin_handler(const std::string& plugin_name, std::function<std::string(const std::string&, const std::string&)> handler);
 
     void unregister_handler(const std::string& method);
     void unregister_plugin(const std::string& plugin_name);
