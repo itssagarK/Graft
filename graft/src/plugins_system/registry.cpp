@@ -1,5 +1,5 @@
 #include "registry.h"
-#include "../sdk/graft_plugin.h"
+#include <graft/graft_plugin.h>
 #include "../core/logger.h"
 
 namespace graft {

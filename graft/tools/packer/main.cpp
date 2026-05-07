@@ -79,13 +79,13 @@ int main(int argc, char* argv[]) {
     out << "    size_t size;\n";
     out << "};\n\n";
 
-    out << "const EmbeddedFile g_embedded_files[] = {\n";
+    out << "extern const EmbeddedFile g_embedded_files[] = {\n";
     for (const auto& f : files) {
         out << "    {\"" << f.rel_path << "\", " << f.var_name << ", " << std::dec << f.size << "},\n";
     }
     out << "};\n\n";
 
-    out << "const size_t g_embedded_files_count = " << std::dec << files.size() << ";\n\n";
+    out << "extern const size_t g_embedded_files_count = " << std::dec << files.size() << ";\n\n";
 
     out << "} // namespace embedded\n";
     out << "} // namespace graft\n";

@@ -78,9 +78,14 @@ set(IPC_SOURCES
 
 # WebView sources
 set(WEBVIEW_SOURCES
-  src/webview/webview_win.cpp
   src/webview/window_manager.cpp
 )
+
+if(WIN32)
+  list(APPEND WEBVIEW_SOURCES src/webview/webview_win.cpp)
+elseif(APPLE)
+  list(APPEND WEBVIEW_SOURCES src/webview/webview_mac.mm)
+endif()
 
 # Plugin system sources
 set(PLUGIN_SOURCES
@@ -177,6 +182,8 @@ if(WIN32)
     message(WARNING "WebView2 SDK not found. Please install WebView2 SDK.")
     target_link_libraries(graft PRIVATE WebView2Loader)
   endif()
+elseif(APPLE)
+  target_link_libraries(graft PRIVATE "-framework Cocoa" "-framework WebKit")
 endif()
 
 # Copy app and client files to output directory

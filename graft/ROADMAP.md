@@ -41,9 +41,10 @@ The strategy focuses on capitalizing on Graft's unique strengths (C++ performanc
 ### Phase 2: Global Reach (Platform Expansion)
 *Goal: Neutralize Tauri and Wails' primary advantage: cross-platform support.*
 
-**4. macOS Port (WebKit / Cocoa)**
+**4. macOS Port (WebKit / Cocoa) (🟡 In Progress)**
 *   **Problem:** C++ Win32 and WebView2 are Windows-exclusive.
 *   **Action:** Abstract the OS layer. Implement a macOS backend using `WKWebView` and Cocoa native APIs (Objective-C++ bridging). Ensure the C-ABI plugin system compiles as `.dylib` on Mac.
+*   **Progress:** OS layer abstracted (`WebView` interface). Windows implementation isolated to `WebViewWin`. macOS stub created (`WebViewMac`). CMake configured for cross-platform source selection.
 
 **5. Linux Port (WebKitGTK)**
 *   **Problem:** Linux users cannot run the app without Wine.

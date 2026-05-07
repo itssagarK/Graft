@@ -55,7 +55,11 @@ std::string Resources::read(const std::string& relative_path) const {
         return "";
     }
 
-    return read_from_disk(full_path);
+    std::string content = read_from_disk(full_path);
+    if (content.empty()) {
+        GLOG_WARN("Resource not found: " + normalized + " (Full path: " + full_path + ")");
+    }
+    return content;
 }
 
 bool Resources::exists(const std::string& relative_path) const {

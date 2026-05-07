@@ -1,4 +1,4 @@
-#include "../../sdk/graft_plugin.h"
+#include <graft/graft_plugin.h>
 #include <nlohmann/json.hpp>
 #include <windows.h>
 #include <string>

@@ -1,6 +1,7 @@
 #ifndef GRAFT_WEBVIEW_WIN_H
 #define GRAFT_WEBVIEW_WIN_H
 
+#include "webview.h"
 #include <string>
 #include <memory>
 #include <functional>
@@ -20,40 +21,37 @@ namespace graft {
  * sets up the IPC bridge, and integrates with WindowManager
  * for comprehensive window state management.
  */
-class WebView {
+class WebViewWin : public WebView {
 public:
-    using EventCallback = std::function<void(const std::string&, const std::string&)>;
-    using MessageHandler = std::function<std::string(const std::string&, const std::string&)>;
-
-    WebView(const std::string& window_id, const std::string& title, int width, int height);
-    ~WebView();
+    WebViewWin(const std::string& window_id, const std::string& title, int width, int height);
+    ~WebViewWin() override;
 
     /// Initialize the Win32 window + WebView2. Returns false on failure.
-    bool initialize();
+    bool initialize() override;
 
     /// Navigate the webview to a URL
-    void navigate(const std::string& url);
+    void navigate(const std::string& url) override;
 
     /// Inject JavaScript to execute on every page load
-    void inject_script(const std::string& script);
+    void inject_script(const std::string& script) override;
 
     /// Dispatch a custom event to the frontend
-    void emit_event(const std::string& name, const std::string& json);
+    void emit_event(const std::string& name, const std::string& json) override;
 
     /// Execute arbitrary JavaScript in the webview
-    void execute_script(const std::string& js);
+    void execute_script(const std::string& js) override;
 
     /// Set callback for when WebView2 is ready
     void set_webview_created_callback(std::function<void(ICoreWebView2*)> callback);
 
     /// Set handler for messages received from the frontend
-    void set_message_handler(MessageHandler handler);
+    void set_message_handler(MessageHandler handler) override;
 
     /// Get the native window handle
     HWND get_hwnd() const { return window_; }
 
     /// Get the window ID
-    std::string get_window_id() const { return window_id_; }
+    std::string get_window_id() const override { return window_id_; }
 
     /// Get the WebView2 interface
     ICoreWebView2* get_webview() const { return webview_; }
@@ -62,7 +60,7 @@ public:
     ICoreWebView2Controller* get_controller() const { return controller_; }
 
     /// Run the Win32 message loop (blocks until WM_QUIT)
-    int run();
+    int run() override;
 
     /// Process a single window message
     static LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);

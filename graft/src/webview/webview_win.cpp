@@ -12,12 +12,12 @@ using namespace Microsoft::WRL;
 
 namespace graft {
 
-static std::unordered_map<HWND, WebView*> g_window_map;
+static std::unordered_map<HWND, WebViewWin*> g_window_map;
 
-LRESULT CALLBACK WebView::wnd_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
+LRESULT CALLBACK WebViewWin::wnd_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     auto it = g_window_map.find(hwnd);
     if (it != g_window_map.end()) {
-        WebView* webview = it->second;
+        WebViewWin* webview = it->second;
         bool handled = false;
         LRESULT res = WindowManager::instance().handleMessage(hwnd, msg, wparam, lparam, handled);
         if (handled) return res;
@@ -35,12 +35,12 @@ LRESULT CALLBACK WebView::wnd_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lp
     return DefWindowProcW(hwnd, msg, wparam, lparam);
 }
 
-WebView::WebView(const std::string& window_id, const std::string& title, int width, int height)
+WebViewWin::WebViewWin(const std::string& window_id, const std::string& title, int width, int height)
     : window_id_(window_id), title_(title), width_(width), height_(height),
       window_(nullptr), webview_(nullptr), controller_(nullptr) {
 }
 
-WebView::~WebView() {
+WebViewWin::~WebViewWin() {
     if (window_) {
         g_window_map.erase(window_);
         WindowManager::instance().unregisterWindow(window_id_);
@@ -59,7 +59,7 @@ WebView::~WebView() {
     }
 }
 
-bool WebView::initialize() {
+bool WebViewWin::initialize() {
     // Register window class
     static bool class_registered = false;
     if (!class_registered) {
@@ -181,7 +181,7 @@ bool WebView::initialize() {
     return true;
 }
 
-void WebView::navigate(const std::string& url) {
+void WebViewWin::navigate(const std::string& url) {
     if (webview_) {
         std::wstring wurl = helpers::utf8_to_wide(url);
         webview_->Navigate(wurl.c_str());
@@ -190,7 +190,7 @@ void WebView::navigate(const std::string& url) {
     }
 }
 
-void WebView::inject_script(const std::string& script) {
+void WebViewWin::inject_script(const std::string& script) {
     if (webview_) {
         std::wstring wscript = helpers::utf8_to_wide(script);
         webview_->AddScriptToExecuteOnDocumentCreated(wscript.c_str(), nullptr);
@@ -199,7 +199,7 @@ void WebView::inject_script(const std::string& script) {
     }
 }
 
-void WebView::emit_event(const std::string& name, const std::string& json) {
+void WebViewWin::emit_event(const std::string& name, const std::string& json) {
     if (webview_) {
         std::string js = "window.dispatchEvent(new CustomEvent('graft-event', { detail: { name: '" + name + "', data: " + json + " } }));";
         std::wstring wjs = helpers::utf8_to_wide(js);
@@ -207,22 +207,22 @@ void WebView::emit_event(const std::string& name, const std::string& json) {
     }
 }
 
-void WebView::execute_script(const std::string& js) {
+void WebViewWin::execute_script(const std::string& js) {
     if (webview_) {
         std::wstring wjs = helpers::utf8_to_wide(js);
         webview_->ExecuteScript(wjs.c_str(), nullptr);
     }
 }
 
-void WebView::set_webview_created_callback(std::function<void(ICoreWebView2*)> callback) {
+void WebViewWin::set_webview_created_callback(std::function<void(ICoreWebView2*)> callback) {
     webview_created_callback_ = callback;
 }
 
-void WebView::set_message_handler(MessageHandler handler) {
+void WebViewWin::set_message_handler(MessageHandler handler) {
     message_handler_ = handler;
 }
 
-void WebView::setup_message_handler() {
+void WebViewWin::setup_message_handler() {
     if (!webview_) return;
 
     webview_->add_WebMessageReceived(
@@ -246,7 +246,7 @@ void WebView::setup_message_handler() {
             }).Get(), nullptr);
 }
 
-void WebView::resize_webview() {
+void WebViewWin::resize_webview() {
     if (controller_ && window_) {
         RECT bounds;
         GetClientRect(window_, &bounds);
@@ -254,13 +254,17 @@ void WebView::resize_webview() {
     }
 }
 
-int WebView::run() {
+int WebViewWin::run() {
     MSG msg;
     while (GetMessage(&msg, nullptr, 0, 0)) {
         TranslateMessage(&msg);
         DispatchMessage(&msg);
     }
     return (int)msg.wParam;
+}
+
+std::unique_ptr<WebView> WebView::create(const std::string& window_id, const std::string& title, int width, int height) {
+    return std::make_unique<WebViewWin>(window_id, title, width, height);
 }
 
 } // namespace graft

@@ -1,6 +1,6 @@
 #include "router.h"
 #include "message.h"
-#include "../plugins/registry.h"
+#include "plugins_system/registry.h"
 #include "../auth/permission.h"
 #include "../core/errors.h"
 #include <nlohmann/json.hpp>

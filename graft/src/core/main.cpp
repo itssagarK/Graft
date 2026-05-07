@@ -17,9 +17,9 @@
 #include "ipc/message.h"
 #include "webview/webview_win.h"
 #include "webview/window_manager.h"
-#include "plugins/loader.h"
-#include "plugins/sandbox.h"
-#include "plugins/hot_reload.h"
+#include "plugins_system/loader.h"
+#include "plugins_system/sandbox.h"
+#include "plugins_system/hot_reload.h"
 #include "auth/token.h"
 #include "auth/permission.h"
 #include <iostream>
@@ -44,7 +44,7 @@ static std::atomic<SOCKET> g_server_socket(INVALID_SOCKET);
 // Shared pointer to router for thread-safe access
 static std::shared_ptr<graft::ipc::Router> g_router;
 
-void start_http_server(int port) {
+void start_http_server(int port, const std::string& start_url) {
     WSADATA wsa;
     if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) {
         GLOG_ERROR("WSAStartup failed");
@@ -108,7 +108,7 @@ void start_http_server(int port) {
         }
 
         auto router = g_router;
-        std::thread([router, client]() {
+        std::thread([router, client, start_url]() {
             char buffer[65536] = {};
             int bytes = recv(client, buffer, sizeof(buffer) - 1, 0);
 
@@ -146,7 +146,7 @@ void start_http_server(int port) {
                     }
                 } else if (method_str == "GET") {
                     std::string decoded_path = graft::helpers::url_decode(req_path.substr(1));
-                    if (decoded_path.empty() || decoded_path == "index.html") decoded_path = "app/index.html";
+                    if (decoded_path.empty() || decoded_path == "index.html") decoded_path = start_url;
                     
                     std::string content = graft::Resources::instance().read(decoded_path);
                     std::string ext = graft::helpers::get_extension(decoded_path);
@@ -264,29 +264,30 @@ int main(int argc, char* argv[]) {
     });
 
     int http_port = config.httpPort > 0 ? config.httpPort : 9876;
-    std::thread([http_port]() { start_http_server(http_port); }).detach();
+    std::string start_url = config.startUrl;
+    std::thread([http_port, start_url]() { start_http_server(http_port, start_url); }).detach();
 
     graft::ipc::PipeServer pipe_server(g_pipe_name);
     pipe_server.set_handler([](const std::string& msg) { return g_router->handle_request(msg); });
     pipe_server.start();
 
     // Create main window
-    graft::WebView main_window("main", config.window.title, config.window.width, config.window.height);
-    main_window.set_message_handler([](const std::string& window_id, const std::string& msg) {
+    auto main_window = graft::WebView::create("main", config.window.title, config.window.width, config.window.height);
+    main_window->set_message_handler([](const std::string& window_id, const std::string& msg) {
         return g_router->handle_request(msg, window_id);
     });
 
     std::string init_script = "window.__GRAFT_TOKEN__='" + graft::helpers::json_escape(g_token) + "'; "
                               "window.__GRAFT_PIPE__='" + graft::helpers::json_escape(g_pipe_name) + "'; "
                               "window.__GRAFT_PORT__=" + std::to_string(http_port) + ";";
-    main_window.inject_script(init_script);
+    main_window->inject_script(init_script);
 
-    if (!main_window.initialize()) return 1;
+    if (!main_window->initialize()) return 1;
 
     std::string url = "http://127.0.0.1:" + std::to_string(http_port) + "/";
-    main_window.navigate(url);
+    main_window->navigate(url);
 
-    int result = main_window.run();
+    int result = main_window->run();
 
     g_running.store(false);
     pipe_server.stop();

@@ -1,7 +1,7 @@
 {
   "applicationId": "com.graft.demo",
   "version": "1.0.0",
-  "startUrl": "app/index.html",
+  "startUrl": "my-graft-app/index.html",
   "httpPort": 0,
   "devMode": true,
   "window": {
