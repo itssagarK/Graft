@@ -4,8 +4,21 @@ const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');
 
+async function main() {
+  const command = process.argv[2];
+
+  if (command === 'init' || !command) {
+    await init();
+  } else if (command === 'package') {
+    await packageApp();
+  } else {
+    console.error(`Unknown command: ${command}`);
+    process.exit(1);
+  }
+}
+
 async function init() {
-  const projectName = process.argv[2] || 'my-graft-app';
+  const projectName = process.argv[3] || 'my-graft-app';
   const targetDir = path.join(process.cwd(), projectName);
 
   if (fs.existsSync(targetDir)) {
@@ -15,16 +28,13 @@ async function init() {
 
   console.log(`🌿 Creating a new Graft app in ${targetDir}...`);
 
-  // 1. Create directory
   fs.mkdirSync(targetDir, { recursive: true });
 
-  // 2. Define Template (Hardcoded for now: Vanilla)
   const templateDir = path.join(__dirname, '..', 'templates', 'vanilla');
-  
-  // 3. Copy Template Files
-  copyRecursive(templateDir, targetDir);
+  if (fs.existsSync(templateDir)) {
+    copyRecursive(templateDir, targetDir);
+  }
 
-  // 4. Initialize git
   try {
     execSync('git init', { cwd: targetDir, stdio: 'ignore' });
     console.log('✅ Initialized git repository.');
@@ -32,6 +42,64 @@ async function init() {
 
   console.log('\n🚀 Project created successfully!');
   console.log(`\nNext steps:\n  cd ${projectName}\n  npm install\n  npm run dev`);
+}
+
+async function packageApp() {
+  console.log('📦 Preparing application for distribution...');
+
+  const configPath = path.join(process.cwd(), 'graft.config.json');
+  if (!fs.existsSync(configPath)) {
+    console.error('Error: graft.config.json not found in current directory.');
+    process.exit(1);
+  }
+
+  const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+  const appName = config.window?.title || 'GraftApp';
+  const appId = config.applicationId || `com.graft.${appName.toLowerCase()}`;
+  const version = config.version || '1.0.0';
+
+  const issTemplate = `
+[Setup]
+AppId={{${appId}}}
+AppName=${appName}
+AppVersion=${version}
+DefaultDirName={autopf}\\${appName}
+DefaultGroupName=${appName}
+OutputDir=dist
+OutputBaseFilename=${appName}Setup
+Compression=lzma
+SolidCompression=yes
+WizardStyle=modern
+
+[Languages]
+Name: "english"; MessagesFile: "compiler:Default.isl"
+
+[Tasks]
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+
+[Files]
+Source: "bin\\Release\\graft.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "bin\\Release\\graft-updater.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "bin\\Release\\graft-plugin-host.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "bin\\Release\\WebView2Loader.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "bin\\Release\\graft.config.json"; DestDir: "{app}"; Flags: ignoreversion
+Source: "bin\\Release\\plugins\\*"; DestDir: "{app}\\plugins"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "bin\\Release\\app\\*"; DestDir: "{app}\\app"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "bin\\Release\\client\\*"; DestDir: "{app}\\client"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+[Icons]
+Name: "{group}\\${appName}"; Filename: "{app}\\graft.exe"
+Name: "{commondesktop}\\${appName}"; Filename: "{app}\\graft.exe"; Tasks: desktopicon
+
+[Run]
+Filename: "{app}\\graft.exe"; Description: "{cm:LaunchProgram,${appName}}"; Flags: nowait postinstall skipifsilent
+`;
+
+  fs.writeFileSync('installer.iss', issTemplate.trim());
+  console.log('✅ Generated installer.iss');
+  console.log('\nNext steps:');
+  console.log('  1. Ensure your app is built in Release mode (cmake --build build --config Release)');
+  console.log('  2. Run Inno Setup Compiler: iscc installer.iss');
 }
 
 function copyRecursive(src, dest) {
@@ -46,4 +114,4 @@ function copyRecursive(src, dest) {
   }
 }
 
-init().catch(console.error);
+main().catch(console.error);

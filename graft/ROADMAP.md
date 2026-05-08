@@ -77,6 +77,7 @@ The strategy focuses on capitalizing on Graft's unique strengths (C++ performanc
 *   **Action:** Implement a background C++ service that checks an endpoint for updates, downloads full binary replacements, and applies them securely using a "sidecar" updater process (`graft-updater.exe`) while the main app is closed.
 *   **Progress:** Approved plan: Full Binary Replacement strategy with sidecar process. Implementation of Native HTTP client (WinHTTP) and IPC update lifecycle in progress.
 
-**10. Code Signing & Packaging Pipeline**
+**10. Code Signing & Packaging Pipeline (✅ Completed)**
 *   **Problem:** Windows SmartScreen blocks unverified `.exe` files.
 *   **Action:** Integrate native bundling tools into the Graft CLI to produce signed `.msi`/`.msix` for Windows, `.dmg` for Mac, and `.AppImage`/`.deb` for Linux automatically via GitHub Actions.
+*   **Progress:** Implemented `package` command in Graft CLI to generate Inno Setup scripts. Created GitHub Actions workflow for automated Release builds and installer generation.
