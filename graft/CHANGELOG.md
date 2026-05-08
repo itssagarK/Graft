@@ -12,13 +12,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### 🚀 Roadmap Phase 1: Core Foundation & DX
 - [x] Multi-window architecture support ([Step #1])
 - [x] VFS asset bundling system ([Step #2])
-- [x] Graft CLI tool ([Step #3])
+- Graft CLI tool ([Step #3]) - *Enhanced with React, Vue, and Svelte templates.*
 
 ### 🚀 Roadmap Phase 4: Enterprise Distribution
 - [x] Code Signing & Packaging Pipeline ([Step #10])
 - [x] Delta Auto-Updater Engine ([Step #9])
 
 ### Added
+- Multi-framework template support in `graft-cli` (`react-ts`, `vue-ts`, `svelte-ts`).
 - Delta Auto-Updater Engine (WinHTTP-based download + sidecar replacement logic).
 - Code Signing & Packaging Pipeline (Inno Setup integration + GitHub Actions automation).
 - Out-of-Process Plugin Sandboxing (isolated plugin execution via `graft-plugin-host.exe`).

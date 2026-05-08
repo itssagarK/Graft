@@ -1,0 +1,11 @@
+{
+  "applicationId": "com.graft.vue-app",
+  "version": "1.0.0",
+  "window": {
+    "title": "Graft Vue App",
+    "width": 1000,
+    "height": 800
+  },
+  "startUrl": "dist/index.html",
+  "httpPort": 9876
+}

@@ -1,0 +1,11 @@
+{
+  "applicationId": "com.graft.react-app",
+  "version": "1.0.0",
+  "window": {
+    "title": "Graft React App",
+    "width": 1000,
+    "height": 800
+  },
+  "startUrl": "dist/index.html",
+  "httpPort": 9876
+}

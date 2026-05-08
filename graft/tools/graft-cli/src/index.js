@@ -18,7 +18,19 @@ async function main() {
 }
 
 async function init() {
-  const projectName = process.argv[3] || 'my-graft-app';
+  const args = process.argv.slice(3);
+  let projectName = 'my-graft-app';
+  let template = 'vanilla';
+
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === '--template' || args[i] === '-t') {
+      template = args[i + 1];
+      i++;
+    } else if (!args[i].startsWith('-')) {
+      projectName = args[i];
+    }
+  }
+
   const targetDir = path.join(process.cwd(), projectName);
 
   if (fs.existsSync(targetDir)) {
@@ -26,14 +38,17 @@ async function init() {
     process.exit(1);
   }
 
-  console.log(`🌿 Creating a new Graft app in ${targetDir}...`);
+  console.log(`🌿 Creating a new Graft app in ${targetDir} using ${template} template...`);
+
+  const templateDir = path.join(__dirname, '..', 'templates', template);
+  if (!fs.existsSync(templateDir)) {
+    console.error(`Error: Template "${template}" not found.`);
+    console.log('Available templates: vanilla, react-ts, vue-ts, svelte-ts');
+    process.exit(1);
+  }
 
   fs.mkdirSync(targetDir, { recursive: true });
-
-  const templateDir = path.join(__dirname, '..', 'templates', 'vanilla');
-  if (fs.existsSync(templateDir)) {
-    copyRecursive(templateDir, targetDir);
-  }
+  copyRecursive(templateDir, targetDir);
 
   try {
     execSync('git init', { cwd: targetDir, stdio: 'ignore' });

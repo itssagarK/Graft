@@ -35,6 +35,7 @@ The strategy focuses on capitalizing on Graft's unique strengths (C++ performanc
 **3. Graft CLI (`create-graft-app`) (✅ Completed)**
 *   **Problem:** Setting up CMake, downloading SDKs, and wiring up the project is too hard for Web developers.
 *   **Action:** Build a Node.js/Go CLI tool that scaffolds a new Graft project with React/Vue/Svelte in one command (e.g., `npx create-graft-app my-app --template react-ts`). It will abstract away the CMake build process entirely.
+*   **Progress:** Enhanced CLI with support for `vanilla`, `react-ts`, `vue-ts`, and `svelte-ts` templates using Vite.
 
 ---
 
