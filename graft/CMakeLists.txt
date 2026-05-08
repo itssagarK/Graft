@@ -73,6 +73,7 @@ if(WIN32)
   list(APPEND CORE_SOURCES
     src/core/menu_win.cpp
     src/core/tray_win.cpp
+    src/core/updater_win.cpp
   )
 endif()
 
@@ -117,6 +118,14 @@ if(WIN32)
   add_executable(graft-plugin-host tools/plugin-host/main.cpp)
   target_include_directories(graft-plugin-host PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/lib)
   set_target_properties(graft-plugin-host PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/bin
+  )
+endif()
+
+# --- Auto-Updater Sidecar (Roadmap Step #9) ---
+if(WIN32)
+  add_executable(graft-updater tools/updater/main.cpp)
+  set_target_properties(graft-updater PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/bin
   )
 endif()

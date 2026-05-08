@@ -24,6 +24,7 @@
 #include "auth/permission.h"
 #include "core/tray.h"
 #include "core/menu.h"
+#include "core/updater.h"
 #include <iostream>
 #include <memory>
 #include <random>
@@ -354,6 +355,48 @@ int main(int argc, char* argv[]) {
             });
             return res ? "{\"ok\":true}" : "{\"ok\":false}";
         } catch (...) { return "{\"ok\":false}"; }
+    });
+
+    // Updater Handlers
+    g_router->register_handler("app.updater.check", [](const std::string& window_id, const std::string& args) -> std::string {
+        try {
+            auto j = nlohmann::json::parse(args);
+            std::string url = j.value("url", "");
+            auto manifest = graft::updater::check_for_update(url);
+            
+            nlohmann::json res;
+            res["version"] = manifest.version;
+            res["url"] = manifest.url;
+            res["notes"] = manifest.notes;
+            res["size"] = manifest.size;
+            res["hash"] = manifest.hash;
+            
+            return "{\"ok\":true, \"data\":" + res.dump() + "}";
+        } catch (...) { return "{\"ok\":false}"; }
+    });
+
+    g_router->register_handler("app.updater.download", [](const std::string& window_id, const std::string& args) -> std::string {
+        try {
+            auto j = nlohmann::json::parse(args);
+            std::string url = j.value("url", "");
+            std::string dest = g_app_path + "/graft.exe.tmp";
+            
+            bool success = graft::updater::download_file(url, dest, [window_id](size_t dl, size_t total) {
+                std::string json = "{\"downloaded\":" + std::to_string(dl) + ", \"total\":" + std::to_string(total) + "}";
+                graft::WindowManager::instance().dispatchEvent(window_id, graft::WindowEvent::Show, json);
+            });
+            
+            return success ? "{\"ok\":true}" : "{\"ok\":false}";
+        } catch (...) { return "{\"ok\":false}"; }
+    });
+
+    g_router->register_handler("app.updater.apply", [](const std::string& window_id, const std::string& args) -> std::string {
+        std::string sidecar = g_app_path + "/graft-updater.exe";
+        std::string temp = g_app_path + "/graft.exe.tmp";
+        std::string target = g_app_path + "/graft.exe";
+        
+        graft::updater::apply_and_restart(sidecar, temp, target);
+        return "{\"ok\":true}";
     });
 
     int http_port = config.httpPort > 0 ? config.httpPort : 9876;

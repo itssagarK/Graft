@@ -301,6 +301,15 @@ class Graft extends EventEmitter {
     };
   }
 
+  // Updater API
+  get updater() {
+    return {
+      check: (url: string) => this.request('app.updater.check', { url }),
+      download: (url: string) => this.request('app.updater.download', { url }),
+      apply: () => this.request('app.updater.apply', {})
+    };
+  }
+
   // Events
   on(event: string, cb: EventHandler): void {
     super.on(event, cb);
