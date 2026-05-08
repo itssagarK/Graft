@@ -32,6 +32,9 @@ public:
     std::string get_window_id() const override { return window_id_; }
     int run() override;
 
+    // Helper for Objective-C bridge
+    void handle_script_message(const std::string& msg);
+
 private:
     std::string window_id_;
     std::string title_;
