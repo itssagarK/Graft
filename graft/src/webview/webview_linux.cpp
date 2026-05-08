@@ -1,6 +1,8 @@
 #include "webview_linux.h"
 #include "core/logger.h"
 #include "core/helpers.h"
+#include "core/resources.h"
+#include <gio/gio.h>
 
 #ifdef __linux__
 #include <gtk/gtk.h>
@@ -9,13 +11,42 @@
 
 namespace graft {
 
+#ifdef __linux__
+static void graft_scheme_request_cb(WebKitURISchemeRequest* request, gpointer user_data) {
+    const gchar* uri = webkit_uri_scheme_request_get_uri(request);
+    std::string s_uri(uri);
+
+    if (helpers::starts_with(s_uri, "graft://")) {
+        std::string path = s_uri.substr(8);
+        if (path.empty() || path == "app" || path == "app/") path = "app/index.html";
+        if (!helpers::starts_with(path, "app/") && !helpers::starts_with(path, "client/")) {
+            path = "app/" + path;
+        }
+
+        std::string content = Resources::instance().read(path);
+        if (!content.empty()) {
+            std::string ext = helpers::get_extension(path);
+            std::string mime = helpers::get_content_type(ext);
+
+            GInputStream* stream = g_memory_input_stream_new_from_data(content.data(), content.size(), nullptr);
+            webkit_uri_scheme_request_finish(request, stream, content.size(), mime.c_str());
+            g_object_unref(stream);
+            return;
+        }
+    }
+
+    GError* error = g_error_new(G_FILE_ERROR, G_FILE_ERROR_NOENT, "Resource not found");
+    webkit_uri_scheme_request_finish_error(request, error);
+    g_error_free(error);
+}
+#endif
+
 WebViewLinux::WebViewLinux(const std::string& window_id, const std::string& title, int width, int height)
     : window_id_(window_id), title_(title), width_(width), height_(height),
       window_(nullptr), webview_(nullptr) {
 }
 
 WebViewLinux::~WebViewLinux() {
-    // GTK widgets are typically managed by the window destruction
 }
 
 bool WebViewLinux::initialize() {
@@ -32,6 +63,10 @@ bool WebViewLinux::initialize() {
 
     webview_ = webkit_web_view_new();
     gtk_container_add(GTK_CONTAINER(window_), webview_);
+
+    // Register graft:// custom scheme
+    WebKitWebContext* context = webkit_web_view_get_context(WEBKIT_WEB_VIEW(webview_));
+    webkit_web_context_register_uri_scheme(context, "graft", graft_scheme_request_cb, nullptr, nullptr);
 
     // Setup IPC
     WebKitUserContentManager* manager = webkit_web_view_get_user_content_manager(WEBKIT_WEB_VIEW(webview_));

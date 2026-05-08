@@ -16,14 +16,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 🚀 Roadmap Phase 2: Global Reach (Platform Expansion)
 - [x] macOS Port (`WKWebView` / Cocoa) ([Step #4])
-- [ ] Linux Port (WebKitGTK) ([Step #5]) - *In Progress: WebKitGTK abstraction implemented.*
+- [x] Linux Port (WebKitGTK) ([Step #5])
 
 ### Added
+- Full Linux implementation using `WebKitGTK` and `GTK3`.
+- Support for `graft://` custom protocol on Linux.
+- Bidirectional IPC bridge for Linux (WebKitGTK).
 - Full macOS implementation using Cocoa and `WKWebView`.
 - Objective-C++ bridging for native IPC on macOS.
-- Linux implementation foundation using `WebKitGTK` and `GTK3`.
-- `WebViewLinux` for native Linux windowing support.
-- CMake support for PkgConfig and Linux dependency management.
 - Multi-framework template support in `graft-cli` (`react-ts`, `vue-ts`, `svelte-ts`).
 - Delta Auto-Updater Engine (WinHTTP-based download + sidecar replacement logic).
 - Code Signing & Packaging Pipeline (Inno Setup integration + GitHub Actions automation).

@@ -47,10 +47,10 @@ The strategy focuses on capitalizing on Graft's unique strengths (C++ performanc
 *   **Action:** Abstract the OS layer. Implement a macOS backend using `WKWebView` and Cocoa native APIs (Objective-C++ bridging). Ensure the C-ABI plugin system compiles as `.dylib` on Mac.
 *   **Progress:** Full implementation completed using Cocoa (`NSWindow`) and `WKWebView`. Integrated via Objective-C++ bridge. CMake configured for native macOS framework linking.
 
-**5. Linux Port (WebKitGTK) (🟡 In Progress)**
+**5. Linux Port (WebKitGTK) (✅ Completed)**
 *   **Problem:** Linux users cannot run the app without Wine.
 *   **Action:** Implement the final OS layer using `WebKitGTK` and standard Linux windowing (X11/Wayland). Compile plugins as `.so` shared objects.
-*   **Progress:** Base `WebViewLinux` implementation added using GTK3 and WebKit2GTK. CMake configured for Linux dependency resolution via PkgConfig. Foundation for cross-platform Linux support is now in place.
+*   **Progress:** Full implementation completed using GTK3 and WebKit2GTK. Supports `graft://` custom protocol and bidirectional IPC. CMake configured for Linux dependency management.
 
 ---
 
