@@ -94,6 +94,8 @@ if(WIN32)
   list(APPEND WEBVIEW_SOURCES src/webview/webview_win.cpp)
 elseif(APPLE)
   list(APPEND WEBVIEW_SOURCES src/webview/webview_mac.mm)
+elseif(UNIX AND NOT APPLE)
+  list(APPEND WEBVIEW_SOURCES src/webview/webview_linux.cpp)
 endif()
 
 # Plugin system sources
@@ -210,6 +212,13 @@ if(WIN32)
   endif()
 elseif(APPLE)
   target_link_libraries(graft PRIVATE "-framework Cocoa" "-framework WebKit")
+elseif(UNIX AND NOT APPLE)
+  find_package(PkgConfig REQUIRED)
+  pkg_check_modules(GTK3 REQUIRED gtk+-3.0)
+  pkg_check_modules(WEBKIT REQUIRED webkit2gtk-4.0)
+
+  target_include_directories(graft PRIVATE ${GTK3_INCLUDE_DIRS} ${WEBKIT_INCLUDE_DIRS})
+  target_link_libraries(graft PRIVATE ${GTK3_LIBRARIES} ${WEBKIT_LIBRARIES})
 endif()
 
 # Copy app and client files to output directory

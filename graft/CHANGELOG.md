@@ -14,11 +14,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - [x] VFS asset bundling system ([Step #2])
 - Graft CLI tool ([Step #3]) - *Enhanced with React, Vue, and Svelte templates.*
 
-### 🚀 Roadmap Phase 4: Enterprise Distribution
-- [x] Code Signing & Packaging Pipeline ([Step #10])
-- [x] Delta Auto-Updater Engine ([Step #9])
+### 🚀 Roadmap Phase 2: Global Reach (Platform Expansion)
+- [ ] Linux Port (WebKitGTK) ([Step #5]) - *In Progress: WebKitGTK abstraction implemented.*
+- [ ] macOS Port (`WKWebView` / Cocoa) ([Step #4]) - *In Progress: OS layer abstracted.*
 
 ### Added
+- Linux implementation foundation using `WebKitGTK` and `GTK3`.
+- `WebViewLinux` for native Linux windowing support.
+- CMake support for PkgConfig and Linux dependency management.
 - Multi-framework template support in `graft-cli` (`react-ts`, `vue-ts`, `svelte-ts`).
 - Delta Auto-Updater Engine (WinHTTP-based download + sidecar replacement logic).
 - Code Signing & Packaging Pipeline (Inno Setup integration + GitHub Actions automation).
