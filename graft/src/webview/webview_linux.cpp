@@ -28,7 +28,10 @@ static void graft_scheme_request_cb(WebKitURISchemeRequest* request, gpointer us
             std::string ext = helpers::get_extension(path);
             std::string mime = helpers::get_content_type(ext);
 
-            GInputStream* stream = g_memory_input_stream_new_from_data(content.data(), content.size(), nullptr);
+            gpointer data = g_malloc(content.size());
+            memcpy(data, content.data(), content.size());
+
+            GInputStream* stream = g_memory_input_stream_new_from_data(data, content.size(), g_free);
             webkit_uri_scheme_request_finish(request, stream, content.size(), mime.c_str());
             g_object_unref(stream);
             return;

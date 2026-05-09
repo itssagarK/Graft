@@ -3,6 +3,7 @@
 #include "webview_mac.h"
 #include "core/logger.h"
 #include "core/helpers.h"
+#include "core/resources.h"
 
 @interface GraftMessageHandler : NSObject <WKScriptMessageHandler>
 @property (nonatomic, assign) graft::WebViewMac* webview;
@@ -15,6 +16,57 @@
         std::string msg = [message.body UTF8String];
         self.webview->handle_script_message(msg);
     }
+}
+@end
+
+@interface GraftSchemeHandler : NSObject <WKURLSchemeHandler>
+@end
+
+@implementation GraftSchemeHandler
+- (void)webView:(WKWebView *)webView startURLSchemeTask:(id<WKURLSchemeTask>)urlSchemeTask {
+    NSURL *url = urlSchemeTask.request.URL;
+    if ([url.scheme isEqualToString:@"graft"]) {
+        std::string path = [[url path] UTF8String] ? [[url path] UTF8String] : "";
+        std::string host = [[url host] UTF8String] ? [[url host] UTF8String] : "";
+        
+        std::string full_path;
+        if (host == "app" || host.empty()) {
+            full_path = path.empty() || path == "/" ? "app/index.html" : "app" + path;
+        } else {
+            full_path = host + path;
+        }
+        
+        // Remove leading slash if present
+        if (!full_path.empty() && full_path[0] == '/') {
+            full_path = full_path.substr(1);
+        }
+        
+        if (!graft::helpers::starts_with(full_path, "app/") && !graft::helpers::starts_with(full_path, "client/")) {
+            full_path = "app/" + full_path;
+        }
+
+        std::string content = graft::Resources::instance().read(full_path);
+        if (!content.empty()) {
+            std::string ext = graft::helpers::get_extension(full_path);
+            std::string mime = graft::helpers::get_content_type(ext);
+
+            NSData *data = [NSData dataWithBytes:content.data() length:content.size()];
+            NSURLResponse *response = [[NSURLResponse alloc] initWithURL:url
+                                                                MIMEType:[NSString stringWithUTF8String:mime.c_str()]
+                                                   expectedContentLength:content.size()
+                                                        textEncodingName:nil];
+            
+            [urlSchemeTask didReceiveResponse:response];
+            [urlSchemeTask didReceiveData:data];
+            [urlSchemeTask didFinish];
+        } else {
+            NSError *error = [NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorFileDoesNotExist userInfo:nil];
+            [urlSchemeTask didFailWithError:error];
+        }
+    }
+}
+
+- (void)webView:(WKWebView *)webView stopURLSchemeTask:(id<WKURLSchemeTask>)urlSchemeTask {
 }
 @end
 
@@ -50,6 +102,10 @@ bool WebViewMac::initialize() {
     [window_ makeKeyAndOrderFront:nil];
 
     WKWebViewConfiguration *config = [[WKWebViewConfiguration alloc] init];
+    
+    GraftSchemeHandler *schemeHandler = [[GraftSchemeHandler alloc] init];
+    [config setURLSchemeHandler:schemeHandler forURLScheme:@"graft"];
+
     GraftMessageHandler *handler = [[GraftMessageHandler alloc] init];
     handler.webview = this;
     
