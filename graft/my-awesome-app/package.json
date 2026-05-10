@@ -1,0 +1,9 @@
+{
+  "name": "my-graft-app",
+  "version": "1.0.0",
+  "description": "Graft Native Desktop Application",
+  "scripts": {
+    "start": "echo \"To run this app, build the Graft C++ project and point graft.config.json to this folder.\" && exit 1"
+  },
+  "dependencies": {}
+}

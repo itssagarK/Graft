@@ -1,8 +1,0 @@
-{
-	"InstallScripts" : 
-	[
-		"C:/Users/Home/Desktop/projects/Graft/build/cmake_install.cmake",
-		"C:/Users/Home/Desktop/projects/Graft/build/graft/cmake_install.cmake"
-	],
-	"Parallel" : false
-}

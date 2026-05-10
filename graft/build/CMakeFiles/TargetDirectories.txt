@@ -1,7 +1,0 @@
-C:/Users/Home/Desktop/projects/Graft/graft/build/CMakeFiles/graft.dir
-C:/Users/Home/Desktop/projects/Graft/graft/build/CMakeFiles/graft-fs.dir
-C:/Users/Home/Desktop/projects/Graft/graft/build/CMakeFiles/graft-os.dir
-C:/Users/Home/Desktop/projects/Graft/graft/build/CMakeFiles/graft-clipboard.dir
-C:/Users/Home/Desktop/projects/Graft/graft/build/CMakeFiles/graft-dialog.dir
-C:/Users/Home/Desktop/projects/Graft/graft/build/CMakeFiles/ALL_BUILD.dir
-C:/Users/Home/Desktop/projects/Graft/graft/build/CMakeFiles/ZERO_CHECK.dir
