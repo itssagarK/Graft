@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>API Reference - Graft</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌿</text></svg>">
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css">
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar" id="navbar">
+        <div class="container nav-container">
+            <a href="index.html" class="nav-logo">
+                <span class="logo-icon">🌿</span>
+                <span class="logo-text">Graft</span>
+            </a>
+            <ul class="nav-links">
+                <li><a href="index.html">Home</a></li>
+                <li><a href="setup.html">Get Started</a></li>
+                <li><a href="docs.html">Documentation</a></li>
+                <li><a href="api.html" class="active">API Reference</a></li>
+            </ul>
+            <a href="setup.html" class="nav-cta">Get Started</a>
+        </div>
+    </nav>
+
+    <!-- Page Header -->
+    <header class="page-header">
+        <div class="container">
+            <h1>API Reference</h1>
+            <p>Complete documentation for all built-in Graft JavaScript APIs.</p>
+        </div>
+    </header>
+
+    <!-- API Content -->
+    <section class="page-body">
+        <div class="container">
+            <!-- File System API -->
+            <div class="api-section" id="fs-api">
+                <h2>📁 File System API <code>graft.fs</code></h2>
+                <p>Comprehensive access to the host file system with secure permission controls.</p>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.fs.readFile</span>(path: string): Promise&lt;{ content: string }&gt;</h4>
+                    <p>Reads the entire contents of a file as a UTF-8 string.</p>
+                    <pre><code class="language-javascript">const { content } = await graft.fs.readFile('config.json');</code></pre>
+                </div>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.fs.writeFile</span>(path: string, content: string): Promise&lt;void&gt;</h4>
+                    <p>Writes data to a file, replacing the file if it already exists.</p>
+                    <pre><code class="language-javascript">await graft.fs.writeFile('log.txt', 'Operation successful');</code></pre>
+                </div>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.fs.exists</span>(path: string): Promise&lt;boolean&gt;</h4>
+                    <p>Checks if a file or directory exists at the specified path.</p>
+                    <pre><code class="language-javascript">const exists = await graft.fs.exists('data/user.db');</code></pre>
+                </div>
+            </div>
+
+            <!-- OS API -->
+            <div class="api-section" id="os-api">
+                <h2>💻 OS API <code>graft.os</code></h2>
+                <p>Retrieve system environment information and execute native commands.</p>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.os.getPlatform</span>(): Promise&lt;string&gt;</h4>
+                    <p>Returns the operating system platform (<code>windows</code>, <code>macos</code>, or <code>linux</code>).</p>
+                    <pre><code class="language-javascript">const platform = await graft.os.getPlatform();</code></pre>
+                </div>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.os.execCommand</span>(command: string): Promise&lt;{ output: string, exitCode: number }&gt;</h4>
+                    <p>Executes a shell command and returns its combined stdout/stderr and exit code.</p>
+                    <pre><code class="language-javascript">const { output } = await graft.os.execCommand('node --version');</code></pre>
+                </div>
+            </div>
+
+            <!-- Window API -->
+            <div class="api-section" id="window-api">
+                <h2>🖼️ Window API <code>graft.window</code></h2>
+                <p>Programmatic control over the application window's state and appearance.</p>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.window.setTitle</span>(title: string): Promise&lt;void&gt;</h4>
+                    <p>Updates the text displayed in the window's title bar.</p>
+                    <pre><code class="language-javascript">await graft.window.setTitle('My Project - Graft');</code></pre>
+                </div>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.window.minimize</span>(): Promise&lt;void&gt;</h4>
+                    <p>Minimizes the current window to the taskbar or dock.</p>
+                    <pre><code class="language-javascript">await graft.window.minimize();</code></pre>
+                </div>
+            </div>
+
+            <!-- Events API -->
+            <div class="api-section" id="events-api">
+                <h2>⚡ Events API</h2>
+                <p>Listen for native lifecycle and window events.</p>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.on</span>(event: string, callback: Function): void</h4>
+                    <p>Registers a listener for a specific native event.</p>
+                    <pre><code class="language-javascript">graft.on('windowResize', (size) => {
+    console.log(`New size: ${size.width}x${size.height}`);
+});</code></pre>
+                </div>
+
+                <h3 style="margin-top: 3rem; font-size: 1.5rem;">Native Events</h3>
+                <div class="comparison-table" style="margin-top: 1.5rem;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Event Name</th>
+                                <th>Description</th>
+                                <th>Data Payload</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><code>windowClose</code></td>
+                                <td>User triggered window close</td>
+                                <td>-</td>
+                            </tr>
+                            <tr>
+                                <td><code>windowResize</code></td>
+                                <td>Window dimensions changed</td>
+                                <td><code>{ width, height }</code></td>
+                            </tr>
+                            <tr>
+                                <td><code>windowFocus</code></td>
+                                <td>Window gained focus</td>
+                                <td>-</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="container">
+            <div class="footer-content">
+                <div class="footer-section">
+                    <a href="index.html" class="nav-logo" style="margin-bottom: 1.5rem;">
+                        <span class="logo-icon">🌿</span>
+                        <span class="logo-text">Graft</span>
+                    </a>
+                    <p>A high-performance desktop framework bridging modern web technologies with native power.</p>
+                </div>
+                <div class="footer-section">
+                    <h4>Resources</h4>
+                    <ul>
+                        <li><a href="index.html#features">Features</a></li>
+                        <li><a href="docs.html">Documentation</a></li>
+                        <li><a href="setup.html">Get Started</a></li>
+                        <li><a href="api.html">API Reference</a></li>
+                    </ul>
+                </div>
+                <div class="footer-section">
+                    <h4>Community</h4>
+                    <ul>
+                        <li><a href="https://github.com/graft-framework/graft" target="_blank">GitHub</a></li>
+                        <li><a href="https://github.com/graft-framework/graft/issues" target="_blank">Issues</a></li>
+                        <li><a href="https://github.com/graft-framework/graft/releases" target="_blank">Releases</a></li>
+                    </ul>
+                </div>
+                <div class="footer-section">
+                    <h4>Legal</h4>
+                    <ul>
+                        <li><a href="#">Privacy Policy</a></li>
+                        <li><a href="#">Terms of Service</a></li>
+                        <li><a href="https://github.com/graft-framework/graft/blob/main/LICENSE" target="_blank">License</a></li>
+                    </ul>
+                </div>
+            </div>
+            <div class="footer-bottom">
+                <p>&copy; 2026 Graft Framework. Built by the community.</p>
+                <p>MIT License</p>
+            </div>
+        </div>
+    </footer>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js"></script>
+    <script>
+        // Navbar scroll effect
+        const navbar = document.getElementById('navbar');
+        window.addEventListener('scroll', () => {
+            if (window.scrollY > 20) {
+                navbar.classList.add('scrolled');
+            } else {
+                navbar.classList.remove('scrolled');
+            }
+        });
+    </script>
+</body>
+</html>

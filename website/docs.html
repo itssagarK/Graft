@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Documentation - Graft</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌿</text></svg>">
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css">
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar" id="navbar">
+        <div class="container nav-container">
+            <a href="index.html" class="nav-logo">
+                <span class="logo-icon">🌿</span>
+                <span class="logo-text">Graft</span>
+            </a>
+            <ul class="nav-links">
+                <li><a href="index.html">Home</a></li>
+                <li><a href="setup.html">Get Started</a></li>
+                <li><a href="docs.html" class="active">Documentation</a></li>
+                <li><a href="api.html">API Reference</a></li>
+            </ul>
+            <a href="setup.html" class="nav-cta">Get Started</a>
+        </div>
+    </nav>
+
+    <!-- Page Header -->
+    <header class="page-header">
+        <div class="container">
+            <h1>Documentation</h1>
+            <p>Master the Graft framework with our detailed guides and core concept explanations.</p>
+        </div>
+    </header>
+
+    <!-- Docs Content -->
+    <section class="page-body">
+        <div class="container">
+            <div class="docs-layout">
+                <!-- Sidebar -->
+                <aside class="docs-sidebar">
+                    <h4>Getting Started</h4>
+                    <ul>
+                        <li><a href="#introduction" class="active">Introduction</a></li>
+                        <li><a href="#architecture">Architecture</a></li>
+                        <li><a href="#project-structure">Project Structure</a></li>
+                    </ul>
+
+                    <h4>Core Concepts</h4>
+                    <ul>
+                        <li><a href="#configuration">Configuration</a></li>
+                        <li><a href="#ipc">IPC Communication</a></li>
+                        <li><a href="#security">Security Model</a></li>
+                        <li><a href="#permissions">Permissions</a></li>
+                    </ul>
+
+                    <h4>Development</h4>
+                    <ul>
+                        <li><a href="#frontend">Frontend Development</a></li>
+                        <li><a href="#plugins">Custom Plugins</a></li>
+                        <li><a href="#hot-reload">Hot Reload</a></li>
+                        <li><a href="#debugging">Debugging</a></li>
+                    </ul>
+
+                    <h4>Advanced</h4>
+                    <ul>
+                        <li><a href="#events">Events</a></li>
+                        <li><a href="#roadmap">Roadmap</a></li>
+                    </ul>
+                </aside>
+
+                <!-- Main Content -->
+                <main class="docs-main">
+                    <!-- Introduction -->
+                    <section id="introduction">
+                        <h2>Introduction</h2>
+                        <p>
+                            Graft is a high-performance, lightweight desktop application framework that bridges the gap between modern web technologies and native C++ power. It allows developers to create desktop applications using React, Vue, Svelte, or Vanilla JavaScript while providing secure access to native system APIs.
+                        </p>
+                        <p>
+                            Unlike Electron (which bundles a full Chromium browser), Graft uses the operating system's native WebView (WebView2 on Windows, WebKit on macOS/Linux), resulting in dramatically smaller binaries and faster startup times.
+                        </p>
+
+                        <div class="info-box">
+                            <h4>Why Choose Graft?</h4>
+                            <p>Graft binaries are typically under 3MB with startup times around 80ms. It's the ideal choice for developers who want native performance without the overhead of a bundled browser.</p>
+                        </div>
+                    </section>
+
+                    <!-- Architecture -->
+                    <section id="architecture">
+                        <h2>Architecture</h2>
+                        <p>
+                            Graft operates on a decoupled architecture where the native C++ core manages the window lifecycle and OS integrations, while the web frontend handles the user interface.
+                        </p>
+
+                        <h3>Core Components</h3>
+                        <div class="use-cases-grid" style="margin-top: 2rem;">
+                            <div class="use-case-card" style="padding: 1.5rem;">
+                                <strong>Graft Core</strong>
+                                <p style="font-size: 0.875rem; margin-top: 0.5rem;">The C++ engine handling windowing, IPC routing, and plugin lifecycle.</p>
+                            </div>
+                            <div class="use-case-card" style="padding: 1.5rem;">
+                                <strong>JS SDK</strong>
+                                <p style="font-size: 0.875rem; margin-top: 0.5rem;">The bridge library injected into the WebView to expose native APIs.</p>
+                            </div>
+                            <div class="use-case-card" style="padding: 1.5rem;">
+                                <strong>Plugin System</strong>
+                                <p style="font-size: 0.875rem; margin-top: 0.5rem;">Extensible ABI for adding native capabilities via DLLs.</p>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- Configuration -->
+                    <section id="configuration">
+                        <h2>Configuration</h2>
+                        <p>Application behavior is controlled via a simple <code>graft.config.json</code> file located in your project root.</p>
+                        <pre><code class="language-json">{
+  "applicationId": "com.example.app",
+  "version": "1.0.0",
+  "startUrl": "app/index.html",
+  "window": {
+    "title": "My Graft App",
+    "width": 1200,
+    "height": 800,
+    "resizable": true
+  }
+}</code></pre>
+                    </section>
+
+                    <!-- IPC -->
+                    <section id="ipc">
+                        <h2>IPC Communication</h2>
+                        <p>Graft uses an asynchronous, token-authenticated IPC bridge. Communications between JavaScript and C++ are serialized as JSON over the fastest available transport (Named Pipes on Windows, Unix Sockets on Linux/macOS).</p>
+                        <pre><code class="language-javascript">// Example IPC call from frontend
+const result = await graft.fs.readFile('data.json');</code></pre>
+                    </section>
+
+                    <!-- Security -->
+                    <section id="security">
+                        <h2>Security Model</h2>
+                        <p>Security is baked into Graft's core. Every request is validated against a unique session token and a granular permission manifest defined in your configuration.</p>
+                        <div class="warning-box">
+                            <h4>Permission Isolation</h4>
+                            <p>Plugins are isolated and only have access to the system resources explicitly granted in the application manifest.</p>
+                        </div>
+                    </section>
+
+                    <!-- Custom Plugins -->
+                    <section id="plugins">
+                        <h2>Custom Plugins</h2>
+                        <p>Extend Graft with native code using any language that supports the C ABI (C++, Rust, Zig, etc.).</p>
+                        <pre><code class="language-cpp">// Simple C++ Plugin Export
+extern "C" {
+    GraftValue graft_plugin_call(const char* method, const char* json_args) {
+        // Your native logic here
+        return make_result({{"status", "ok"}});
+    }
+}</code></pre>
+                    </section>
+
+                    <!-- Roadmap -->
+                    <section id="roadmap">
+                        <h2>Roadmap</h2>
+                        <ul class="use-case-card" style="background: var(--bg-surface); list-style: none; padding: 2rem;">
+                            <li style="margin-bottom: 1rem; color: var(--success);">✅ Windows Core & Named Pipe IPC</li>
+                            <li style="margin-bottom: 1rem; color: var(--success);">✅ Plugin SDK & Built-in APIs</li>
+                            <li style="margin-bottom: 1rem; color: var(--accent);">🚀 macOS & Linux Parity (In Progress)</li>
+                            <li style="margin-bottom: 1rem; color: var(--text-muted);">📅 Native Menu & Tray Support</li>
+                            <li style="margin-bottom: 0; color: var(--text-muted);">📅 Automatic Update Engine</li>
+                        </ul>
+                    </section>
+                </main>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="container">
+            <div class="footer-content">
+                <div class="footer-section">
+                    <a href="index.html" class="nav-logo" style="margin-bottom: 1.5rem;">
+                        <span class="logo-icon">🌿</span>
+                        <span class="logo-text">Graft</span>
+                    </a>
+                    <p>A high-performance desktop framework bridging modern web technologies with native power.</p>
+                </div>
+                <div class="footer-section">
+                    <h4>Resources</h4>
+                    <ul>
+                        <li><a href="index.html#features">Features</a></li>
+                        <li><a href="docs.html">Documentation</a></li>
+                        <li><a href="setup.html">Get Started</a></li>
+                        <li><a href="api.html">API Reference</a></li>
+                    </ul>
+                </div>
+                <div class="footer-section">
+                    <h4>Community</h4>
+                    <ul>
+                        <li><a href="https://github.com/graft-framework/graft" target="_blank">GitHub</a></li>
+                        <li><a href="https://github.com/graft-framework/graft/issues" target="_blank">Issues</a></li>
+                        <li><a href="https://github.com/graft-framework/graft/releases" target="_blank">Releases</a></li>
+                    </ul>
+                </div>
+                <div class="footer-section">
+                    <h4>Legal</h4>
+                    <ul>
+                        <li><a href="#">Privacy Policy</a></li>
+                        <li><a href="#">Terms of Service</a></li>
+                        <li><a href="https://github.com/graft-framework/graft/blob/main/LICENSE" target="_blank">License</a></li>
+                    </ul>
+                </div>
+            </div>
+            <div class="footer-bottom">
+                <p>&copy; 2026 Graft Framework. Built by the community.</p>
+                <p>MIT License</p>
+            </div>
+        </div>
+    </footer>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-json.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-cpp.min.js"></script>
+    <script>
+        // Navbar scroll effect
+        const navbar = document.getElementById('navbar');
+        window.addEventListener('scroll', () => {
+            if (window.scrollY > 20) {
+                navbar.classList.add('scrolled');
+            } else {
+                navbar.classList.remove('scrolled');
+            }
+        });
+
+        // Sidebar active link tracking
+        const sections = document.querySelectorAll('main section');
+        const navLinks = document.querySelectorAll('.docs-sidebar a');
+
+        window.addEventListener('scroll', () => {
+            let current = '';
+            sections.forEach(section => {
+                const sectionTop = section.offsetTop;
+                if (pageYOffset >= sectionTop - 120) {
+                    current = section.getAttribute('id');
+                }
+            });
+
+            navLinks.forEach(link => {
+                link.classList.remove('active');
+                if (link.getAttribute('href').includes(current)) {
+                    link.classList.add('active');
+                }
+            });
+        });
+
+        // Smooth scroll for sidebar links
+        navLinks.forEach(link => {
+            link.addEventListener('click', (e) => {
+                e.preventDefault();
+                const targetId = link.getAttribute('href');
+                const targetElement = document.querySelector(targetId);
+                window.scrollTo({
+                    top: targetElement.offsetTop - 100,
+                    behavior: 'smooth'
+                });
+            });
+        });
+    </script>
+</body>
+</html>
