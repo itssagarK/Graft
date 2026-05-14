@@ -4,8 +4,17 @@ const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');
 
+const CLI_VERSION = '1.0.0';
+
 async function main() {
-  const command = process.argv[2];
+  const args = process.argv.slice(2);
+  const command = args[0];
+
+  // Check for version flag first
+  if (args.includes('--version') || args.includes('-v')) {
+    console.log(`graft-cli v${CLI_VERSION}`);
+    return;
+  }
 
   if (command === 'init' || !command) {
     await init();

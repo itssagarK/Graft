@@ -41,11 +41,46 @@
 static std::string g_token;
 static std::string g_pipe_name;
 static std::string g_app_path;
+static int g_http_port;
 static std::atomic<bool> g_running(true);
 static std::atomic<SOCKET> g_server_socket(INVALID_SOCKET);
+static DWORD g_main_thread_id;
+
+// Custom Win32 message for window creation
+#define WM_GRAFT_CREATE_WINDOW (WM_USER + 1)
+
+struct PendingWindow {
+    std::string id;
+    std::string title;
+    int width;
+    int height;
+    std::string url;
+};
+
+static std::vector<std::unique_ptr<graft::WebView>> g_windows;
+static std::vector<PendingWindow> g_pending_windows;
+static std::mutex g_windows_mutex;
 
 // Shared pointer to router for thread-safe access
 static std::shared_ptr<graft::ipc::Router> g_router;
+
+void create_window_internal(const PendingWindow& pending) {
+    auto window = graft::WebView::create(pending.id, pending.title, pending.width, pending.height);
+    window->set_message_handler([](const std::string& window_id, const std::string& msg) {
+        return g_router->handle_request(msg, window_id);
+    });
+
+    std::string init_script = "window.__GRAFT_TOKEN__='" + graft::helpers::json_escape(g_token) + "'; "
+                              "window.__GRAFT_PIPE__='" + graft::helpers::json_escape(g_pipe_name) + "'; "
+                              "window.__GRAFT_PORT__=" + std::to_string(g_http_port) + ";";
+    window->inject_script(init_script);
+
+    if (window->initialize()) {
+        window->navigate(pending.url);
+        std::lock_guard<std::mutex> lock(g_windows_mutex);
+        g_windows.push_back(std::move(window));
+    }
+}
 
 // Helper for parsing menu items
 static std::vector<graft::menu::MenuItem> parse_menu_items(const nlohmann::json& j_items) {
@@ -285,24 +320,26 @@ int main(int argc, char* argv[]) {
     g_router->register_handler("window.create", [](const std::string& window_id, const std::string& args) -> std::string {
         try {
             auto j = nlohmann::json::parse(args);
-            std::string id = j.value("id", "win_" + std::to_string(GetTickCount()));
-            std::string title = j.value("title", "New Window");
-            int w = j.value("width", 800);
-            int h = j.value("height", 600);
-            std::string url = j.value("url", "/");
+            PendingWindow pending;
+            pending.id = j.value("id", "win_" + std::to_string(GetTickCount()));
+            pending.title = j.value("title", "New Window");
+            pending.width = j.value("width", 800);
+            pending.height = j.value("height", 600);
+            pending.url = j.value("url", "graft://app/index.html");
 
-            // We need a way to create a window from here. 
-            // This is a bit tricky because WebView::run() blocks.
-            // In a real multi-window app, we'd need a window manager that 
-            // can spawn windows on the main thread.
+            {
+                std::lock_guard<std::mutex> lock(g_windows_mutex);
+                g_pending_windows.push_back(pending);
+            }
+            PostThreadMessage(g_main_thread_id, WM_GRAFT_CREATE_WINDOW, 0, 0);
             
-            return "{\"ok\":true, \"data\":{\"id\":\"" + id + "\"}}";
+            return "{\"ok\":true, \"data\":{\"id\":\"" + pending.id + "\"}}";
         } catch (...) { return "{\"ok\":false}"; }
     });
 
     g_router->register_handler("app.exit", [](const std::string& window_id, const std::string& args) -> std::string {
         g_running.store(false);
-        PostQuitMessage(0);
+        PostThreadMessage(g_main_thread_id, WM_QUIT, 0, 0);
         return "{\"ok\":true}";
     });
 
@@ -324,8 +361,7 @@ int main(int argc, char* argv[]) {
             graft::tray::set_menu(items, [](const std::string& id) {
                 // Send event to JS
                 std::string json = "{\"id\":\"" + id + "\"}";
-                graft::WindowManager::instance().dispatchEvent("main", graft::WindowEvent::Show /* arbitrary */, json);
-                // Realistically, we should have a custom event dispatcher for tray events
+                graft::WindowManager::instance().dispatchEvent("main", graft::WindowEvent::TrayClick, json);
             });
             return "{\"ok\":true}";
         } catch (...) { return "{\"ok\":false}"; }
@@ -338,8 +374,7 @@ int main(int argc, char* argv[]) {
             bool res = graft::menu::set_window_menu(window_id, items, [window_id](const std::string& id) {
                 // Dispatch event to JS
                 std::string json = "{\"id\":\"" + id + "\"}";
-                // A better way is to emit a custom event on the webview, but for now we piggyback on WindowManager or directly emit
-                graft::WindowManager::instance().dispatchEvent(window_id, graft::WindowEvent::Show, json);
+                graft::WindowManager::instance().dispatchEvent(window_id, graft::WindowEvent::MenuClick, json);
             });
             return res ? "{\"ok\":true}" : "{\"ok\":false}";
         } catch (...) { return "{\"ok\":false}"; }
@@ -351,7 +386,7 @@ int main(int argc, char* argv[]) {
             auto items = parse_menu_items(j_items);
             bool res = graft::menu::show_context_menu(window_id, items, [window_id](const std::string& id) {
                 std::string json = "{\"id\":\"" + id + "\"}";
-                graft::WindowManager::instance().dispatchEvent(window_id, graft::WindowEvent::Show, json);
+                graft::WindowManager::instance().dispatchEvent(window_id, graft::WindowEvent::MenuClick, json);
             });
             return res ? "{\"ok\":true}" : "{\"ok\":false}";
         } catch (...) { return "{\"ok\":false}"; }
@@ -399,36 +434,47 @@ int main(int argc, char* argv[]) {
         return "{\"ok\":true}";
     });
 
-    int http_port = config.httpPort > 0 ? config.httpPort : 9876;
+    g_http_port = config.httpPort > 0 ? config.httpPort : 9876;
     std::string start_url = config.startUrl;
-    std::thread([http_port, start_url]() { start_http_server(http_port, start_url); }).detach();
+    std::thread([start_url]() { start_http_server(g_http_port, start_url); }).detach();
+
+    g_main_thread_id = GetCurrentThreadId();
 
     graft::ipc::PipeServer pipe_server(g_pipe_name);
     pipe_server.set_handler([](const std::string& msg) { return g_router->handle_request(msg); });
     pipe_server.start();
 
     // Create main window
-    auto main_window = graft::WebView::create("main", config.window.title, config.window.width, config.window.height);
-    main_window->set_message_handler([](const std::string& window_id, const std::string& msg) {
-        return g_router->handle_request(msg, window_id);
-    });
+    create_window_internal({"main", config.window.title, config.window.width, config.window.height, "graft://app/index.html"});
 
-    std::string init_script = "window.__GRAFT_TOKEN__='" + graft::helpers::json_escape(g_token) + "'; "
-                              "window.__GRAFT_PIPE__='" + graft::helpers::json_escape(g_pipe_name) + "'; "
-                              "window.__GRAFT_PORT__=" + std::to_string(http_port) + ";";
-    main_window->inject_script(init_script);
-
-    if (!main_window->initialize()) return 1;
-
-    std::string url = "graft://app/index.html";
-    main_window->navigate(url);
-
-    int result = main_window->run();
+    // Custom message loop to handle window creation requests
+    MSG msg;
+    while (GetMessage(&msg, nullptr, 0, 0)) {
+        if (msg.message == WM_GRAFT_CREATE_WINDOW) {
+            std::vector<PendingWindow> to_create;
+            {
+                std::lock_guard<std::mutex> lock(g_windows_mutex);
+                to_create = std::move(g_pending_windows);
+            }
+            for (const auto& p : to_create) {
+                create_window_internal(p);
+            }
+        } else {
+            TranslateMessage(&msg);
+            DispatchMessage(&msg);
+        }
+    }
 
     g_running.store(false);
     pipe_server.stop();
+    
+    {
+        std::lock_guard<std::mutex> lock(g_windows_mutex);
+        g_windows.clear();
+    }
+    
     graft::plugins::PluginLoader::instance().cleanup();
     CoUninitialize();
 
-    return result;
+    return (int)msg.wParam;
 }

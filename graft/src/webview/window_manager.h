@@ -21,7 +21,9 @@ enum class WindowEvent {
     Hide,
     Maximize,
     Resize,
-    Move
+    Move,
+    TrayClick,
+    MenuClick
 };
 
 struct WindowState {
@@ -63,8 +65,8 @@ public:
     /// Get WindowID by HWND
     std::string getWindowId(HWND hwnd) const;
 
-    /// Set the event handler (called from main.cpp)
-    void setEventHandler(WindowEventHandler handler);
+    /// Set the event handler for a specific window
+    void setEventHandler(const std::string& id, WindowEventHandler handler);
 
     /// Dispatch a window event to the handler
     void dispatchEvent(const std::string& id, WindowEvent event, const std::string& jsonData = "{}");
@@ -127,7 +129,7 @@ private:
     std::unordered_map<std::string, POINT> minSizes_;
     std::unordered_map<std::string, POINT> maxSizes_;
 
-    WindowEventHandler eventHandler_;
+    std::unordered_map<std::string, WindowEventHandler> eventHandlers_;
 };
 
 } // namespace graft

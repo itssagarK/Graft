@@ -55,14 +55,14 @@ std::string WindowManager::getWindowId(HWND hwnd) const {
     return (it != hwndToId_.end()) ? it->second : "";
 }
 
-void WindowManager::setEventHandler(WindowEventHandler handler) {
-    eventHandler_ = handler;
+void WindowManager::setEventHandler(const std::string& id, WindowEventHandler handler) {
+    eventHandlers_[id] = handler;
 }
 
 void WindowManager::dispatchEvent(const std::string& id, WindowEvent event, const std::string& jsonData) {
-    if (eventHandler_) {
-        // We might want to include the window ID in the event data
-        eventHandler_(event, jsonData);
+    auto it = eventHandlers_.find(id);
+    if (it != eventHandlers_.end() && it->second) {
+        it->second(event, jsonData);
     }
 }
 

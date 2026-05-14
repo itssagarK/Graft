@@ -101,9 +101,7 @@ bool WebViewWin::initialize() {
     WindowManager::instance().registerWindow(window_id_, window_);
     
     // Set up window event dispatching to JavaScript
-    // Note: This currently sets a global handler in WindowManager, which might need to be multi-aware too.
-    // For now, let's keep it simple and ensure WindowManager::dispatchEvent uses the handler.
-    WindowManager::instance().setEventHandler([this](WindowEvent event, const std::string& jsonData) {
+    WindowManager::instance().setEventHandler(window_id_, [this](WindowEvent event, const std::string& jsonData) {
         std::string eventName;
         switch (event) {
             case WindowEvent::Close:            eventName = "windowClose"; break;
@@ -118,6 +116,8 @@ bool WebViewWin::initialize() {
             case WindowEvent::Maximize:         eventName = "windowMaximize"; break;
             case WindowEvent::Resize:           eventName = "windowResize"; break;
             case WindowEvent::Move:             eventName = "windowMove"; break;
+            case WindowEvent::TrayClick:        eventName = "trayClick"; break;
+            case WindowEvent::MenuClick:        eventName = "menuClick"; break;
             default:                            eventName = "unknown"; break;
         }
         emit_event(eventName, jsonData);
