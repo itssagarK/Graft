@@ -66,6 +66,14 @@ void WindowManager::dispatchEvent(const std::string& id, WindowEvent event, cons
     }
 }
 
+void WindowManager::broadcastEvent(WindowEvent event, const std::string& jsonData) {
+    for (const auto& [id, handler] : eventHandlers_) {
+        if (handler) {
+            handler(event, jsonData);
+        }
+    }
+}
+
 std::string WindowManager::eventToName(WindowEvent event) const {
     switch (event) {
         case WindowEvent::Close:            return "windowClose";

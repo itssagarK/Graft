@@ -23,7 +23,8 @@ enum class WindowEvent {
     Resize,
     Move,
     TrayClick,
-    MenuClick
+    MenuClick,
+    Broadcast
 };
 
 struct WindowState {
@@ -70,6 +71,9 @@ public:
 
     /// Dispatch a window event to the handler
     void dispatchEvent(const std::string& id, WindowEvent event, const std::string& jsonData = "{}");
+
+    /// Broadcast an event to all windows
+    void broadcastEvent(WindowEvent event, const std::string& jsonData = "{}");
 
     // --- Window State Queries ---
     bool isFullscreen(const std::string& id) const;

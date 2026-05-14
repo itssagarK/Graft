@@ -23,13 +23,16 @@ Graft is positioned as a **high-performance, ultra-lightweight** alternative to 
 
 ---
 
-## 📈 Overall Progress: 28% (Alpha Stage)
+## 📈 Overall Progress: 35% (Alpha Stage)
 
 - [x] **Windows Core:** IPC, WebView2 integration, and window management.
 - [x] **Plugin SDK:** C-ABI compatibility layer and loading system.
 - [x] **Core Plugins:** File System, OS, Clipboard, Dialog.
 - [x] **Web Presence:** Production-level website and documentation.
-- [x] **Multi-Window support:** Spawning and event handling (NEW)
+- [x] **Multi-Window support:** Spawning and event handling.
+- [x] **Inter-Window Communication:** Broadcasting events across windows (NEW).
+- [x] **Security:** Hardened OS plugin and sandboxing foundation (NEW).
+- [x] **Developer Experience:** CLI `dev` command and better templates (NEW).
 - [ ] **Cross-Platform:** macOS and Linux implementations (High Priority).
 - [ ] **System Integration:** Native menus, tray icons, notifications.
 - [ ] **Distribution:** Auto-updater and packaging tools.
@@ -39,17 +42,22 @@ Graft is positioned as a **high-performance, ultra-lightweight** alternative to 
 ## 📅 Work Log
 
 ### Thursday, May 14, 2026
-**Session Summary:** Implemented true multi-window support and fixed event dispatching bugs.
+**Session Summary:** Implemented true multi-window support and fixed event dispatching bugs. Later, implemented major architectural improvements for security and DX.
 
 - **Completed Tasks:**
     - Refactored `WindowManager` to support multiple event handlers (one per window).
     - Implemented `window.create` IPC handler with thread-safe UI marshalling.
     - Extended `WindowEvent` enum with `TrayClick` and `MenuClick` to replace placeholders.
-    - Verified multi-window lifecycle in the main message loop.
+    - **Architecture & Security:**
+        - Implemented **Inter-Window Communication (Broadcasting)** using `app.broadcast`.
+        - **Hardened OS Plugin:** Refactored `os.execCommand` to support safe argument lists, mitigating shell injection risks.
+        - **Frameless Windows:** Added `borderless` flag to `window.create` and updated Win32 logic.
+        - **CLI Enhancements:** Added `graft dev` command to the CLI for easier app launching.
 
 - **Current Progress State:**
-    - Graft now supports spawning and managing multiple independent windows.
-    - Event system is robust and multi-window aware.
+    - Graft is now a robust multi-window framework with inter-process communication.
+    - Security posture is significantly improved with safe command execution.
+    - Developer workflow is streamlined via the CLI.
 
 ### Wednesday, May 13, 2026
 **Session Summary:** Completed final Good First Issue - CLI version flag.

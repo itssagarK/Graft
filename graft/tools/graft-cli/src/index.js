@@ -18,6 +18,8 @@ async function main() {
 
   if (command === 'init' || !command) {
     await init();
+  } else if (command === 'dev') {
+    await runDev();
   } else if (command === 'package') {
     await packageApp();
   } else {
@@ -66,6 +68,56 @@ async function init() {
 
   console.log('\n🚀 Project created successfully!');
   console.log(`\nNext steps:\n  cd ${projectName}\n  npm install\n  npm run dev`);
+}
+
+async function runDev() {
+  console.log('🌿 Starting Graft in development mode...');
+
+  const configPath = path.join(process.cwd(), 'graft.config.json');
+  if (!fs.existsSync(configPath)) {
+    console.error('Error: graft.config.json not found in current directory.');
+    process.exit(1);
+  }
+
+  // Find the graft binary
+  const binaryPaths = [
+    path.join(process.cwd(), 'bin', 'Release', 'graft.exe'),
+    path.join(process.cwd(), 'bin', 'Debug', 'graft.exe'),
+    path.join(process.cwd(), 'graft', 'bin', 'Release', 'graft.exe'),
+    path.join(process.cwd(), 'graft', 'bin', 'Debug', 'graft.exe'),
+    path.join(process.cwd(), 'build', 'graft', 'Release', 'graft.exe'),
+    path.join(process.cwd(), 'build', 'graft', 'Debug', 'graft.exe'),
+  ];
+
+  let binaryPath = '';
+  for (const p of binaryPaths) {
+    if (fs.existsSync(p)) {
+      binaryPath = p;
+      break;
+    }
+  }
+
+  if (!binaryPath) {
+    console.error('Error: Graft binary not found. Please build the project first.');
+    console.log('Try: cmake -B build && cmake --build build --config Release');
+    process.exit(1);
+  }
+
+  console.log(`🚀 Launching ${binaryPath}...`);
+  try {
+    const { spawn } = require('child_process');
+    const child = spawn(binaryPath, [], {
+      cwd: process.cwd(),
+      stdio: 'inherit',
+      detached: false
+    });
+
+    child.on('close', (code) => {
+      console.log(`\n🌿 Graft process exited with code ${code}`);
+    });
+  } catch (e) {
+    console.error('Failed to launch Graft:', e);
+  }
 }
 
 async function packageApp() {

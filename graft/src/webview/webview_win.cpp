@@ -118,6 +118,7 @@ bool WebViewWin::initialize() {
             case WindowEvent::Move:             eventName = "windowMove"; break;
             case WindowEvent::TrayClick:        eventName = "trayClick"; break;
             case WindowEvent::MenuClick:        eventName = "menuClick"; break;
+            case WindowEvent::Broadcast:       eventName = "appBroadcast"; break;
             default:                            eventName = "unknown"; break;
         }
         emit_event(eventName, jsonData);

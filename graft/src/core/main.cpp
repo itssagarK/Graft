@@ -55,6 +55,7 @@ struct PendingWindow {
     int width;
     int height;
     std::string url;
+    bool borderless = false;
 };
 
 static std::vector<std::unique_ptr<graft::WebView>> g_windows;
@@ -76,6 +77,9 @@ void create_window_internal(const PendingWindow& pending) {
     window->inject_script(init_script);
 
     if (window->initialize()) {
+        if (pending.borderless) {
+            graft::WindowManager::instance().setBorderless(pending.id, true);
+        }
         window->navigate(pending.url);
         std::lock_guard<std::mutex> lock(g_windows_mutex);
         g_windows.push_back(std::move(window));
@@ -326,6 +330,7 @@ int main(int argc, char* argv[]) {
             pending.width = j.value("width", 800);
             pending.height = j.value("height", 600);
             pending.url = j.value("url", "graft://app/index.html");
+            pending.borderless = j.value("borderless", false);
 
             {
                 std::lock_guard<std::mutex> lock(g_windows_mutex);
@@ -340,6 +345,11 @@ int main(int argc, char* argv[]) {
     g_router->register_handler("app.exit", [](const std::string& window_id, const std::string& args) -> std::string {
         g_running.store(false);
         PostThreadMessage(g_main_thread_id, WM_QUIT, 0, 0);
+        return "{\"ok\":true}";
+    });
+
+    g_router->register_handler("app.broadcast", [](const std::string& window_id, const std::string& args) -> std::string {
+        graft::WindowManager::instance().broadcastEvent(graft::WindowEvent::Broadcast, args);
         return "{\"ok\":true}";
     });
 

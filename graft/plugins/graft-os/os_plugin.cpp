@@ -104,11 +104,25 @@ GraftValue graft_plugin_call(const char* method, const char* json_args) {
         std::string cmd = args.value("cmd", "");
         if (cmd.empty()) return make_result({{"error", "Command is required"}});
 
-        // Use CreateProcess for safer command execution
-        SECURITY_ATTRIBUTES sa = {};
-        sa.nLength = sizeof(sa);
-        sa.bInheritHandle = TRUE;
+        std::string full_command_line;
+        if (args.contains("args") && args["args"].is_array()) {
+            // Safe execution: Build command line with quoted arguments
+            full_command_line = "\"" + cmd + "\"";
+            for (const auto& arg : args["args"]) {
+                std::string s_arg = arg.get<std::string>();
+                // Basic quoting for space-containing args
+                if (s_arg.find(' ') != std::string::npos) {
+                    full_command_line += " \"" + s_arg + "\"";
+                } else {
+                    full_command_line += " " + s_arg;
+                }
+            }
+        } else {
+            // Legacy/Shell mode (use with caution)
+            full_command_line = "cmd.exe /c " + cmd;
+        }
 
+        SECURITY_ATTRIBUTES sa = { sizeof(sa), nullptr, TRUE };
         HANDLE hReadPipe = nullptr, hWritePipe = nullptr;
         if (!CreatePipe(&hReadPipe, &hWritePipe, &sa, 0)) {
             return make_result({{"error", "Failed to create pipe"}});
@@ -116,15 +130,13 @@ GraftValue graft_plugin_call(const char* method, const char* json_args) {
         SetHandleInformation(hReadPipe, HANDLE_FLAG_INHERIT, 0);
 
         PROCESS_INFORMATION pi = {};
-        STARTUPINFOA si = {};
-        si.cb = sizeof(si);
+        STARTUPINFOA si = { sizeof(si) };
         si.hStdOutput = hWritePipe;
         si.hStdError = hWritePipe;
         si.dwFlags = STARTF_USESTDHANDLES;
 
-        std::string full_cmd = "cmd.exe /c " + cmd;
         char cmd_buf[32768];
-        strncpy_s(cmd_buf, full_cmd.c_str(), sizeof(cmd_buf) - 1);
+        strncpy_s(cmd_buf, full_command_line.c_str(), sizeof(cmd_buf) - 1);
 
         BOOL created = CreateProcessA(
             nullptr, cmd_buf, nullptr, nullptr, TRUE,
@@ -134,7 +146,7 @@ GraftValue graft_plugin_call(const char* method, const char* json_args) {
 
         if (!created) {
             CloseHandle(hReadPipe);
-            return make_result({{"error", "Failed to execute command"}});
+            return make_result({{"error", "Failed to execute command: " + std::to_string(GetLastError())}});
         }
 
         // Read output
