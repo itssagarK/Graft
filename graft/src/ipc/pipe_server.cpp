@@ -16,20 +16,20 @@
 namespace graft {
 namespace ipc {
 
-PipeServer::PipeServer(const std::string& pipe_name)
+NamedPipeServer::NamedPipeServer(const std::string& pipe_name)
     : pipe_name_(pipe_name),
       stop_event_(nullptr), accept_thread_(nullptr), running_(false) {
 }
 
-PipeServer::~PipeServer() {
+NamedPipeServer::~NamedPipeServer() {
     stop();
 }
 
-std::string PipeServer::generate_pipe_name(DWORD pid) {
+std::string NamedPipeServer::generate_pipe_name(DWORD pid) {
     return "\\\\.\\pipe\\graft-" + std::to_string(pid);
 }
 
-void PipeServer::start() {
+void NamedPipeServer::start() {
     if (running_) return;
     running_ = true;
 
@@ -37,12 +37,12 @@ void PipeServer::start() {
 
     accept_thread_ = CreateThread(nullptr, 0,
         [](LPVOID param) -> DWORD {
-            static_cast<PipeServer*>(param)->accept_loop();
+            static_cast<NamedPipeServer*>(param)->accept_loop();
             return 0;
         }, this, 0, nullptr);
 }
 
-void PipeServer::stop() {
+void NamedPipeServer::stop() {
     if (!running_) return;
     running_ = false;
 
@@ -62,11 +62,11 @@ void PipeServer::stop() {
     }
 }
 
-void PipeServer::set_handler(MessageHandler handler) {
+void NamedPipeServer::set_handler(MessageHandler handler) {
     handler_ = handler;
 }
 
-void PipeServer::accept_loop() {
+void NamedPipeServer::accept_loop() {
     while (running_) {
         // Create a NEW pipe instance for each client (no shared member variable!)
         HANDLE pipe = CreateNamedPipeA(
@@ -125,7 +125,7 @@ void PipeServer::accept_loop() {
     }
 }
 
-void PipeServer::handle_client(HANDLE pipe) {
+void NamedPipeServer::handle_client(HANDLE pipe) {
     const DWORD buffer_size = 65536;
     std::vector<uint8_t> buffer(buffer_size);
 

@@ -42,13 +42,21 @@ static std::string wide_to_utf8(const std::wstring& wide) {
     return result;
 }
 
-// Security: validate path doesn't escape the working directory
+// Security: validate path doesn't escape the app directory
 static bool is_safe_path(const std::string& path) {
+    if (!g_ctx || !g_ctx->get_app_path) return false;
+    
     try {
+        std::filesystem::path app_root = std::filesystem::weakly_canonical(g_ctx->get_app_path());
         std::filesystem::path p = std::filesystem::weakly_canonical(path);
-        std::string normalized = p.string();
-        // Block obvious traversal attempts
-        if (normalized.find("..") != std::string::npos) return false;
+        
+        std::string s_root = app_root.string();
+        std::string s_path = p.string();
+        
+        // Ensure s_path starts with s_root
+        if (s_path.size() < s_root.size()) return false;
+        if (s_path.substr(0, s_root.size()) != s_root) return false;
+        
         return true;
     } catch (...) {
         return false;

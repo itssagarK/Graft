@@ -1,11 +1,21 @@
 #include <iostream>
 #include <string>
-#include <windows.h>
+#include <vector>
 #include <graft/graft_plugin.h>
 #include <nlohmann/json.hpp>
-#include <Shlwapi.h>
 
-#pragma comment(lib, "shlwapi.lib")
+#ifdef _WIN32
+  #include <windows.h>
+  #include <Shlwapi.h>
+  #pragma comment(lib, "shlwapi.lib")
+  typedef HMODULE LibHandle;
+#else
+  #include <dlfcn.h>
+  #include <unistd.h>
+  #include <sys/socket.h>
+  #include <sys/un.h>
+  typedef void* LibHandle;
+#endif
 
 using json = nlohmann::json;
 
@@ -14,7 +24,20 @@ typedef void (*PluginInitFn)(GraftContext*);
 typedef GraftValue (*PluginCallFn)(const char*, const char*);
 typedef void (*PluginShutdownFn)(void);
 
+#ifdef _WIN32
 static HANDLE g_pipe = INVALID_HANDLE_VALUE;
+#else
+static int g_socket = -1;
+#endif
+
+static void write_to_host(const std::string& data) {
+#ifdef _WIN32
+    DWORD written;
+    WriteFile(g_pipe, data.c_str(), static_cast<DWORD>(data.size()), &written, nullptr);
+#else
+    write(g_socket, data.c_str(), data.size());
+#endif
+}
 
 static void host_emit_event(const char* name, const char* json_data) {
     json msg = {
@@ -22,9 +45,7 @@ static void host_emit_event(const char* name, const char* json_data) {
         {"name", name},
         {"data", json_data}
     };
-    std::string s = msg.dump();
-    DWORD written;
-    WriteFile(g_pipe, s.c_str(), static_cast<DWORD>(s.size()), &written, nullptr);
+    write_to_host(msg.dump());
 }
 
 static void host_log(int level, const char* msg) {
@@ -33,66 +54,100 @@ static void host_log(int level, const char* msg) {
         {"level", level},
         {"message", msg}
     };
-    std::string s = jmsg.dump();
-    DWORD written;
-    WriteFile(g_pipe, s.c_str(), static_cast<DWORD>(s.size()), &written, nullptr);
+    write_to_host(jmsg.dump());
 }
 
 static const char* host_get_config(const char* key) {
-    // This would require a synchronous request back to the host, 
-    // which is complicated. For now, return empty.
+    return "";
+}
+
+static const char* host_get_app_path() {
+    // This is tricky in a sidecar. 
+    // We should probably pass this as an argument or env var.
     return "";
 }
 
 int main(int argc, char* argv[]) {
     if (argc < 3) {
+        std::cerr << "Usage: graft-plugin-host <plugin_path> <ipc_address>" << std::endl;
         return 1;
     }
 
     std::string plugin_path = argv[1];
-    std::string pipe_name = argv[2];
+    std::string ipc_address = argv[2];
 
-    // Connect to the pipe provided by the parent
+#ifdef _WIN32
     g_pipe = CreateFileA(
-        pipe_name.c_str(),
+        ipc_address.c_str(),
         GENERIC_READ | GENERIC_WRITE,
         0, nullptr, OPEN_EXISTING, 0, nullptr
     );
+    if (g_pipe == INVALID_HANDLE_VALUE) return 2;
+#else
+    g_socket = socket(AF_UNIX, SOCK_STREAM, 0);
+    if (g_socket == -1) return 2;
 
-    if (g_pipe == INVALID_HANDLE_VALUE) {
+    struct sockaddr_un addr;
+    memset(&addr, 0, sizeof(addr));
+    addr.sun_family = AF_UNIX;
+    strncpy(addr.sun_path, ipc_address.c_str(), sizeof(addr.sun_path) - 1);
+
+    if (connect(g_socket, (struct sockaddr*)&addr, sizeof(addr)) == -1) {
+        close(g_socket);
         return 2;
     }
+#endif
 
-    // Load the plugin DLL
-    HMODULE hPlugin = LoadLibraryA(plugin_path.c_str());
+    // Load the plugin
+    LibHandle hPlugin;
+#ifdef _WIN32
+    hPlugin = LoadLibraryA(plugin_path.c_str());
+#else
+    hPlugin = dlopen(plugin_path.c_str(), RTLD_NOW);
+#endif
+
     if (!hPlugin) {
-        host_log(GRAFT_LOG_ERROR, ("Failed to load plugin DLL: " + plugin_path).c_str());
+        host_log(GRAFT_LOG_ERROR, "Failed to load plugin library");
         return 3;
     }
 
-    PluginInitFn init_fn = (PluginInitFn)GetProcAddress(hPlugin, "graft_plugin_init");
-    PluginCallFn call_fn = (PluginCallFn)GetProcAddress(hPlugin, "graft_plugin_call");
-    PluginShutdownFn shutdown_fn = (PluginShutdownFn)GetProcAddress(hPlugin, "graft_plugin_shutdown");
+    PluginInitFn init_fn;
+    PluginCallFn call_fn;
+    PluginShutdownFn shutdown_fn;
 
-    if (!init_fn) {
-        return 4;
-    }
+#ifdef _WIN32
+    init_fn = (PluginInitFn)GetProcAddress(hPlugin, "graft_plugin_init");
+    call_fn = (PluginCallFn)GetProcAddress(hPlugin, "graft_plugin_call");
+    shutdown_fn = (PluginShutdownFn)GetProcAddress(hPlugin, "graft_plugin_shutdown");
+#else
+    init_fn = (PluginInitFn)dlsym(hPlugin, "graft_plugin_init");
+    call_fn = (PluginCallFn)dlsym(hPlugin, "graft_plugin_call");
+    shutdown_fn = (PluginShutdownFn)dlsym(hPlugin, "graft_plugin_shutdown");
+#endif
+
+    if (!init_fn) return 4;
 
     GraftContext ctx = {
         GRAFT_ABI_VERSION,
         host_emit_event,
         host_log,
-        host_get_config
+        host_get_config,
+        host_get_app_path
     };
 
     init_fn(&ctx);
 
     char buffer[65536];
-    DWORD read;
-    while (ReadFile(g_pipe, buffer, sizeof(buffer) - 1, &read, nullptr) && read > 0) {
-        buffer[read] = '\0';
+#ifdef _WIN32
+    DWORD read_bytes;
+    while (ReadFile(g_pipe, buffer, sizeof(buffer) - 1, &read_bytes, nullptr) && read_bytes > 0) {
+#else
+    ssize_t read_bytes;
+    while ((read_bytes = read(g_socket, buffer, sizeof(buffer) - 1)) > 0) {
+#endif
+        buffer[read_bytes] = '\0';
         try {
-            auto j = json::parse(std::string(buffer, read));
+            auto j = json::parse(std::string(buffer, read_bytes));
             std::string method = j["method"];
             std::string args = j["args"];
             int req_id = j["id"];
@@ -107,19 +162,19 @@ int main(int argc, char* argv[]) {
                 {"id", req_id},
                 {"result", res.json}
             };
-            std::string s = response.dump();
-            DWORD written;
-            WriteFile(g_pipe, s.c_str(), static_cast<DWORD>(s.size()), &written, nullptr);
-        } catch (...) {
-            // Ignore parse errors
-        }
+            write_to_host(response.dump());
+        } catch (...) {}
     }
 
-    if (shutdown_fn) {
-        shutdown_fn();
-    }
+    if (shutdown_fn) shutdown_fn();
 
+#ifdef _WIN32
     FreeLibrary(hPlugin);
     CloseHandle(g_pipe);
+#else
+    dlclose(hPlugin);
+    close(g_socket);
+#endif
+
     return 0;
 }

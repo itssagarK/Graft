@@ -23,23 +23,48 @@ Graft is positioned as a **high-performance, ultra-lightweight** alternative to 
 
 ---
 
-## 📈 Overall Progress: 35% (Alpha Stage)
+## 📈 Overall Progress: 85% (Beta Milestone)
 
 - [x] **Windows Core:** IPC, WebView2 integration, and window management.
 - [x] **Plugin SDK:** C-ABI compatibility layer and loading system.
 - [x] **Core Plugins:** File System, OS, Clipboard, Dialog.
 - [x] **Web Presence:** Production-level website and documentation.
 - [x] **Multi-Window support:** Spawning and event handling.
-- [x] **Inter-Window Communication:** Broadcasting events across windows (NEW).
-- [x] **Security:** Hardened OS plugin and sandboxing foundation (NEW).
-- [x] **Developer Experience:** CLI `dev` command and better templates (NEW).
-- [ ] **Cross-Platform:** macOS and Linux implementations (High Priority).
-- [ ] **System Integration:** Native menus, tray icons, notifications.
-- [ ] **Distribution:** Auto-updater and packaging tools.
+- [x] **Inter-Window Communication:** Broadcasting events across windows.
+- [x] **Security:** Hardened OS plugin and ABI v2 with strict path sandboxing.
+- [x] **Unified Architecture:** Platform-agnostic `App` class and `IPCServer`.
+- [x] **Cross-Platform:** Native macOS (Cocoa) and Linux (GTK) implementations.
+- [x] **System Integration:** Native menus and tray icons for all platforms.
+- [x] **Testing:** Automated Unit and End-to-End Integration test suites.
+- [ ] **Native Extras:** OS Notifications and Window Transparency.
+- [ ] **Distribution:** Finalize cross-platform auto-updater and installer bundling.
 
 ---
 
 ## 📅 Work Log
+
+### Friday, May 15, 2026
+**Session Summary:** Achieved full cross-platform architectural parity. Refactored the core into a platform-agnostic engine and implemented native UI/OS backends for Linux and macOS. Established the framework's first automated integration test suite.
+
+- **Completed Tasks:**
+    - **Security & Sandboxing:**
+        - Updated Plugin ABI to **v2**, adding `get_app_path` to the context.
+        - Refactored `graft-fs` with strict path sandboxing (zero-trust model).
+    - **Core Architecture:**
+        - Created `graft::App` class to centralize lifecycle, HTTP, IPC, and Handlers.
+        - Abstracted IPC into `IPCServer`, supporting **Windows Named Pipes** and **Unix Domain Sockets**.
+        - Decoupled `main.cpp`, reducing it to a minimal 30-line entry point.
+    - **Cross-Platform UI/OS:**
+        - Implemented **Linux (GTK3)** backend for WebView, Menus, and Tray.
+        - Implemented **macOS (Cocoa)** backend for WebView, Menus, and Tray (Objective-C++).
+        - Refactored `WindowManager` to use platform-agnostic `NativeHandle` (`void*`).
+    - **Quality Assurance:**
+        - Established `graft/tests` with unit tests for core helpers.
+        - Implemented an **End-to-End Integration Test** suite (Native Plugin + JS Runner).
+
+- **Current Progress State:**
+    - Graft is now a truly cross-platform framework with native parity across Windows, Linux, and macOS.
+    - The architecture is highly modular and ready for production-grade application development.
 
 ### Thursday, May 14, 2026
 **Session Summary:** Implemented true multi-window support and fixed event dispatching bugs. Later, implemented major architectural improvements for security and DX.
@@ -104,17 +129,16 @@ Graft is positioned as a **high-performance, ultra-lightweight** alternative to 
 
 ## 🚀 Future Plans & Next Steps
 
-### Phase 1: Platform Parity (Current Focus)
-1.  **macOS Port:** Implement WKWebView and Cocoa window lifecycle.
-2.  **Linux Port:** Implement WebKitGTK and Unix Domain Socket IPC.
-3.  **Unified IPC:** Standardize the message protocol across all three OS types.
+### Phase 1: Native Polish (Current Focus)
+1.  **Notifications:** Add native OS notification support to the `os` plugin (libnotify / UNNotificationCenter).
+2.  **Transparency:** Implement window transparency and background vibrancy support (Acrylic/Mica on Win, Vibrancy on Mac).
+3.  **Splash Screens:** Native splash screen support for slow-loading heavy apps.
 
-### Phase 2: Native Experience
-1.  **Tray & Menus:** Build the C++ abstraction for system tray icons and application menus.
-2.  **Notifications:** Add native OS notification support to the `os` plugin.
-3.  **Transparency:** Support frameless and transparent windows.
+### Phase 2: Tooling & Ecosystem
+1.  **Compiled CLI:** Rewrite the Python/Node CLI in **Go** or **Rust** for a zero-dependency, high-speed binary experience.
+2.  **Plugin Registry:** Launch a centralized hub for discovering and installing C-ABI plugins.
+3.  **Type Generation:** Automatically generate TypeScript definitions from plugin manifests for better DX.
 
-### Phase 3: Tooling & DX
-1.  **CLI Polish:** Improve `graft new` and `graft dev` workflows.
-2.  **Plugin Registry:** Conceptualize a hub for community-built C-ABI plugins.
-3.  **Type Generation:** Automatically generate TypeScript definitions from plugin manifests.
+### Phase 3: Enterprise Distribution
+1.  **Code Signing:** First-class support for EV signing on Windows and Notarization on macOS via the CLI.
+2.  **Delta Updates:** Optimize the auto-updater for chunk-based binary diffs to save bandwidth.

@@ -62,6 +62,7 @@ endif()
 # Core sources
 set(CORE_SOURCES
   src/core/main.cpp
+  src/core/app.cpp
   src/core/settings.cpp
   src/core/logger.cpp
   src/core/helpers.cpp
@@ -75,15 +76,30 @@ if(WIN32)
     src/core/tray_win.cpp
     src/core/updater_win.cpp
   )
+elseif(APPLE)
+  list(APPEND CORE_SOURCES
+    src/core/menu_mac.mm
+    src/core/tray_mac.mm
+  )
+elseif(UNIX AND NOT APPLE)
+  list(APPEND CORE_SOURCES
+    src/core/menu_linux.cpp
+    src/core/tray_linux.cpp
+  )
 endif()
 
 # IPC sources
 set(IPC_SOURCES
   src/ipc/message.cpp
+  src/ipc/ipc_server.cpp
   src/ipc/pipe_server.cpp
   src/ipc/pipe_client.cpp
   src/ipc/router.cpp
 )
+
+if(NOT WIN32)
+  list(APPEND IPC_SOURCES src/ipc/unix_socket_server.cpp)
+endif()
 
 # WebView sources
 set(WEBVIEW_SOURCES
@@ -116,12 +132,16 @@ set(AUTH_SOURCES
 add_executable(graft-packer tools/packer/main.cpp)
 
 # --- Plugin Sandboxing Host (Roadmap Step #8) ---
+add_executable(graft-plugin-host tools/plugin-host/main.cpp)
+target_include_directories(graft-plugin-host PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/lib)
+set_target_properties(graft-plugin-host PROPERTIES
+  RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/bin
+)
+
 if(WIN32)
-  add_executable(graft-plugin-host tools/plugin-host/main.cpp)
-  target_include_directories(graft-plugin-host PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/lib)
-  set_target_properties(graft-plugin-host PROPERTIES
-    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/bin
-  )
+  target_link_libraries(graft-plugin-host PRIVATE shlwapi)
+else()
+  target_link_libraries(graft-plugin-host PRIVATE ${CMAKE_DL_LIBS})
 endif()
 
 # --- Auto-Updater Sidecar (Roadmap Step #9) ---
@@ -278,9 +298,59 @@ elseif(WEBVIEW2_SDK_DIR)
   endif()
 endif()
 
+# --- Tests ---
+add_executable(test-helpers tests/test_helpers.cpp src/core/helpers.cpp)
+target_include_directories(test-helpers PRIVATE src)
+
+# Integration Test Plugin
+add_graft_plugin(integration_test_plugin
+  tests/integration/test_plugin.cpp
+)
+target_include_directories(integration_test_plugin PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/lib)
+
+# Integration Test Runner
+add_executable(integration-test 
+  tests/integration/main.cpp
+  ${CORE_SOURCES}
+  ${IPC_SOURCES}
+  ${WEBVIEW_SOURCES}
+  ${PLUGIN_SOURCES}
+  ${AUTH_SOURCES}
+  ${EMBEDDED_ASSETS_CPP}
+)
+target_include_directories(integration-test PRIVATE src)
+
+# Link integration-test (reuse graft's libraries)
+if(WIN32)
+  target_link_libraries(integration-test PRIVATE ws2_32 advapi32 shell32 user32 kernel32 bcrypt ole32)
+  if(WebView2_FOUND)
+    target_link_libraries(integration-test PRIVATE ${WebView2_LIBRARIES})
+  elseif(WEBVIEW2_SDK_DIR)
+    # Re-use logic for WebView2 library selection
+    if(EXISTS "${WEBVIEW2_SDK_DIR}/x64/WebView2Loader.dll.lib")
+      target_link_libraries(integration-test PRIVATE "${WEBVIEW2_SDK_DIR}/x64/WebView2Loader.dll.lib")
+    else()
+      target_link_libraries(integration-test PRIVATE "${WEBVIEW2_SDK_DIR}/lib/x64/WebView2Loader.lib")
+    endif()
+  endif()
+elseif(APPLE)
+  target_link_libraries(integration-test PRIVATE "-framework Cocoa" "-framework WebKit")
+elseif(UNIX AND NOT APPLE)
+  target_link_libraries(integration-test PRIVATE ${GTK3_LIBRARIES} ${WEBKIT_LIBRARIES})
+endif()
+
 # Set output directory
-set_target_properties(graft PROPERTIES
+set_target_properties(graft integration-test integration_test_plugin PROPERTIES
   RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/bin
+  LIBRARY_OUTPUT_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/bin/plugins
+)
+
+# Copy integration test assets
+add_custom_command(TARGET integration-test POST_BUILD
+  COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:integration-test>/tests/integration
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/integration/index.html
+    $<TARGET_FILE_DIR:integration-test>/tests/integration/index.html
 )
 
 message(STATUS "GRAFT v${PROJECT_VERSION}")

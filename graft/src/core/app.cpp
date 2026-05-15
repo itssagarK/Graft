@@ -1,0 +1,420 @@
+#include "app.h"
+#include "logger.h"
+#include "helpers.h"
+#include "settings.h"
+#include "resources.h"
+#include "auth/token.h"
+#include "plugins_system/loader.h"
+#include "webview/window_manager.h"
+#include "ipc/message.h"
+#include "core/tray.h"
+#include "core/menu.h"
+#include "core/updater.h"
+#include <iostream>
+#include <thread>
+#include <sstream>
+#include <atomic>
+
+#ifdef _WIN32
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#include <windows.h>
+#include <objbase.h>
+#pragma comment(lib, "ws2_32.lib")
+#endif
+
+namespace graft {
+
+App& App::instance() {
+    static App inst;
+    return inst;
+}
+
+bool App::initialize(int argc, char* argv[]) {
+    Logger::instance().init("graft.log");
+    GLOG_INFO("Graft: Initializing application...");
+
+#ifdef _WIN32
+    WSADATA wsa;
+    WSAStartup(MAKEWORD(2, 2), &wsa);
+    CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    
+    wchar_t exe_path_w[MAX_PATH];
+    GetModuleFileNameW(nullptr, exe_path_w, MAX_PATH);
+    std::string exe_path = helpers::wide_to_utf8(exe_path_w);
+    app_path_ = exe_path.substr(0, exe_path.find_last_of("\\/"));
+#else
+    // TODO: Implement for Linux/macOS
+    app_path_ = "."; 
+#endif
+
+    Resources::instance().init(app_path_);
+
+    if (!load_config()) return false;
+    
+    auth::TokenGenerator token_gen;
+    token_ = token_gen.generate();
+    
+    router_ = std::make_shared<ipc::Router>();
+    router_->set_token(token_);
+
+    setup_plugins();
+    setup_handlers();
+    setup_ipc();
+
+    running_ = true;
+    return true;
+}
+
+bool App::load_config() {
+    Settings settings;
+    std::string config_path = app_path_ + "/graft.config.json";
+    if (settings.load(config_path)) {
+        const auto& config = settings.get_app_config();
+        http_port_ = config.httpPort > 0 ? config.httpPort : 9876;
+        start_url_ = config.startUrl;
+        return true;
+    }
+    return false;
+}
+
+void App::setup_ipc() {
+#ifdef _WIN32
+    pipe_name_ = ipc::NamedPipeServer::generate_pipe_name(GetCurrentProcessId());
+#else
+    pipe_name_ = "/tmp/graft-" + std::to_string(getpid()) + ".sock";
+#endif
+    
+    ipc_server_ = ipc::IPCServer::create(pipe_name_);
+    if (ipc_server_) {
+        ipc_server_->set_handler([this](const std::string& msg) {
+            return router_->handle_request(msg);
+        });
+    }
+}
+
+void App::start_ipc_server() {
+    if (ipc_server_) {
+        ipc_server_->start();
+        GLOG_INFO("IPC Server started on: " + pipe_name_);
+    }
+}
+
+void App::stop_ipc_server() {
+    if (ipc_server_) {
+        ipc_server_->stop();
+        GLOG_INFO("IPC Server stopped");
+    }
+}
+
+void App::start_http_server() {
+    http_thread_ = std::thread([this]() {
+        SOCKET server_socket = socket(AF_INET, SOCK_STREAM, 0);
+        if (server_socket == INVALID_SOCKET) return;
+
+        int opt = 1;
+        setsockopt(server_socket, SOL_SOCKET, SO_REUSEADDR, reinterpret_cast<const char*>(&opt), sizeof(opt));
+
+        sockaddr_in addr = {};
+        addr.sin_family = AF_INET;
+        inet_pton(AF_INET, "127.0.0.1", &addr.sin_addr);
+        addr.sin_port = htons(http_port_);
+
+        if (bind(server_socket, (sockaddr*)&addr, sizeof(addr)) == SOCKET_ERROR) {
+            closesocket(server_socket);
+            return;
+        }
+
+        if (listen(server_socket, SOMAXCONN) == SOCKET_ERROR) {
+            closesocket(server_socket);
+            return;
+        }
+
+        GLOG_INFO("HTTP server listening on http://127.0.0.1:" + std::to_string(http_port_));
+
+        while (running_) {
+            fd_set readfds;
+            FD_ZERO(&readfds);
+            FD_SET(server_socket, &readfds);
+            timeval timeout = {1, 0};
+            if (select(0, &readfds, nullptr, nullptr, &timeout) <= 0) continue;
+
+            SOCKET client = accept(server_socket, nullptr, nullptr);
+            if (client == INVALID_SOCKET) continue;
+
+            std::thread([this, client]() {
+                char buffer[65536] = {};
+                int bytes = recv(client, buffer, sizeof(buffer) - 1, 0);
+                if (bytes > 0) {
+                    std::string request(buffer, bytes);
+                    std::string method, path;
+                    size_t first = request.find(' ');
+                    if (first != std::string::npos) {
+                        method = request.substr(0, first);
+                        size_t second = request.find(' ', first + 1);
+                        if (second != std::string::npos) path = request.substr(first + 1, second - first - 1);
+                    }
+
+                    std::string response;
+                    if (method == "POST" && path == "/api") {
+                        size_t body_start = request.find("\r\n\r\n");
+                        if (body_start != std::string::npos) {
+                            std::string body = request.substr(body_start + 4);
+                            std::string result = router_->handle_request(body);
+                            std::ostringstream oss;
+                            oss << "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " << result.size() << "\r\nConnection: close\r\n\r\n" << result;
+                            response = oss.str();
+                        }
+                    } else if (method == "GET") {
+                        std::string decoded = helpers::url_decode(path.substr(1));
+                        if (decoded.empty() || decoded == "index.html") decoded = start_url_;
+                        std::string content = Resources::instance().read(decoded);
+                        if (!content.empty()) {
+                            std::string mime = helpers::get_content_type(helpers::get_extension(decoded));
+                            std::ostringstream oss;
+                            oss << "HTTP/1.1 200 OK\r\nContent-Type: " << mime << "\r\nContent-Length: " << content.size() << "\r\nConnection: close\r\n\r\n" << content;
+                            response = oss.str();
+                        } else {
+                            response = "HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n";
+                        }
+                    }
+                    send(client, response.c_str(), static_cast<int>(response.size()), 0);
+                }
+                closesocket(client);
+            }).detach();
+        }
+        closesocket(server_socket);
+    });
+}
+
+void App::stop_http_server() {
+    running_ = false;
+    if (http_thread_.joinable()) http_thread_.join();
+}
+
+void App::create_window(const std::string& id, const std::string& title, int width, int height, const std::string& url, bool borderless) {
+    auto window = WebView::create(id, title, width, height);
+    window->set_message_handler([this](const std::string& win_id, const std::string& msg) {
+        return router_->handle_request(msg, win_id);
+    });
+
+    std::string init = "window.__GRAFT_TOKEN__='" + helpers::json_escape(token_) + "'; "
+                       "window.__GRAFT_PIPE__='" + helpers::json_escape(pipe_name_) + "'; "
+                       "window.__GRAFT_PORT__=" + std::to_string(http_port_) + ";";
+    window->inject_script(init);
+
+    if (window->initialize()) {
+        if (borderless) WindowManager::instance().setBorderless(id, true);
+        window->navigate(url);
+        windows_.push_back(std::move(window));
+    }
+}
+
+void App::setup_plugins() {
+    auto& loader = plugins::PluginLoader::instance();
+    loader.set_app_path(app_path_);
+    
+#ifdef _WIN32
+    loader.set_host_path(app_path_ + "/graft-plugin-host.exe");
+    loader.load_plugin("fs", app_path_ + "/plugins/graft-fs.dll");
+    loader.load_plugin("os", app_path_ + "/plugins/graft-os.dll", true);
+    loader.load_plugin("clipboard", app_path_ + "/plugins/graft-clipboard.dll");
+    loader.load_plugin("dialog", app_path_ + "/plugins/graft-dialog.dll");
+#else
+    // Load .so or .dylib
+#endif
+}
+
+static std::vector<tray::MenuItem> parse_tray_items(const nlohmann::json& j_items) {
+    std::vector<tray::MenuItem> items;
+    if (!j_items.is_array()) return items;
+    for (const auto& j : j_items) {
+        tray::MenuItem item;
+        item.id = j.value("id", "");
+        item.text = j.value("text", "");
+        item.is_separator = j.value("isSeparator", false);
+        item.is_disabled = j.value("isDisabled", false);
+        item.is_checked = j.value("isChecked", false);
+        if (j.contains("submenu") && j["submenu"].is_array()) {
+            item.submenu = parse_tray_items(j["submenu"]);
+        }
+        items.push_back(item);
+    }
+    return items;
+}
+
+static std::vector<menu::MenuItem> parse_menu_items(const nlohmann::json& j_items) {
+    std::vector<menu::MenuItem> items;
+    if (!j_items.is_array()) return items;
+    for (const auto& j : j_items) {
+        menu::MenuItem item;
+        item.id = j.value("id", "");
+        item.text = j.value("text", "");
+        item.accelerator = j.value("accelerator", "");
+        item.is_separator = j.value("isSeparator", false);
+        item.is_disabled = j.value("isDisabled", false);
+        item.is_checked = j.value("isChecked", false);
+        if (j.contains("submenu") && j["submenu"].is_array()) {
+            item.submenu = parse_menu_items(j["submenu"]);
+        }
+        items.push_back(item);
+    }
+    return items;
+}
+
+void App::setup_handlers() {
+    if (!router_) return;
+
+    // Window Handlers
+    router_->register_handler("window.setTitle", [](const std::string& window_id, const std::string& args) -> std::string {
+        try {
+            auto j = nlohmann::json::parse(args);
+            std::string title = j.value("title", "");
+            if (!title.empty()) WindowManager::instance().setTitle(window_id, title);
+            return "{\"ok\":true}";
+        } catch (...) { return "{\"ok\":true}"; }
+    });
+    router_->register_handler("window.minimize", [](const std::string& window_id, const std::string& args) -> std::string {
+        WindowManager::instance().minimize(window_id);
+        return "{\"ok\":true}";
+    });
+    router_->register_handler("window.maximize", [](const std::string& window_id, const std::string& args) -> std::string {
+        WindowManager::instance().maximize(window_id);
+        return "{\"ok\":true}";
+    });
+    router_->register_handler("window.close", [](const std::string& window_id, const std::string& args) -> std::string {
+        WindowManager::instance().close(window_id);
+        return "{\"ok\":true}";
+    });
+    router_->register_handler("window.create", [this](const std::string& window_id, const std::string& args) -> std::string {
+        try {
+            auto j = nlohmann::json::parse(args);
+            std::string id = j.value("id", "win_" + std::to_string(GetTickCount()));
+            std::string title = j.value("title", "New Window");
+            int width = j.value("width", 800);
+            int height = j.value("height", 600);
+            std::string url = j.value("url", "graft://app/index.html");
+            bool borderless = j.value("borderless", false);
+            this->create_window(id, title, width, height, url, borderless);
+            return "{\"ok\":true, \"data\":{\"id\":\"" + id + "\"}}";
+        } catch (...) { return "{\"ok\":false}"; }
+    });
+
+    router_->register_handler("app.exit", [](const std::string& window_id, const std::string& args) -> std::string {
+#ifdef _WIN32
+        PostQuitMessage(0);
+#endif
+        return "{\"ok\":true}";
+    });
+
+    router_->register_handler("app.broadcast", [](const std::string& window_id, const std::string& args) -> std::string {
+        WindowManager::instance().broadcastEvent(WindowEvent::Broadcast, args);
+        return "{\"ok\":true}";
+    });
+
+    // Tray Handlers
+    router_->register_handler("os.tray.init", [](const std::string& window_id, const std::string& args) -> std::string {
+        try {
+            auto j = nlohmann::json::parse(args);
+            std::string icon = j.value("icon", "");
+            std::string tooltip = j.value("tooltip", "");
+            bool res = tray::init(icon, tooltip);
+            return res ? "{\"ok\":true}" : "{\"ok\":false}";
+        } catch (...) { return "{\"ok\":false}"; }
+    });
+
+    router_->register_handler("os.tray.setMenu", [](const std::string& window_id, const std::string& args) -> std::string {
+        try {
+            auto j_items = nlohmann::json::parse(args);
+            auto items = parse_tray_items(j_items);
+            tray::set_menu(items, [](const std::string& id) {
+                std::string json = "{\"id\":\"" + id + "\"}";
+                WindowManager::instance().dispatchEvent("main", WindowEvent::TrayClick, json);
+            });
+            return "{\"ok\":true}";
+        } catch (...) { return "{\"ok\":false}"; }
+    });
+
+    // Menu Handlers
+    router_->register_handler("os.menu.setWindowMenu", [](const std::string& window_id, const std::string& args) -> std::string {
+        try {
+            auto j_items = nlohmann::json::parse(args);
+            auto items = parse_menu_items(j_items);
+            bool res = menu::set_window_menu(window_id, items, [window_id](const std::string& id) {
+                std::string json = "{\"id\":\"" + id + "\"}";
+                WindowManager::instance().dispatchEvent(window_id, WindowEvent::MenuClick, json);
+            });
+            return res ? "{\"ok\":true}" : "{\"ok\":false}";
+        } catch (...) { return "{\"ok\":false}"; }
+    });
+
+    router_->register_handler("os.menu.showContextMenu", [](const std::string& window_id, const std::string& args) -> std::string {
+        try {
+            auto j_items = nlohmann::json::parse(args);
+            auto items = parse_menu_items(j_items);
+            bool res = menu::show_context_menu(window_id, items, [window_id](const std::string& id) {
+                std::string json = "{\"id\":\"" + id + "\"}";
+                WindowManager::instance().dispatchEvent(window_id, WindowEvent::MenuClick, json);
+            });
+            return res ? "{\"ok\":true}" : "{\"ok\":false}";
+        } catch (...) { return "{\"ok\":false}"; }
+    });
+
+    // Updater Handlers
+    router_->register_handler("app.updater.check", [](const std::string& window_id, const std::string& args) -> std::string {
+        try {
+            auto j = nlohmann::json::parse(args);
+            std::string url = j.value("url", "");
+            auto manifest = updater::check_for_update(url);
+            nlohmann::json res = {
+                {"version", manifest.version}, {"url", manifest.url},
+                {"notes", manifest.notes}, {"size", manifest.size}, {"hash", manifest.hash}
+            };
+            return "{\"ok\":true, \"data\":" + res.dump() + "}";
+        } catch (...) { return "{\"ok\":false}"; }
+    });
+
+    router_->register_handler("app.updater.download", [this](const std::string& window_id, const std::string& args) -> std::string {
+        try {
+            auto j = nlohmann::json::parse(args);
+            std::string url = j.value("url", "");
+            std::string dest = this->app_path_ + "/graft.exe.tmp";
+            bool success = updater::download_file(url, dest, [window_id](size_t dl, size_t total) {
+                std::string json = "{\"downloaded\":" + std::to_string(dl) + ", \"total\":" + std::to_string(total) + "}";
+                WindowManager::instance().dispatchEvent(window_id, WindowEvent::Show, json);
+            });
+            return success ? "{\"ok\":true}" : "{\"ok\":false}";
+        } catch (...) { return "{\"ok\":false}"; }
+    });
+
+    router_->register_handler("app.updater.apply", [this](const std::string& window_id, const std::string& args) -> std::string {
+        std::string sidecar = this->app_path_ + "/graft-updater.exe";
+        std::string temp = this->app_path_ + "/graft.exe.tmp";
+        std::string target = this->app_path_ + "/graft.exe";
+        updater::apply_and_restart(sidecar, temp, target);
+        return "{\"ok\":true}";
+    });
+}
+
+int App::run() {
+    // The main loop
+#ifdef _WIN32
+    MSG msg;
+    while (GetMessage(&msg, nullptr, 0, 0)) {
+        TranslateMessage(&msg);
+        DispatchMessage(&msg);
+    }
+    return (int)msg.wParam;
+#else
+    return 0; // TODO: Implement for GTK/Cocoa
+#endif
+}
+
+void App::shutdown() {
+    plugins::PluginLoader::instance().cleanup();
+#ifdef _WIN32
+    CoUninitialize();
+#endif
+}
+
+} // namespace graft

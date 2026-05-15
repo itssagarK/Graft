@@ -3,10 +3,20 @@
 #include <graft/graft_plugin.h>
 #include "../core/logger.h"
 #include "../core/helpers.h"
-#include "../ipc/pipe_client.h"
 #include <nlohmann/json.hpp>
-#include <windows.h>
 #include <map>
+#include <atomic>
+#include <thread>
+
+#ifdef _WIN32
+  #include <windows.h>
+#else
+  #include <dlfcn.h>
+  #include <unistd.h>
+  #include <sys/socket.h>
+  #include <sys/un.h>
+  #include <signal.h>
+#endif
 
 using json = nlohmann::json;
 
@@ -40,11 +50,16 @@ static const char* plugin_get_config(const char* key) {
     return "";
 }
 
+static const char* plugin_get_app_path() {
+    return PluginLoader::instance().get_app_path().c_str();
+}
+
 PluginLoader::PluginLoader() : impl_(std::make_unique<Impl>()) {
     impl_->ctx.abi_version = GRAFT_ABI_VERSION;
     impl_->ctx.emit_event = plugin_emit_event;
     impl_->ctx.log = plugin_log;
     impl_->ctx.get_config = plugin_get_config;
+    impl_->ctx.get_app_path = plugin_get_app_path;
 }
 
 PluginLoader::~PluginLoader() {
@@ -59,8 +74,12 @@ PluginLoader& PluginLoader::instance() {
 bool PluginLoader::load_symbols(PluginInfo* plugin) {
     if (!plugin || !plugin->handle) return false;
 
-    PluginInitFn init_fn = reinterpret_cast<PluginInitFn>(
-        GetProcAddress(static_cast<HMODULE>(plugin->handle), "graft_plugin_init"));
+    PluginInitFn init_fn;
+#ifdef _WIN32
+    init_fn = reinterpret_cast<PluginInitFn>(GetProcAddress(static_cast<HMODULE>(plugin->handle), "graft_plugin_init"));
+#else
+    init_fn = reinterpret_cast<PluginInitFn>(dlsym(plugin->handle, "graft_plugin_init"));
+#endif
 
     if (!init_fn) {
         GLOG_ERROR("Failed to find graft_plugin_init in " + plugin->name);
@@ -69,8 +88,12 @@ bool PluginLoader::load_symbols(PluginInfo* plugin) {
 
     init_fn(&impl_->ctx);
 
-    PluginCallFn call_fn = reinterpret_cast<PluginCallFn>(
-        GetProcAddress(static_cast<HMODULE>(plugin->handle), "graft_plugin_call"));
+    PluginCallFn call_fn;
+#ifdef _WIN32
+    call_fn = reinterpret_cast<PluginCallFn>(GetProcAddress(static_cast<HMODULE>(plugin->handle), "graft_plugin_call"));
+#else
+    call_fn = reinterpret_cast<PluginCallFn>(dlsym(plugin->handle, "graft_plugin_call"));
+#endif
 
     if (call_fn) {
         Registry::instance().register_plugin_handler(plugin->name, [call_fn](const std::string& method, const std::string& json_args) -> std::string {
@@ -84,86 +107,84 @@ bool PluginLoader::load_symbols(PluginInfo* plugin) {
 }
 
 bool PluginLoader::load_sandboxed(std::shared_ptr<PluginInfo> plugin) {
-    std::string pipe_name = "\\\\.\\pipe\\graft-plugin-" + plugin->name + "-" + std::to_string(GetCurrentProcessId());
-    
-    // Create the pipe server side (the host) first
-    HANDLE hPipe = CreateNamedPipeA(
-        pipe_name.c_str(),
-        PIPE_ACCESS_DUPLEX,
-        PIPE_TYPE_MESSAGE | PIPE_READMODE_MESSAGE | PIPE_WAIT,
-        1, 65536, 65536, 0, nullptr
-    );
+    std::string address;
+#ifdef _WIN32
+    address = "\\\\.\\pipe\\graft-plugin-" + plugin->name + "-" + std::to_string(GetCurrentProcessId());
+    HANDLE hPipe = CreateNamedPipeA(address.c_str(), PIPE_ACCESS_DUPLEX, PIPE_TYPE_MESSAGE | PIPE_READMODE_MESSAGE | PIPE_WAIT, 1, 65536, 65536, 0, nullptr);
+    if (hPipe == INVALID_HANDLE_VALUE) return false;
+#else
+    address = "/tmp/graft-plugin-" + plugin->name + "-" + std::to_string(getpid()) + ".sock";
+    int server_fd = socket(AF_UNIX, SOCK_STREAM, 0);
+    if (server_fd == -1) return false;
+    struct sockaddr_un addr;
+    memset(&addr, 0, sizeof(addr));
+    addr.sun_family = AF_UNIX;
+    strncpy(addr.sun_path, address.c_str(), sizeof(addr.sun_path) - 1);
+    unlink(address.c_str());
+    if (bind(server_fd, (struct sockaddr*)&addr, sizeof(addr)) == -1) { close(server_fd); return false; }
+    listen(server_fd, 1);
+#endif
 
-    if (hPipe == INVALID_HANDLE_VALUE) {
-        GLOG_ERROR("Failed to create pipe for sandboxed plugin: " + plugin->name);
-        return false;
-    }
-
-    // Spawn the host process
-    std::string cmd = "\"" + host_path_ + "\" \"" + plugin->path + "\" \"" + pipe_name + "\"";
+    // Spawn host
+#ifdef _WIN32
+    std::string cmd = "\"" + host_path_ + "\" \"" + plugin->path + "\" \"" + address + "\"";
     STARTUPINFOA si = { sizeof(si) };
     PROCESS_INFORMATION pi = {};
-    
     if (!CreateProcessA(nullptr, const_cast<char*>(cmd.c_str()), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)) {
-        GLOG_ERROR("Failed to spawn plugin host for: " + plugin->name + " (Path: " + host_path_ + ")");
-        CloseHandle(hPipe);
-        return false;
+        CloseHandle(hPipe); return false;
     }
-
     plugin->process_handle = pi.hProcess;
     CloseHandle(pi.hThread);
-
-    // Wait for connection
     if (!ConnectNamedPipe(hPipe, nullptr) && GetLastError() != ERROR_PIPE_CONNECTED) {
-        GLOG_ERROR("Plugin host failed to connect to pipe: " + plugin->name);
-        TerminateProcess(pi.hProcess, 1);
-        CloseHandle(hPipe);
-        return false;
+        TerminateProcess(pi.hProcess, 1); CloseHandle(hPipe); return false;
     }
+#else
+    pid_t pid = fork();
+    if (pid == 0) {
+        execl(host_path_.c_str(), host_path_.c_str(), plugin->path.c_str(), address.c_str(), nullptr);
+        exit(1);
+    } else if (pid < 0) {
+        close(server_fd); return false;
+    }
+    plugin->process_handle = (void*)(uintptr_t)pid;
+    int client_fd = accept(server_fd, nullptr, nullptr);
+    close(server_fd);
+    if (client_fd == -1) { kill(pid, SIGKILL); return false; }
+#endif
 
-    // Now wrap the pipe in a client-like interface or just use it directly
-    // For simplicity, let's store the handle and use it in the handler
-    
-    auto pipe_handler = [hPipe, plugin](const std::string& method, const std::string& args) -> std::string {
+    auto handler = [
+#ifdef _WIN32
+        hPipe
+#else
+        client_fd
+#endif
+    ](const std::string& method, const std::string& args) -> std::string {
         static std::atomic<int> req_id{0};
         int id = ++req_id;
-        
-        json request = {
-            {"id", id},
-            {"method", method},
-            {"args", args}
-        };
-        
-        std::string s = request.dump();
-        DWORD written;
-        WriteFile(hPipe, s.c_str(), static_cast<DWORD>(s.size()), &written, nullptr);
-        
-        char buffer[65536];
-        DWORD read;
-        if (ReadFile(hPipe, buffer, sizeof(buffer) - 1, &read, nullptr) && read > 0) {
-            buffer[read] = '\0';
-            try {
-                auto j = json::parse(std::string(buffer, read));
-                if (j["type"] == "response" && j["id"] == id) {
-                    return j["result"];
-                }
-            } catch (...) {}
+        json req = {{"id", id}, {"method", method}, {"args", args}};
+        std::string s = req.dump();
+#ifdef _WIN32
+        DWORD written; WriteFile(hPipe, s.c_str(), static_cast<DWORD>(s.size()), &written, nullptr);
+        char buf[65536]; DWORD read_bytes;
+        if (ReadFile(hPipe, buf, sizeof(buf) - 1, &read_bytes, nullptr) && read_bytes > 0) {
+            buf[read_bytes] = '\0';
+            auto j = json::parse(std::string(buf, read_bytes));
+            if (j["type"] == "response" && j["id"] == id) return j["result"];
         }
-        return "{\"error\":\"Sandboxed plugin communication failed\"}";
+#else
+        write(client_fd, s.c_str(), s.size());
+        char buf[65536]; ssize_t read_bytes = read(client_fd, buf, sizeof(buf) - 1);
+        if (read_bytes > 0) {
+            buf[read_bytes] = '\0';
+            auto j = json::parse(std::string(buf, read_bytes));
+            if (j["type"] == "response" && j["id"] == id) return j["result"];
+        }
+#endif
+        return "{\"error\":\"communication failed\"}";
     };
 
-    Registry::instance().register_plugin_handler(plugin->name, pipe_handler);
-    
-    // We should also have a background thread to listen for events/logs from the plugin
-    std::thread([hPipe, plugin]() {
-        char buffer[65536];
-        DWORD read;
-        // This is tricky because we are already reading in the pipe_handler (synchronous calls)
-        // A real implementation would need an async pipe or a multiplexed protocol.
-        // For this Step 8 demo, we focus on the process isolation.
-    }).detach();
-
-    GLOG_INFO("Sandboxed plugin started: " + plugin->name + " (PID: " + std::to_string(pi.dwProcessId) + ")");
+    Registry::instance().register_plugin_handler(plugin->name, handler);
+    GLOG_INFO("Sandboxed plugin started: " + plugin->name);
     return true;
 }
 
@@ -185,15 +206,24 @@ std::shared_ptr<PluginInfo> PluginLoader::load_plugin(const std::string& name, c
         return nullptr;
     }
 
+#ifdef _WIN32
     HMODULE handle = LoadLibraryA(path.c_str());
+#else
+    void* handle = dlopen(path.c_str(), RTLD_NOW);
+#endif
+
     if (!handle) {
-        GLOG_ERROR("Failed to load plugin " + name + ": " + std::to_string(GetLastError()));
+        GLOG_ERROR("Failed to load plugin " + name);
         return nullptr;
     }
 
     plugin->handle = handle;
     if (!load_symbols(plugin.get())) {
+#ifdef _WIN32
         FreeLibrary(handle);
+#else
+        dlclose(handle);
+#endif
         return nullptr;
     }
 
@@ -205,19 +235,30 @@ std::shared_ptr<PluginInfo> PluginLoader::load_plugin(const std::string& name, c
 bool PluginLoader::unload_plugin(const std::string& name) {
     auto it = impl_->plugins.find(name);
     if (it == impl_->plugins.end()) return false;
-
     auto plugin = it->second;
 
     if (plugin->sandboxed) {
+#ifdef _WIN32
         if (plugin->process_handle != INVALID_HANDLE_VALUE) {
             TerminateProcess(plugin->process_handle, 0);
             CloseHandle(plugin->process_handle);
         }
+#else
+        if (plugin->process_handle) {
+            kill((pid_t)(uintptr_t)plugin->process_handle, SIGKILL);
+        }
+#endif
     } else if (plugin->handle) {
-        PluginShutdownFn shutdown_fn = reinterpret_cast<PluginShutdownFn>(
-            GetProcAddress(static_cast<HMODULE>(plugin->handle), "graft_plugin_shutdown"));
+        PluginShutdownFn shutdown_fn;
+#ifdef _WIN32
+        shutdown_fn = reinterpret_cast<PluginShutdownFn>(GetProcAddress(static_cast<HMODULE>(plugin->handle), "graft_plugin_shutdown"));
         if (shutdown_fn) shutdown_fn();
         FreeLibrary(static_cast<HMODULE>(plugin->handle));
+#else
+        shutdown_fn = reinterpret_cast<PluginShutdownFn>(dlsym(plugin->handle, "graft_plugin_shutdown"));
+        if (shutdown_fn) shutdown_fn();
+        dlclose(plugin->handle);
+#endif
     }
 
     Registry::instance().unregister_plugin(name);
