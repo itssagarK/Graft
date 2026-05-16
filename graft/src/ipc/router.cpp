@@ -2,6 +2,7 @@
 #include "message.h"
 #include "plugins_system/registry.h"
 #include "../auth/permission.h"
+#include "../auth/security_ledger.h"
 #include "../core/errors.h"
 #include <nlohmann/json.hpp>
 #include <iostream>
@@ -40,8 +41,14 @@ std::string Router::handle_request(const std::string& json_request, const std::s
         // Use origin_window_id if provided and not present in request
         std::string target_window_id = req.window_id.empty() ? origin_window_id : req.window_id;
 
-        // Check permissions
-        if (!auth::PermissionManager::instance().is_allowed(req.method)) {
+        // Check permissions & Log to Security Ledger
+        bool allowed = auth::PermissionManager::instance().is_allowed(req.method);
+        
+        size_t dot = req.method.find('.');
+        std::string plugin_name = (dot != std::string::npos) ? req.method.substr(0, dot) : "core";
+        auth::SecurityLedger::instance().log(plugin_name, req.method, allowed, req.args);
+
+        if (!allowed) {
             return GraftError::make_json(ErrorCode::GE_RT_NOPERM,
                 "Permission denied for method: " + req.method);
         }

@@ -6,6 +6,7 @@
 #include "auth/token.h"
 #include "plugins_system/loader.h"
 #include "webview/window_manager.h"
+#include "auth/security_ledger.h"
 #include "ipc/message.h"
 #include "core/tray.h"
 #include "core/menu.h"
@@ -267,6 +268,22 @@ static std::vector<menu::MenuItem> parse_menu_items(const nlohmann::json& j_item
 void App::setup_handlers() {
     if (!router_) return;
 
+    // Core Handlers
+    router_->register_handler("app.getSecurityLedger", [](const std::string& window_id, const std::string& args) -> std::string {
+        auto entries = auth::SecurityLedger::instance().get_entries();
+        nlohmann::json j = nlohmann::json::array();
+        for (const auto& entry : entries) {
+            j.push_back({
+                {"timestamp", entry.timestamp},
+                {"plugin", entry.plugin},
+                {"method", entry.method},
+                {"status", entry.status},
+                {"details", entry.details}
+            });
+        }
+        return j.dump();
+    });
+
     // Window Handlers
     router_->register_handler("window.setTitle", [](const std::string& window_id, const std::string& args) -> std::string {
         try {
@@ -401,11 +418,18 @@ void App::setup_handlers() {
 int App::run() {
     // The main loop
 #ifdef _WIN32
+    // Register "Trust Shield" Hotkey: Ctrl + Shift + S
+    RegisterHotKey(nullptr, 1, MOD_CONTROL | MOD_SHIFT, 0x53 /* S */);
+
     MSG msg;
     while (GetMessage(&msg, nullptr, 0, 0)) {
+        if (msg.message == WM_HOTKEY && msg.wParam == 1) {
+            this->create_window("trust_shield", "Graft Trust Shield", 600, 700, "graft://security", false, true, "mica");
+        }
         TranslateMessage(&msg);
         DispatchMessage(&msg);
     }
+    UnregisterHotKey(nullptr, 1);
     return (int)msg.wParam;
 #else
     return 0; // TODO: Implement for GTK/Cocoa

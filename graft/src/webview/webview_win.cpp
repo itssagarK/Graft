@@ -181,41 +181,104 @@ bool WebViewWin::initialize() {
                             CoTaskMemFree(uri_w);
 
                             if (helpers::starts_with(uri, "graft://")) {
-                                // Extract path: graft://app/index.html -> app/index.html
                                 std::string path = uri.substr(8);
-                                if (path.empty() || path == "app" || path == "app/") path = "app/index.html";
-                                if (helpers::starts_with(path, "app/")) {
-                                    // OK
-                                } else if (helpers::starts_with(path, "client/")) {
-                                    // OK
+                                std::string content;
+                                std::string mime = "text/html";
+
+                                if (path == "security") {
+                                    content = R"(
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Graft Trust Shield</title>
+    <style>
+        body { background: #0a0a0a; color: #eee; font-family: 'Segoe UI', sans-serif; padding: 30px; }
+        .card { background: #161616; border: 1px solid #333; border-radius: 8px; padding: 20px; margin-bottom: 20px; }
+        .status { display: flex; align-items: center; gap: 10px; font-weight: bold; }
+        .online { color: #f44; } .offline { color: #4f4; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
+        th, td { text-align: left; padding: 10px; border-bottom: 1px solid #222; }
+        th { color: #888; font-weight: normal; }
+        .allowed { color: #4f4; } .denied { color: #f44; }
+        .badge { padding: 2px 6px; border-radius: 4px; font-size: 11px; background: #333; }
+    </style>
+</head>
+<body>
+    <h2 style="margin-top:0">🛡️ Graft Trust Shield</h2>
+    <div class="card">
+        <div class="status">Network Status: <span class="offline">● INTERNAL ONLY (SECURE)</span></div>
+        <p style="color:#888; font-size: 13px; margin: 5px 0 0 0">All traffic is served via graft:// protocol. No local HTTP ports are open.</p>
+    </div>
+
+    <h3>Native Activity Ledger</h3>
+    <div class="card" style="padding:0">
+        <table id="ledgerTable">
+            <thead>
+                <tr>
+                    <th>Time</th>
+                    <th>Plugin</th>
+                    <th>Action</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+    </div>
+
+    <script>
+        async function refreshLedger() {
+            try {
+                const res = await window.chrome.webview.postMessage(JSON.stringify({
+                    id: 9999,
+                    method: 'app.getSecurityLedger',
+                    args: '{}',
+                    token: window.__GRAFT_TOKEN__
+                }));
+                // Note: The response comes back via __GRAFT_IPC_RESPONSE__
+            } catch(e) {}
+        }
+
+        window.__GRAFT_IPC_RESPONSE__ = (res) => {
+            if (res.id === 9999) {
+                const entries = JSON.parse(res.result);
+                const tbody = document.querySelector('#ledgerTable tbody');
+                tbody.innerHTML = '';
+                entries.forEach(e => {
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td>${e.timestamp}</td>
+                        <td><span class="badge">${e.plugin}</span></td>
+                        <td style="font-family:monospace">${e.method}</td>
+                        <td class="${e.status.toLowerCase()}">${e.status}</td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            }
+        };
+
+        setInterval(refreshLedger, 2000);
+        refreshLedger();
+    </script>
+</body>
+</html>
+)";
                                 } else {
-                                    // Default to app
-                                    path = "app/" + path;
+                                    // Handle app/ and client/
+                                    if (path.empty() || path == "app" || path == "app/") path = "app/index.html";
+                                    if (!helpers::starts_with(path, "app/") && !helpers::starts_with(path, "client/")) {
+                                        path = "app/" + path;
+                                    }
+                                    content = Resources::instance().read(path);
+                                    mime = helpers::get_content_type(helpers::get_extension(path));
                                 }
 
-                                std::string content = Resources::instance().read(path);
                                 if (!content.empty()) {
-                                    std::string ext = helpers::get_extension(path);
-                                    std::string mime = helpers::get_content_type(ext);
                                     std::wstring wmime = helpers::utf8_to_wide(mime);
-
-                                    // Create IStream from content
-                                    IStream* stream = SHCreateMemStream(
-                                        reinterpret_cast<const BYTE*>(content.data()),
-                                        static_cast<UINT>(content.size())
-                                    );
-
+                                    IStream* stream = SHCreateMemStream(reinterpret_cast<const BYTE*>(content.data()), static_cast<UINT>(content.size()));
                                     if (stream && env_) {
                                         ComPtr<ICoreWebView2WebResourceResponse> response;
-                                        HRESULT hr = env_->CreateWebResourceResponse(
-                                            stream, 200, L"OK",
-                                            (L"Content-Type: " + wmime).c_str(),
-                                            &response
-                                        );
-
-                                        if (SUCCEEDED(hr)) {
-                                            args->put_Response(response.Get());
-                                        }
+                                        env_->CreateWebResourceResponse(stream, 200, L"OK", (L"Content-Type: " + wmime).c_str(), &response);
+                                        args->put_Response(response.Get());
                                         stream->Release();
                                     }
                                 }
