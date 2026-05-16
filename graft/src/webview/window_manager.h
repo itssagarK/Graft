@@ -115,6 +115,7 @@ public:
     void setResizable(const std::string& id, bool resizable);
     void setIcon(const std::string& id, const std::string& iconPath);
     void setOpacity(const std::string& id, float opacity);  // 0.0 - 1.0
+    void setVibrancy(const std::string& id, bool enabled, const std::string& type = "auto");
     void beginDrag(const std::string& id);
 
     // --- DPI ---

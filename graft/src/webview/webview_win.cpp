@@ -159,6 +159,13 @@ bool WebViewWin::initialize() {
                 setup_message_handler();
                 resize_webview();
 
+                // Set transparent background for vibrancy
+                ComPtr<ICoreWebView2Controller2> controller2;
+                if (SUCCEEDED(controller_->QueryInterface(IID_PPV_ARGS(&controller2)))) {
+                    COREWEBVIEW2_COLOR transparent = {0, 0, 0, 0};
+                    controller2->put_DefaultBackgroundColor(transparent);
+                }
+
                 // --- graft:// Protocol Interception (Roadmap Step #7) ---
                 webview_->AddWebResourceRequestedFilter(L"*", COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL);
                 webview_->add_WebResourceRequested(

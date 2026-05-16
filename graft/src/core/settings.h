@@ -17,6 +17,8 @@ struct WindowConfig {
     bool fullScreen = false;
     bool center = true;
     bool alwaysOnTop = false;
+    bool vibrancy = false;
+    std::string vibrancyType = "mica"; // mica, acrylic, or auto
 };
 
 struct SecurityConfig {

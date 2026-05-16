@@ -402,6 +402,30 @@ void WindowManager::setOpacity(const std::string& id, float opacity) {
 #endif
 }
 
+void WindowManager::setVibrancy(const std::string& id, bool enabled, const std::string& type) {
+    NativeHandle handle = getHandle(id);
+    if (!handle) return;
+
+#ifdef _WIN32
+    HWND hwnd = (HWND)handle;
+    // DWMWA_SYSTEMBACKDROP_TYPE (Windows 11 22H2+)
+    // 0: None, 1: Auto, 2: Mica, 3: Acrylic, 4: Tabbed
+    DWORD backdropType = 0;
+    if (enabled) {
+        if (type == "mica") backdropType = 2;
+        else if (type == "acrylic") backdropType = 3;
+        else backdropType = 1; // Auto
+    }
+
+    DwmSetWindowAttribute(hwnd, 38 /* DWMWA_SYSTEMBACKDROP_TYPE */, &backdropType, sizeof(backdropType));
+    
+    // Ensure the window background is transparent
+    if (enabled) {
+        SetLayeredWindowAttributes(hwnd, RGB(0, 0, 0), 0, LWA_COLORKEY);
+    }
+#endif
+}
+
 void WindowManager::beginDrag(const std::string& id) {
     NativeHandle handle = getHandle(id);
     if (!handle) return;

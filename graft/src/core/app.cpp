@@ -192,7 +192,7 @@ void App::stop_http_server() {
     if (http_thread_.joinable()) http_thread_.join();
 }
 
-void App::create_window(const std::string& id, const std::string& title, int width, int height, const std::string& url, bool borderless) {
+void App::create_window(const std::string& id, const std::string& title, int width, int height, const std::string& url, bool borderless, bool vibrancy, const std::string& vibrancyType) {
     auto window = WebView::create(id, title, width, height);
     window->set_message_handler([this](const std::string& win_id, const std::string& msg) {
         return router_->handle_request(msg, win_id);
@@ -205,6 +205,8 @@ void App::create_window(const std::string& id, const std::string& title, int wid
 
     if (window->initialize()) {
         if (borderless) WindowManager::instance().setBorderless(id, true);
+        if (vibrancy) WindowManager::instance().setVibrancy(id, true, vibrancyType);
+        
         window->navigate(url);
         windows_.push_back(std::move(window));
     }

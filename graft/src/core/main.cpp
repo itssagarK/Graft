@@ -21,12 +21,15 @@ int main(int argc, char* argv[]) {
     app.start_ipc_server();
     app.start_http_server();
 
-    // Create initial window
+    // Create initial window (Secure protocol + Modern visuals)
     app.create_window("main", 
                       config.window.title, 
                       config.window.width, 
                       config.window.height, 
-                      "graft://app/index.html");
+                      "graft://app/index.html",
+                      config.window.borderless,
+                      true, // Enable vibrancy by default
+                      "mica");
 
     // Run application loop
     int result = app.run();

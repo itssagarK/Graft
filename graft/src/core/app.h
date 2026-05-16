@@ -24,7 +24,7 @@ public:
     void start_http_server();
     void stop_http_server();
 
-    void create_window(const std::string& id, const std::string& title, int width, int height, const std::string& url, bool borderless = false);
+    void create_window(const std::string& id, const std::string& title, int width, int height, const std::string& url, bool borderless = false, bool vibrancy = false, const std::string& vibrancyType = "mica");
 
     const std::string& get_app_path() const { return app_path_; }
     const std::string& get_token() const { return token_; }
