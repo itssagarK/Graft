@@ -21,12 +21,21 @@ int main(int argc, char* argv[]) {
     app.start_ipc_server();
     app.start_http_server();
 
+    // Determine startup URL (Allow CLI override for Graft Studio)
+    std::string start_url = "graft://app/index.html";
+    for (int i = 1; i < argc; i++) {
+        if (std::string(argv[i]) == "--url" && i + 1 < argc) {
+            start_url = argv[i + 1];
+            break;
+        }
+    }
+
     // Create initial window (Secure protocol + Modern visuals)
     app.create_window("main", 
                       config.window.title, 
                       config.window.width, 
                       config.window.height, 
-                      "graft://app/index.html",
+                      start_url,
                       config.window.borderless,
                       true, // Enable vibrancy by default
                       "mica");

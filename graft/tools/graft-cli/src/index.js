@@ -74,9 +74,11 @@ async function runDev() {
   console.log('🌿 Starting Graft in development mode...');
 
   const configPath = path.join(process.cwd(), 'graft.config.json');
+  let launchUrl = '';
+
   if (!fs.existsSync(configPath)) {
-    console.error('Error: graft.config.json not found in current directory.');
-    process.exit(1);
+    console.log('💡 No project config found. Launching Graft Studio playground...');
+    launchUrl = 'graft://studio';
   }
 
   // Find the graft binary
@@ -98,15 +100,16 @@ async function runDev() {
   }
 
   if (!binaryPath) {
-    console.error('Error: Graft binary not found. Please build the project first.');
+    console.error('Error: Graft binary not found. Please build the framework first.');
     console.log('Try: cmake -B build && cmake --build build --config Release');
     process.exit(1);
   }
 
-  console.log(`🚀 Launching ${binaryPath}...`);
+  const args = launchUrl ? ['--url', launchUrl] : [];
+  console.log(`🚀 Launching ${binaryPath} ${args.join(' ')}...`);
   try {
     const { spawn } = require('child_process');
-    const child = spawn(binaryPath, [], {
+    const child = spawn(binaryPath, args, {
       cwd: process.cwd(),
       stdio: 'inherit',
       detached: false

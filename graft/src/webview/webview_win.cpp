@@ -262,6 +262,9 @@ bool WebViewWin::initialize() {
 </body>
 </html>
 )";
+                                } else if (path == "studio") {
+                                    content = Resources::instance().read("studio/index.html");
+                                    mime = "text/html";
                                 } else {
                                     // Handle app/ and client/
                                     if (path.empty() || path == "app" || path == "app/") path = "app/index.html";
