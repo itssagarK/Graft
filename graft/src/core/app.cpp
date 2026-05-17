@@ -437,6 +437,10 @@ int App::run() {
 }
 
 void App::shutdown() {
+    running_ = false;
+    stop_http_server();
+    stop_ipc_server();
+    
     plugins::PluginLoader::instance().cleanup();
 #ifdef _WIN32
     CoUninitialize();

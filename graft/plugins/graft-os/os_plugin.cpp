@@ -104,22 +104,28 @@ GraftValue graft_plugin_call(const char* method, const char* json_args) {
         std::string cmd = args.value("cmd", "");
         if (cmd.empty()) return make_result({{"error", "Command is required"}});
 
+        bool use_shell = args.value("shell", false);
         std::string full_command_line;
+
         if (args.contains("args") && args["args"].is_array()) {
-            // Safe execution: Build command line with quoted arguments
+            // Safe execution: build command line
             full_command_line = "\"" + cmd + "\"";
             for (const auto& arg : args["args"]) {
                 std::string s_arg = arg.get<std::string>();
-                // Basic quoting for space-containing args
-                if (s_arg.find(' ') != std::string::npos) {
-                    full_command_line += " \"" + s_arg + "\"";
-                } else {
-                    full_command_line += " " + s_arg;
+                // Escape quotes and wrap in quotes
+                std::string escaped;
+                for (char c : s_arg) {
+                    if (c == '"') escaped += "\\\"";
+                    else escaped += c;
                 }
+                full_command_line += " \"" + escaped + "\"";
             }
+        } else if (use_shell) {
+            // Explicit shell mode
+            full_command_line = "cmd.exe /c \"" + cmd + "\"";
         } else {
-            // Legacy/Shell mode (use with caution)
-            full_command_line = "cmd.exe /c " + cmd;
+            // No args and no shell flag: treat cmd as the executable
+            full_command_line = "\"" + cmd + "\"";
         }
 
         SECURITY_ATTRIBUTES sa = { sizeof(sa), nullptr, TRUE };
@@ -135,18 +141,19 @@ GraftValue graft_plugin_call(const char* method, const char* json_args) {
         si.hStdError = hWritePipe;
         si.dwFlags = STARTF_USESTDHANDLES;
 
-        char cmd_buf[32768];
-        strncpy_s(cmd_buf, full_command_line.c_str(), sizeof(cmd_buf) - 1);
+        // Use dynamic buffer to avoid truncation
+        std::vector<char> cmd_buf(full_command_line.begin(), full_command_line.end());
+        cmd_buf.push_back('\0');
 
         BOOL created = CreateProcessA(
-            nullptr, cmd_buf, nullptr, nullptr, TRUE,
+            nullptr, cmd_buf.data(), nullptr, nullptr, TRUE,
             CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi);
 
         CloseHandle(hWritePipe);
 
         if (!created) {
             CloseHandle(hReadPipe);
-            return make_result({{"error", "Failed to execute command: " + std::to_string(GetLastError())}});
+            return make_result({{"error", "Failed to execute: " + std::to_string(GetLastError())}});
         }
 
         // Read output
@@ -157,8 +164,12 @@ GraftValue graft_plugin_call(const char* method, const char* json_args) {
             output.append(buffer, bytes_read);
         }
 
-        // Wait for process to complete
-        WaitForSingleObject(pi.hProcess, 30000); // 30 second timeout
+        // Wait for process to complete (prevent infinite hang)
+        DWORD wait_res = WaitForSingleObject(pi.hProcess, 30000); 
+        if (wait_res == WAIT_TIMEOUT) {
+            TerminateProcess(pi.hProcess, 1);
+            output += "\n[Graft Error: Command timed out after 30s]";
+        }
 
         DWORD exit_code = 0;
         GetExitCodeProcess(pi.hProcess, &exit_code);

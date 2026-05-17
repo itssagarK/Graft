@@ -2,6 +2,7 @@
 #include "core/helpers.h"
 #include "core/logger.h"
 #include "core/menu.h"
+#include <mutex>
 
 #ifdef _WIN32
 #include <dwmapi.h>
@@ -16,12 +17,15 @@
 
 namespace graft {
 
+static std::mutex g_wm_mutex;
+
 WindowManager& WindowManager::instance() {
     static WindowManager inst;
     return inst;
 }
 
 void WindowManager::registerWindow(const std::string& id, NativeHandle handle) {
+    std::lock_guard<std::mutex> lock(g_wm_mutex);
     windows_[id] = handle;
     handleToId_[handle] = id;
     states_[id] = {};
@@ -61,17 +65,27 @@ void WindowManager::setEventHandler(const std::string& id, WindowEventHandler ha
 }
 
 void WindowManager::dispatchEvent(const std::string& id, WindowEvent event, const std::string& jsonData) {
-    auto it = eventHandlers_.find(id);
-    if (it != eventHandlers_.end() && it->second) {
-        it->second(event, jsonData);
+    WindowEventHandler handler;
+    {
+        std::lock_guard<std::mutex> lock(g_wm_mutex);
+        auto it = eventHandlers_.find(id);
+        if (it != eventHandlers_.end()) {
+            handler = it->second;
+        }
     }
+    if (handler) handler(event, jsonData);
 }
 
 void WindowManager::broadcastEvent(WindowEvent event, const std::string& jsonData) {
-    for (const auto& [id, handler] : eventHandlers_) {
-        if (handler) {
-            handler(event, jsonData);
+    std::vector<WindowEventHandler> handlers;
+    {
+        std::lock_guard<std::mutex> lock(g_wm_mutex);
+        for (const auto& [id, handler] : eventHandlers_) {
+            if (handler) handlers.push_back(handler);
         }
+    }
+    for (const auto& handler : handlers) {
+        handler(event, jsonData);
     }
 }
 
