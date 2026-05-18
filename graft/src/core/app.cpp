@@ -423,8 +423,15 @@ int App::run() {
 
     MSG msg;
     while (GetMessage(&msg, nullptr, 0, 0)) {
-        if (msg.message == WM_HOTKEY && msg.wParam == 1) {
-            this->create_window("trust_shield", "Graft Trust Shield", 600, 700, "graft://security", false, true, "mica");
+        if (msg.message == WM_HOTKEY) {
+            if (msg.wParam == 1) {
+                // Built-in Trust Shield
+                this->create_window("trust_shield", "Graft Trust Shield", 600, 700, "graft://security", false, true, "mica");
+            } else {
+                // User defined shortcuts
+                std::string json = "{\"id\":" + std::to_string(msg.wParam) + "}";
+                WindowManager::instance().broadcastEvent(WindowEvent::Broadcast, "{\"name\":\"shortcutPressed\", \"data\":" + json + "}");
+            }
         }
         TranslateMessage(&msg);
         DispatchMessage(&msg);

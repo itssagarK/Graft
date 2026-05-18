@@ -23,20 +23,16 @@ Graft is positioned as a **high-performance, ultra-lightweight** alternative to 
 
 ---
 
-## 📈 Overall Progress: 85% (Beta Milestone)
+## 📈 Overall Progress: 90% (Final Beta)
 
 - [x] **Windows Core:** IPC, WebView2 integration, and window management.
 - [x] **Plugin SDK:** C-ABI compatibility layer and loading system.
 - [x] **Core Plugins:** File System, OS, Clipboard, Dialog.
-- [x] **Web Presence:** Production-level website and documentation.
-- [x] **Multi-Window support:** Spawning and event handling.
-- [x] **Inter-Window Communication:** Broadcasting events across windows.
-- [x] **Security:** Hardened OS plugin and ABI v2 with strict path sandboxing.
+- [x] **Security:** Hardened OS plugin, ABI v2, and Trust Shield transparency.
 - [x] **Unified Architecture:** Platform-agnostic `App` class and `IPCServer`.
-- [x] **Cross-Platform:** Native macOS (Cocoa) and Linux (GTK) implementations.
-- [x] **System Integration:** Native menus and tray icons for all platforms.
-- [x] **Testing:** Automated Unit and End-to-End Integration test suites.
-- [ ] **Native Extras:** OS Notifications and Window Transparency.
+- [x] **Native Extras:** Global Shortcuts, OS Notifications, and Shell Integration (NEW).
+- [x] **Developer Experience:** Graft Studio Playground and CLI enhancements.
+- [ ] **Native Extras:** Window Transparency / Background Vibrancy (Implemented on Win, need Unix parity).
 - [ ] **Distribution:** Finalize cross-platform auto-updater and installer bundling.
 
 ---

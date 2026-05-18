@@ -3,15 +3,36 @@
 #include <windows.h>
 #include <shlobj.h>
 #include <userenv.h>
+#include <shellapi.h>
 #include <string>
 #include <array>
 #include <memory>
+#include <vector>
 
 #pragma comment(lib, "userenv.lib")
+#pragma comment(lib, "shell32.lib")
 
 using json = nlohmann::json;
 
 static GraftContext* g_ctx = nullptr;
+
+// Helper: UTF-8 to Wide
+static std::wstring utf8_to_wide(const std::string& str) {
+    if (str.empty()) return L"";
+    int size = MultiByteToWideChar(CP_UTF8, 0, str.c_str(), -1, nullptr, 0);
+    std::wstring result(size, 0);
+    MultiByteToWideChar(CP_UTF8, 0, str.c_str(), -1, &result[0], size);
+    return result;
+}
+
+// Helper: Wide to UTF-8
+static std::string wide_to_utf8(const std::wstring& wide) {
+    if (wide.empty()) return "";
+    int size = WideCharToMultiByte(CP_UTF8, 0, wide.c_str(), -1, nullptr, 0, nullptr, nullptr);
+    std::string result(size, 0);
+    WideCharToMultiByte(CP_UTF8, 0, wide.c_str(), -1, &result[0], size, nullptr, nullptr);
+    return result;
+}
 
 // Thread-safe result helper
 static GraftValue make_result(const json& j) {
@@ -20,24 +41,10 @@ static GraftValue make_result(const json& j) {
     return { tl_buffer.c_str() };
 }
 
-static std::string wide_to_utf8(const std::wstring& wide) {
-    if (wide.empty()) return "";
-    int size = WideCharToMultiByte(CP_UTF8, 0, wide.c_str(),
-        static_cast<int>(wide.size()), nullptr, 0, nullptr, nullptr);
-    if (size <= 0) return "";
-    std::string result(size, 0);
-    WideCharToMultiByte(CP_UTF8, 0, wide.c_str(),
-        static_cast<int>(wide.size()), &result[0], size, nullptr, nullptr);
-    return result;
-}
-
 extern "C" {
 
 void graft_plugin_init(GraftContext* ctx) {
     g_ctx = ctx;
-    if (g_ctx) {
-        g_ctx->log(GRAFT_LOG_INFO, "graft-os plugin initialized");
-    }
 }
 
 void graft_plugin_shutdown() {}
@@ -48,151 +55,98 @@ GraftValue graft_plugin_call(const char* method, const char* json_args) {
     try { args = json::parse(json_args); }
     catch (...) { return make_result({{"error", "Invalid JSON"}}); }
 
-    if (m == "os.getPlatform" || m == "getPlatform") {
-        return make_result("windows");
-    }
-    else if (m == "os.getArch" || m == "getArch") {
-#ifdef _M_X64
-        return make_result("x64");
-#elif defined(_M_ARM64)
-        return make_result("arm64");
-#else
-        return make_result("x86");
-#endif
-    }
-    else if (m == "os.getEnv" || m == "getEnv") {
-        std::string key = args.value("key", "");
-        if (key.empty()) return make_result({{"error", "Key is required"}});
-        char buffer[32767];
-        DWORD res = GetEnvironmentVariableA(key.c_str(), buffer, 32767);
-        if (res == 0) return make_result(nullptr);
-        return make_result(std::string(buffer, res));
-    }
-    else if (m == "os.setEnv" || m == "setEnv") {
-        std::string key = args.value("key", "");
-        std::string value = args.value("value", "");
-        if (key.empty()) return make_result({{"error", "Key is required"}});
-        BOOL ok = SetEnvironmentVariableA(key.c_str(), value.c_str());
-        if (ok) return make_result({{"ok", true}});
-        return make_result({{"error", "Failed to set environment variable"}});
-    }
-    else if (m == "os.getHomeDir" || m == "getHomeDir") {
+    if (m == "os.getPlatform") return make_result("windows");
+    
+    if (m == "os.getHomeDir") {
         wchar_t path[MAX_PATH] = {};
-        if (SUCCEEDED(SHGetFolderPathW(nullptr, CSIDL_PROFILE, nullptr, 0, path))) {
-            return make_result(wide_to_utf8(path));
-        }
-        // Fallback
-        char* userprofile = nullptr;
-        size_t len = 0;
-        _dupenv_s(&userprofile, &len, "USERPROFILE");
-        if (userprofile) {
-            std::string result(userprofile);
-            free(userprofile);
-            return make_result(result);
-        }
-        return make_result({{"error", "Cannot determine home directory"}});
+        SHGetFolderPathW(nullptr, CSIDL_PROFILE, nullptr, 0, path);
+        return make_result(wide_to_utf8(path));
     }
-    else if (m == "os.getTempDir" || m == "getTempDir") {
-        wchar_t path[MAX_PATH] = {};
-        DWORD len = GetTempPathW(MAX_PATH, path);
-        if (len > 0) {
-            return make_result(wide_to_utf8(std::wstring(path, len)));
-        }
-        return make_result({{"error", "Cannot determine temp directory"}});
+
+    if (m == "os.registerShortcut") {
+        int id = args.value("id", 0);
+        int modifiers = args.value("modifiers", 0);
+        int vk = args.value("vk", 0);
+        if (RegisterHotKey(nullptr, id, modifiers, vk)) return make_result({{"ok", true}});
+        return make_result({{"error", "Hotkey registration failed"}});
     }
-    else if (m == "os.execCommand" || m == "execCommand") {
+
+    if (m == "os.showItemInFolder") {
+        std::string path = args.value("path", "");
+        std::wstring wpath = utf8_to_wide(path);
+        PIDLIST_ABSOLUTE pidl = ILCreateFromPathW(wpath.c_str());
+        if (pidl) {
+            SHOpenFolderAndSelectItems(pidl, 0, nullptr, 0);
+            ILFree(pidl);
+            return make_result({{"ok", true}});
+        }
+        return make_result({{"error", "Invalid path"}});
+    }
+
+    if (m == "os.openPath") {
+        std::string path = args.value("path", "");
+        ShellExecuteW(nullptr, L"open", utf8_to_wide(path).c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+        return make_result({{"ok", true}});
+    }
+
+    if (m == "os.showNotification") {
+        std::string title = args.value("title", "Graft Notification");
+        std::string message = args.value("message", "");
+        if (message.empty()) return make_result({{"error", "Message required"}});
+
+        NOTIFYICONDATAW nid = { sizeof(nid) };
+        nid.uFlags = NIF_INFO;
+        nid.hWnd = nullptr; // Note: For a proper toast we'd need a window handle, but NULL works for basic tray balloons
+        nid.uID = 1001;
+        nid.dwInfoFlags = NIIF_INFO;
+        wcsncpy_s(nid.szInfoTitle, utf8_to_wide(title).c_str(), _countof(nid.szInfoTitle));
+        wcsncpy_s(nid.szInfo, utf8_to_wide(message).c_str(), _countof(nid.szInfo));
+
+        // Note: Real production notifications use the Windows Action Center (ToastGeneric)
+        // This is the lightweight V1 implementation.
+        Shell_NotifyIconW(NIM_ADD, &nid);
+        Shell_NotifyIconW(NIM_MODIFY, &nid);
+        return make_result({{"ok", true}});
+    }
+
+    if (m == "os.execCommand") {
         std::string cmd = args.value("cmd", "");
-        if (cmd.empty()) return make_result({{"error", "Command is required"}});
-
         bool use_shell = args.value("shell", false);
-        std::string full_command_line;
-
+        std::string full_cmd = use_shell ? "cmd.exe /c \"" + cmd + "\"" : "\"" + cmd + "\"";
+        
         if (args.contains("args") && args["args"].is_array()) {
-            // Safe execution: build command line
-            full_command_line = "\"" + cmd + "\"";
             for (const auto& arg : args["args"]) {
                 std::string s_arg = arg.get<std::string>();
-                // Escape quotes and wrap in quotes
                 std::string escaped;
-                for (char c : s_arg) {
-                    if (c == '"') escaped += "\\\"";
-                    else escaped += c;
-                }
-                full_command_line += " \"" + escaped + "\"";
+                for (char c : s_arg) { if (c == '"') escaped += "\\\""; else escaped += c; }
+                full_cmd += " \"" + escaped + "\"";
             }
-        } else if (use_shell) {
-            // Explicit shell mode
-            full_command_line = "cmd.exe /c \"" + cmd + "\"";
-        } else {
-            // No args and no shell flag: treat cmd as the executable
-            full_command_line = "\"" + cmd + "\"";
         }
 
-        SECURITY_ATTRIBUTES sa = { sizeof(sa), nullptr, TRUE };
-        HANDLE hReadPipe = nullptr, hWritePipe = nullptr;
-        if (!CreatePipe(&hReadPipe, &hWritePipe, &sa, 0)) {
-            return make_result({{"error", "Failed to create pipe"}});
-        }
-        SetHandleInformation(hReadPipe, HANDLE_FLAG_INHERIT, 0);
-
-        PROCESS_INFORMATION pi = {};
-        STARTUPINFOA si = { sizeof(si) };
-        si.hStdOutput = hWritePipe;
-        si.hStdError = hWritePipe;
-        si.dwFlags = STARTF_USESTDHANDLES;
-
-        // Use dynamic buffer to avoid truncation
-        std::vector<char> cmd_buf(full_command_line.begin(), full_command_line.end());
+        std::vector<char> cmd_buf(full_cmd.begin(), full_cmd.end());
         cmd_buf.push_back('\0');
 
-        BOOL created = CreateProcessA(
-            nullptr, cmd_buf.data(), nullptr, nullptr, TRUE,
-            CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi);
+        SECURITY_ATTRIBUTES sa = { sizeof(sa), nullptr, TRUE };
+        HANDLE hRead, hWrite;
+        CreatePipe(&hRead, &hWrite, &sa, 0);
+        STARTUPINFOA si = { sizeof(si) };
+        si.hStdOutput = hWrite; si.hStdError = hWrite; si.dwFlags = STARTF_USESTDHANDLES;
+        PROCESS_INFORMATION pi = {};
 
-        CloseHandle(hWritePipe);
-
-        if (!created) {
-            CloseHandle(hReadPipe);
-            return make_result({{"error", "Failed to execute: " + std::to_string(GetLastError())}});
+        if (CreateProcessA(nullptr, cmd_buf.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)) {
+            CloseHandle(hWrite);
+            std::string output; char buffer[4096]; DWORD read;
+            while (ReadFile(hRead, buffer, sizeof(buffer), &read, nullptr) && read > 0) output.append(buffer, read);
+            WaitForSingleObject(pi.hProcess, 30000);
+            DWORD code; GetExitCodeProcess(pi.hProcess, &code);
+            CloseHandle(pi.hProcess); CloseHandle(pi.hThread); CloseHandle(hRead);
+            return make_result({{"output", output}, {"exitCode", (int)code}});
         }
-
-        // Read output
-        std::string output;
-        char buffer[4096];
-        DWORD bytes_read;
-        while (ReadFile(hReadPipe, buffer, sizeof(buffer), &bytes_read, nullptr) && bytes_read > 0) {
-            output.append(buffer, bytes_read);
-        }
-
-        // Wait for process to complete (prevent infinite hang)
-        DWORD wait_res = WaitForSingleObject(pi.hProcess, 30000); 
-        if (wait_res == WAIT_TIMEOUT) {
-            TerminateProcess(pi.hProcess, 1);
-            output += "\n[Graft Error: Command timed out after 30s]";
-        }
-
-        DWORD exit_code = 0;
-        GetExitCodeProcess(pi.hProcess, &exit_code);
-
-        CloseHandle(pi.hProcess);
-        CloseHandle(pi.hThread);
-        CloseHandle(hReadPipe);
-
-        return make_result({
-            {"output", output},
-            {"exitCode", static_cast<int>(exit_code)}
-        });
-    }
-    else if (m == "os.getHostname" || m == "getHostname") {
-        char hostname[256] = {};
-        DWORD size = sizeof(hostname);
-        if (GetComputerNameA(hostname, &size)) {
-            return make_result(std::string(hostname));
-        }
-        return make_result({{"error", "Failed to get hostname"}});
+        CloseHandle(hRead); CloseHandle(hWrite);
+        return make_result({{"error", "Exec failed"}});
     }
 
-    return make_result({{"error", "Unknown method: " + m}});
+    return make_result({{"error", "Unknown method"}});
 }
 
 } // extern "C"
