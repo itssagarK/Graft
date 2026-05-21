@@ -325,26 +325,51 @@
     </footer>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
+    <script src="main.js"></script>
     <script>
-        // Navbar scroll effect
-        const navbar = document.getElementById('navbar');
-        window.addEventListener('scroll', () => {
-            if (window.scrollY > 20) {
-                navbar.classList.add('scrolled');
-            } else {
-                navbar.classList.remove('scrolled');
+        // Interactive Demo Logic
+        const demos = {
+            fs: {
+                code: `// Read a file from the user's home directory\nconst content = await graft.fs.readFile('~/config.json');\nconsole.log(content);`,
+                output: `{\n  "theme": "dark",\n  "notifications": true,\n  "lastLogin": "2026-05-21T10:30:00Z"\n}`
+            },
+            os: {
+                code: `// Get system architecture and platform info\nconst info = await graft.os.getInfo();\nconsole.log(info);`,
+                output: `{\n  "platform": "win32",\n  "arch": "x64",\n  "cpus": 12,\n  "totalMemory": "32GB",\n  "freeMemory": "14.2GB"\n}`
+            },
+            dialog: {
+                code: `// Show a native confirmation dialog\nconst response = await graft.dialog.confirm({\n  title: "Save Changes?",\n  message: "You have unsaved changes. Save before exit?"\n});\nconsole.log(response);`,
+                output: `true`
             }
+        };
+
+        const demoTabs = document.querySelectorAll('.demo-tab');
+        const codeBlock = document.querySelector('#demo-code-block code');
+        const runBtn = document.querySelector('#run-demo');
+        const outputText = document.querySelector('#demo-output-text');
+        let currentDemo = 'fs';
+
+        demoTabs.forEach(tab => {
+            tab.addEventListener('click', () => {
+                demoTabs.forEach(t => t.classList.remove('active'));
+                tab.classList.add('active');
+                currentDemo = tab.dataset.demo;
+                codeBlock.textContent = demos[currentDemo].code;
+                outputText.innerHTML = '<span class="muted">// Click "Run Code" to see the output...</span>';
+                Prism.highlightElement(codeBlock);
+            });
         });
 
-        // Feature card mouse effect
-        document.querySelectorAll('.feature-card').forEach(card => {
-            card.addEventListener('mousemove', e => {
-                const rect = card.getBoundingClientRect();
-                const x = e.clientX - rect.left;
-                const y = e.clientY - rect.top;
-                card.style.setProperty('--mouse-x', `${x}px`);
-                card.style.setProperty('--mouse-y', `${y}px`);
-            });
+        runBtn.addEventListener('click', () => {
+            runBtn.innerText = 'Running...';
+            runBtn.disabled = true;
+            outputText.innerHTML = '<span class="loading">Processing native request...</span>';
+            
+            setTimeout(() => {
+                outputText.innerHTML = `<pre class="output-json">${demos[currentDemo].output}</pre>`;
+                runBtn.innerText = 'Run Code';
+                runBtn.disabled = false;
+            }, 800);
         });
     </script>
 </body>

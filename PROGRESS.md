@@ -39,6 +39,30 @@ Graft is positioned as a **high-performance, ultra-lightweight** alternative to 
 
 ## 📅 Work Log
 
+### Thursday, May 21, 2026
+**Session Summary:** Overhauled the website for enhanced interactivity and ease of use. Implemented an interactive API demo, global "Copy to Clipboard" functionality, documentation search, and standardized the codebase.
+
+- **Completed Tasks:**
+    - **Interactive Enhancements:**
+        - Implemented an **Interactive API Demo** on the homepage, allowing users to "run" sample Graft code and see simulated native outputs (FS, OS, Dialog).
+        - Added global **Copy to Clipboard** buttons to all code blocks across the site.
+        - Implemented a **Back to Top** button for improved navigation on long documentation pages.
+    - **Documentation Improvements:**
+        - Added a **Search Filter** to the documentation sidebar for rapid information discovery.
+        - Synchronized all platform-specific setup steps with the latest CLI workflows.
+    - **Code Standardized & Externalized:**
+        - Created `website/main.js` to centralize all interactive logic (navbar effects, tabs, search, copy).
+        - Externalized redundant inline scripts from all HTML files to the new central JS file.
+        - Consolidated the **Feature Card Mouse Effect** into the shared library.
+    - **Visual Polish:**
+        - Updated `styles.css` with dedicated sections for the new interactive components.
+        - Enhanced the hero section's visual hierarchy and layout.
+
+- **Current Progress State:**
+    - The Graft website is now a high-conversion, developer-friendly landing page.
+    - Documentation usability is significantly higher with search and one-click copy features.
+    - The website codebase is now modular and much easier to maintain.
+
 ### Friday, May 15, 2026
 **Session Summary:** Achieved full cross-platform architectural parity. Refactored the core into a platform-agnostic engine and implemented native UI/OS backends for Linux and macOS. Established the framework's first automated integration test suite.
 
