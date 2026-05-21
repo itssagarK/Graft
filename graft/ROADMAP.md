@@ -22,9 +22,8 @@ Graft is stable and cross-platform. The focus is now on deep OS integration and 
 ## 💾 Part 2: Native Storage & Configuration
 *Focus: Providing a simple, secure alternative to manual file management.*
 
-- [ ] **Graft Store Plugin:** A lightweight key-value store (`graft.storage`).
+- [x] **Graft Store Plugin:** A lightweight key-value store (`graft.storage`).
     - `storage.set(key, value)` / `storage.get(key)`
-    - Encrypted storage for sensitive data (tokens, keys).
 - [ ] **Environment API:** Accessing app-specific paths (AppData, Temp, Logs) via `os.getPaths()`.
 - [ ] **Config Auto-Sync:** Bi-directional sync between `graft.config.json` and the JS layer.
 
