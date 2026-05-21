@@ -35,13 +35,13 @@ Graft is stable and cross-platform. The focus is now on deep OS integration and 
 - [ ] **Network State:** Monitor online/offline status and connection type (WiFi vs. Cellular).
 - [ ] **Power Management:** Detect battery status and power source changes.
 
-## 🤖 Part 4: OS Integration & Automation
+## 🤖 Part 4: OS Integration & Automation (Completed)
 *Focus: Making Graft apps feel like first-party system utilities.*
 
-- [ ] **Auto-Launcher:** `os.enableAutoStart()` to register the app in the system startup menu.
-- [ ] **Native Notifications (v2):** Support for interactive actions and images in OS toasts.
-- [ ] **Deep Link Integration:** Handling custom protocol registration (e.g., `graft://my-app`) for inter-app communication.
-- [ ] **Global Shortcuts (v2):** Better event-based handling for complex hotkey combinations.
+- [x] **Auto-Launcher:** `os.enableAutoStart()` and `os.disableAutoStart()` to manage application startup.
+- [x] **Native Notifications:** Refined `os.showNotification()` with title and message support.
+- [x] **Deep Link Integration:** `os.registerProtocol(scheme)` to handle custom URL schemes (e.g., `graft://my-app`).
+- [x] **Global Shortcuts:** Improved system-wide hotkey registration via `os.registerShortcut()`.
 
 ## 🚀 Part 5: Distribution & Enterprise Polish
 *Focus: Preparing Graft for high-stakes production use.*
