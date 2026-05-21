@@ -4,6 +4,7 @@
 #include <shlobj.h>
 #include <userenv.h>
 #include <shellapi.h>
+#include <wininet.h>
 #include <string>
 #include <array>
 #include <memory>
@@ -11,6 +12,7 @@
 
 #pragma comment(lib, "userenv.lib")
 #pragma comment(lib, "shell32.lib")
+#pragma comment(lib, "wininet.lib")
 
 using json = nlohmann::json;
 
@@ -144,6 +146,58 @@ GraftValue graft_plugin_call(const char* method, const char* json_args) {
         }
         CloseHandle(hRead); CloseHandle(hWrite);
         return make_result({{"error", "Exec failed"}});
+    }
+
+    if (m == "os.getSystemInfo") {
+        SYSTEM_INFO sysInfo;
+        GetSystemInfo(&sysInfo);
+
+        MEMORYSTATUSEX memInfo;
+        memInfo.dwLength = sizeof(MEMORYSTATUSEX);
+        GlobalMemoryStatusEx(&memInfo);
+
+        std::string arch = "unknown";
+        if (sysInfo.wProcessorArchitecture == PROCESSOR_ARCHITECTURE_AMD64) arch = "x64";
+        else if (sysInfo.wProcessorArchitecture == PROCESSOR_ARCHITECTURE_ARM) arch = "arm";
+        else if (sysInfo.wProcessorArchitecture == PROCESSOR_ARCHITECTURE_ARM64) arch = "arm64";
+        else if (sysInfo.wProcessorArchitecture == PROCESSOR_ARCHITECTURE_INTEL) arch = "x86";
+
+        json j = {
+            {"architecture", arch},
+            {"coreCount", sysInfo.dwNumberOfProcessors},
+            {"totalMemory", memInfo.ullTotalPhys},
+            {"freeMemory", memInfo.ullAvailPhys}
+        };
+        return make_result(j);
+    }
+
+    if (m == "os.getNetworkState") {
+        DWORD flags;
+        bool isOnline = InternetGetConnectedState(&flags, 0);
+        std::string type = "unknown";
+        if (isOnline) {
+            if (flags & INTERNET_CONNECTION_MODEM) type = "cellular";
+            else if (flags & INTERNET_CONNECTION_LAN) type = "lan";
+            else if (flags & INTERNET_CONNECTION_PROXY) type = "proxy";
+        }
+        json j = {
+            {"isOnline", isOnline},
+            {"type", type}
+        };
+        return make_result(j);
+    }
+
+    if (m == "os.getPowerState") {
+        SYSTEM_POWER_STATUS powerStatus;
+        if (GetSystemPowerStatus(&powerStatus)) {
+            json j = {
+                {"isCharging", powerStatus.ACLineStatus == 1},
+                {"batteryPercent", powerStatus.BatteryLifePercent == 255 ? -1 : powerStatus.BatteryLifePercent},
+                {"powerSaver", powerStatus.SystemStatusFlag == 1}
+            };
+            return make_result(j);
+        }
+        return make_result({{"error", "Failed to get power status"}});
     }
 
     return make_result({{"error", "Unknown method"}});

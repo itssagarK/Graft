@@ -28,12 +28,12 @@ Graft is stable and cross-platform. The focus is now on deep OS integration and 
 - [ ] **Environment API:** Accessing app-specific paths (AppData, Temp, Logs) via `os.getPaths()`.
 - [ ] **Config Auto-Sync:** Bi-directional sync between `graft.config.json` and the JS layer.
 
-## 🖥️ Part 3: System & Hardware Monitoring
+## 🖥️ Part 3: System & Hardware Monitoring (Completed)
 *Focus: Letting apps react to the physical environment.*
 
-- [ ] **Hardware Info:** Detailed RAM usage, CPU core count, and architecture info via `os.getSystemInfo()`.
-- [ ] **Network State:** Monitor online/offline status and connection type (WiFi vs. Cellular).
-- [ ] **Power Management:** Detect battery status and power source changes.
+- [x] **Hardware Info:** Detailed RAM usage, CPU core count, and architecture info via `os.getSystemInfo()`.
+- [x] **Network State:** Monitor online/offline status and connection type (WiFi vs. Cellular) via `os.getNetworkState()`.
+- [x] **Power Management:** Detect battery status and power source changes via `os.getPowerState()`.
 
 ## 🤖 Part 4: OS Integration & Automation
 *Focus: Making Graft apps feel like first-party system utilities.*

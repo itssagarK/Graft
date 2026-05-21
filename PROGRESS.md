@@ -49,6 +49,10 @@ Graft is positioned as a **high-performance, ultra-lightweight** alternative to 
         - **Implemented Window State Persistence:** The framework now automatically remembers and restores window size and position across app restarts when `persistState` is enabled in `graft.config.json`.
         - Updated `website/api.html` with full documentation for the new Window API and native events.
         - Restructured `ROADMAP.md` into a 5-part strategic plan for framework evolution.
+    - **System & Hardware Monitoring (Part 3 Roadmap):**
+        - **Implemented `os.getSystemInfo`:** Added native methods to retrieve CPU core count, architecture, and memory usage.
+        - **Implemented `os.getNetworkState`:** Added capability to check internet connection status and type.
+        - **Implemented `os.getPowerState`:** Added capability to detect if the device is plugged in, battery percentage, and power saver mode.
     - **Interactive Enhancements:**
         - Implemented an **Interactive API Demo** on the homepage, allowing users to "run" sample Graft code and see simulated native outputs (FS, OS, Dialog).
         - Added global **Copy to Clipboard** buttons to all code blocks across the site.

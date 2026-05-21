@@ -77,6 +77,27 @@
                     <p>Executes a shell command and returns its combined stdout/stderr and exit code.</p>
                     <pre><code class="language-javascript">const { output } = await graft.os.execCommand('node --version');</code></pre>
                 </div>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.os.getSystemInfo</span>(): Promise&lt;object&gt;</h4>
+                    <p>Returns detailed hardware and system specifications.</p>
+                    <pre><code class="language-javascript">const info = await graft.os.getSystemInfo();
+// { architecture: "x64", coreCount: 16, totalMemory: 34359738368, freeMemory: 17179869184 }</code></pre>
+                </div>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.os.getNetworkState</span>(): Promise&lt;object&gt;</h4>
+                    <p>Returns the current network connectivity status and type.</p>
+                    <pre><code class="language-javascript">const net = await graft.os.getNetworkState();
+// { isOnline: true, type: "lan" }</code></pre>
+                </div>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.os.getPowerState</span>(): Promise&lt;object&gt;</h4>
+                    <p>Returns battery status and power management information.</p>
+                    <pre><code class="language-javascript">const power = await graft.os.getPowerState();
+// { isCharging: true, batteryPercent: 100, powerSaver: false }</code></pre>
+                </div>
             </div>
 
             <!-- Window API -->
