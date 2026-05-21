@@ -49,6 +49,11 @@ Graft is positioned as a **high-performance, ultra-lightweight** alternative to 
         - **Implemented Window State Persistence:** The framework now automatically remembers and restores window size and position across app restarts when `persistState` is enabled in `graft.config.json`.
         - Updated `website/api.html` with full documentation for the new Window API and native events.
         - Restructured `ROADMAP.md` into a 5-part strategic plan for framework evolution.
+    - **Native Storage & Config (Part 2 Roadmap):**
+        - **Implemented `graft.storage` API:** A high-performance, thread-safe key-value store for application data.
+        - **Implemented `os.getPaths` API:** Easy access to `AppData`, `Desktop`, `Documents`, and `Temp` folders.
+        - **Implemented Config Auto-Sync:** Exposed `app.getConfig` and `app.updateConfig` to allow bi-directional synchronization with `graft.config.json`.
+        - Fully documented the new APIs in the web-based API Reference.
     - **Interactive Enhancements:**
         - Implemented an **Interactive API Demo** on the homepage, allowing users to "run" sample Graft code and see simulated native outputs (FS, OS, Dialog).
         - Added global **Copy to Clipboard** buttons to all code blocks across the site.

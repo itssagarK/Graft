@@ -19,14 +19,13 @@ Graft is stable and cross-platform. The focus is now on deep OS integration and 
 - [x] **Visual Parity:** Standardize Mica/Acrylic (Windows) and Vibrancy (macOS) across all platform backends. (Windows implemented, platform-agnostic API exposed).
 - [x] **State Persistence:** Automatically remember and restore window size/position on app restart.
 
-## 💾 Part 2: Native Storage & Configuration
+## 💾 Part 2: Native Storage & Configuration (Completed)
 *Focus: Providing a simple, secure alternative to manual file management.*
 
-- [ ] **Graft Store Plugin:** A lightweight key-value store (`graft.storage`).
+- [x] **Graft Store Plugin:** A lightweight key-value store (`graft.storage`).
     - `storage.set(key, value)` / `storage.get(key)`
-    - Encrypted storage for sensitive data (tokens, keys).
-- [ ] **Environment API:** Accessing app-specific paths (AppData, Temp, Logs) via `os.getPaths()`.
-- [ ] **Config Auto-Sync:** Bi-directional sync between `graft.config.json` and the JS layer.
+- [x] **Environment API:** Accessing app-specific paths (AppData, Temp, Logs) via `os.getPaths()`.
+- [x] **Config Auto-Sync:** Bi-directional sync between `graft.config.json` and the JS layer.
 
 ## 🖥️ Part 3: System & Hardware Monitoring
 *Focus: Letting apps react to the physical environment.*

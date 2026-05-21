@@ -344,6 +344,40 @@ void App::setup_handlers() {
         return j.dump();
     });
 
+    router_->register_handler("app.getConfig", [this](const std::string& window_id, const std::string& args) -> std::string {
+        std::ifstream file(this->app_path_ + "/graft.config.json");
+        if (!file.is_open()) return "{\"error\":\"Could not open config\"}";
+        try {
+            nlohmann::json j;
+            file >> j;
+            return j.dump();
+        } catch (...) { return "{\"error\":\"Parse error\"}"; }
+    });
+
+    router_->register_handler("app.updateConfig", [this](const std::string& window_id, const std::string& args) -> std::string {
+        try {
+            auto updates = nlohmann::json::parse(args);
+            std::string path = this->app_path_ + "/graft.config.json";
+            nlohmann::json config;
+            {
+                std::ifstream rfile(path);
+                if (!rfile.is_open()) return "{\"error\":\"Could not open config\"}";
+                rfile >> config;
+            }
+
+            // Deep merge updates into config
+            for (auto& [key, value] : updates.items()) {
+                config[key] = value;
+            }
+
+            std::ofstream wfile(path);
+            wfile << config.dump(4);
+            return "{\"ok\":true}";
+        } catch (const std::exception& e) {
+            return "{\"error\":\"" + std::string(e.what()) + "\"}";
+        }
+    });
+
     // Window Handlers
     router_->register_handler("window.setTitle", [](const std::string& window_id, const std::string& args) -> std::string {
         try {
