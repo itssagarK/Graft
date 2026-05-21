@@ -11,9 +11,11 @@
 #include "core/tray.h"
 #include "core/menu.h"
 #include "core/updater.h"
+#include <nlohmann/json.hpp>
 #include <iostream>
 #include <thread>
 #include <sstream>
+#include <fstream>
 #include <atomic>
 
 #ifdef _WIN32
@@ -194,7 +196,17 @@ void App::stop_http_server() {
 }
 
 void App::create_window(const std::string& id, const std::string& title, int width, int height, const std::string& url, bool borderless, bool vibrancy, const std::string& vibrancyType) {
-    auto window = WebView::create(id, title, width, height);
+    int x = -1, y = -1, w = width, h = height;
+    bool has_saved_state = false;
+
+    Settings settings;
+    if (settings.load(app_path_ + "/graft.config.json")) {
+        if (settings.get_app_config().window.persistState) {
+            has_saved_state = load_window_state(id, x, y, w, h);
+        }
+    }
+
+    auto window = WebView::create(id, title, w, h);
     window->set_message_handler([this](const std::string& win_id, const std::string& msg) {
         return router_->handle_request(msg, win_id);
     });
@@ -208,8 +220,56 @@ void App::create_window(const std::string& id, const std::string& title, int wid
         if (borderless) WindowManager::instance().setBorderless(id, true);
         if (vibrancy) WindowManager::instance().setVibrancy(id, true, vibrancyType);
         
+        if (has_saved_state) {
+            WindowManager::instance().setPosition(id, x, y);
+        }
+
+        // Handle state persistence
+        WindowManager::instance().setEventHandler(id, [this, id](WindowEvent event, const std::string& data) {
+            Settings settings;
+            if (settings.load(this->app_path_ + "/graft.config.json")) {
+                if (settings.get_app_config().window.persistState) {
+                    if (event == WindowEvent::Resize || event == WindowEvent::Move || event == WindowEvent::Close) {
+                        this->save_window_state(id);
+                    }
+                }
+            }
+        });
+
         window->navigate(url);
         windows_.push_back(std::move(window));
+    }
+}
+
+void App::save_window_state(const std::string& id) {
+    int x, y, w, h;
+    WindowManager::instance().getPosition(id, x, y);
+    WindowManager::instance().getSize(id, w, h);
+
+    nlohmann::json j = {
+        {"x", x}, {"y", y}, {"width", w}, {"height", h}
+    };
+
+    std::ofstream file(app_path_ + "/window_state_" + id + ".json");
+    if (file.is_open()) {
+        file << j.dump(4);
+    }
+}
+
+bool App::load_window_state(const std::string& id, int& x, int& y, int& w, int& h) {
+    std::ifstream file(app_path_ + "/window_state_" + id + ".json");
+    if (!file.is_open()) return false;
+
+    try {
+        nlohmann::json j;
+        file >> j;
+        x = j.at("x").get<int>();
+        y = j.at("y").get<int>();
+        w = j.at("width").get<int>();
+        h = j.at("height").get<int>();
+        return true;
+    } catch (...) {
+        return false;
     }
 }
 
@@ -305,6 +365,81 @@ void App::setup_handlers() {
         WindowManager::instance().close(window_id);
         return "{\"ok\":true}";
     });
+
+    router_->register_handler("window.setSize", [](const std::string& window_id, const std::string& args) -> std::string {
+        try {
+            auto j = nlohmann::json::parse(args);
+            int w = j.value("width", 800);
+            int h = j.value("height", 600);
+            WindowManager::instance().setSize(window_id, w, h);
+            return "{\"ok\":true}";
+        } catch (...) { return "{\"ok\":false}"; }
+    });
+
+    router_->register_handler("window.getSize", [](const std::string& window_id, const std::string& args) -> std::string {
+        int w, h;
+        WindowManager::instance().getSize(window_id, w, h);
+        return "{\"ok\":true, \"data\":{\"width\":" + std::to_string(w) + ", \"height\":" + std::to_string(h) + "}}";
+    });
+
+    router_->register_handler("window.setPosition", [](const std::string& window_id, const std::string& args) -> std::string {
+        try {
+            auto j = nlohmann::json::parse(args);
+            int x = j.value("x", 0);
+            int y = j.value("y", 0);
+            WindowManager::instance().setPosition(window_id, x, y);
+            return "{\"ok\":true}";
+        } catch (...) { return "{\"ok\":false}"; }
+    });
+
+    router_->register_handler("window.getPosition", [](const std::string& window_id, const std::string& args) -> std::string {
+        int x, y;
+        WindowManager::instance().getPosition(window_id, x, y);
+        return "{\"ok\":true, \"data\":{\"x\":" + std::to_string(x) + ", \"y\":" + std::to_string(y) + "}}";
+    });
+
+    router_->register_handler("window.center", [](const std::string& window_id, const std::string& args) -> std::string {
+        WindowManager::instance().center(window_id);
+        return "{\"ok\":true}";
+    });
+
+    router_->register_handler("window.setAlwaysOnTop", [](const std::string& window_id, const std::string& args) -> std::string {
+        try {
+            auto j = nlohmann::json::parse(args);
+            bool onTop = j.value("alwaysOnTop", true);
+            WindowManager::instance().setAlwaysOnTop(window_id, onTop);
+            return "{\"ok\":true}";
+        } catch (...) { return "{\"ok\":false}"; }
+    });
+
+    router_->register_handler("window.setOpacity", [](const std::string& window_id, const std::string& args) -> std::string {
+        try {
+            auto j = nlohmann::json::parse(args);
+            float opacity = j.value("opacity", 1.0f);
+            WindowManager::instance().setOpacity(window_id, opacity);
+            return "{\"ok\":true}";
+        } catch (...) { return "{\"ok\":false}"; }
+    });
+
+    router_->register_handler("window.setVibrancy", [](const std::string& window_id, const std::string& args) -> std::string {
+        try {
+            auto j = nlohmann::json::parse(args);
+            bool enabled = j.value("enabled", true);
+            std::string type = j.value("type", "mica");
+            WindowManager::instance().setVibrancy(window_id, enabled, type);
+            return "{\"ok\":true}";
+        } catch (...) { return "{\"ok\":false}"; }
+    });
+
+    router_->register_handler("window.setResizable", [](const std::string& window_id, const std::string& args) -> std::string {
+        try {
+            auto j = nlohmann::json::parse(args);
+            bool resizable = j.value("resizable", true);
+            WindowManager::instance().setResizable(window_id, resizable);
+            return "{\"ok\":true}";
+        } catch (...) { return "{\"ok\":false}"; }
+    });
+
     router_->register_handler("window.create", [this](const std::string& window_id, const std::string& args) -> std::string {
         try {
             auto j = nlohmann::json::parse(args);

@@ -26,6 +26,9 @@ public:
 
     void create_window(const std::string& id, const std::string& title, int width, int height, const std::string& url, bool borderless = false, bool vibrancy = false, const std::string& vibrancyType = "mica");
 
+    void save_window_state(const std::string& id);
+    bool load_window_state(const std::string& id, int& x, int& y, int& w, int& h);
+
     const std::string& get_app_path() const { return app_path_; }
     const std::string& get_token() const { return token_; }
     const std::string& get_pipe_name() const { return pipe_name_; }

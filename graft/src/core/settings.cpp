@@ -40,6 +40,8 @@ bool Settings::load(const std::string& config_path) {
             config_.window.fullScreen = w.value("fullScreen", false);
             config_.window.center = w.value("center", true);
             config_.window.alwaysOnTop = w.value("alwaysOnTop", false);
+            config_.window.persistState = w.value("persistState", false);
+            config_.window.borderless = w.value("borderless", false);
             config_.window.vibrancy = w.value("vibrancy", false);
             config_.window.vibrancyType = w.value("vibrancyType", "mica");
         }

@@ -91,9 +91,63 @@
                 </div>
 
                 <div class="api-method">
+                    <h4><span class="method-name">graft.window.setSize</span>(width: number, height: number): Promise&lt;void&gt;</h4>
+                    <p>Sets the window's outer width and height.</p>
+                    <pre><code class="language-javascript">await graft.window.setSize(1200, 800);</code></pre>
+                </div>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.window.getSize</span>(): Promise&lt;{ width: number, height: number }&gt;</h4>
+                    <p>Returns the current outer dimensions of the window.</p>
+                    <pre><code class="language-javascript">const { width, height } = await graft.window.getSize();</code></pre>
+                </div>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.window.setPosition</span>(x: number, y: number): Promise&lt;void&gt;</h4>
+                    <p>Moves the window to the specified screen coordinates.</p>
+                    <pre><code class="language-javascript">await graft.window.setPosition(100, 100);</code></pre>
+                </div>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.window.getPosition</span>(): Promise&lt;{ x: number, y: number }&gt;</h4>
+                    <p>Returns the current screen coordinates of the window's top-left corner.</p>
+                    <pre><code class="language-javascript">const { x, y } = await graft.window.getPosition();</code></pre>
+                </div>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.window.center</span>(): Promise&lt;void&gt;</h4>
+                    <p>Centers the window on the current display.</p>
+                    <pre><code class="language-javascript">await graft.window.center();</code></pre>
+                </div>
+
+                <div class="api-method">
                     <h4><span class="method-name">graft.window.minimize</span>(): Promise&lt;void&gt;</h4>
                     <p>Minimizes the current window to the taskbar or dock.</p>
                     <pre><code class="language-javascript">await graft.window.minimize();</code></pre>
+                </div>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.window.setAlwaysOnTop</span>(alwaysOnTop: boolean): Promise&lt;void&gt;</h4>
+                    <p>Sets whether the window should stay on top of all other windows.</p>
+                    <pre><code class="language-javascript">await graft.window.setAlwaysOnTop(true);</code></pre>
+                </div>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.window.setOpacity</span>(opacity: number): Promise&lt;void&gt;</h4>
+                    <p>Sets the transparency level of the window (0.0 to 1.0).</p>
+                    <pre><code class="language-javascript">await graft.window.setOpacity(0.85);</code></pre>
+                </div>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.window.setVibrancy</span>(enabled: boolean, type: string): Promise&lt;void&gt;</h4>
+                    <p>Enables or disables native background effects (e.g., <code>mica</code>, <code>acrylic</code>).</p>
+                    <pre><code class="language-javascript">await graft.window.setVibrancy(true, 'mica');</code></pre>
+                </div>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.window.setResizable</span>(resizable: boolean): Promise&lt;void&gt;</h4>
+                    <p>Enables or disables the user's ability to resize the window.</p>
+                    <pre><code class="language-javascript">await graft.window.setResizable(false);</code></pre>
                 </div>
             </div>
 
@@ -132,8 +186,33 @@
                                 <td><code>{ width, height }</code></td>
                             </tr>
                             <tr>
+                                <td><code>windowMove</code></td>
+                                <td>Window position changed</td>
+                                <td><code>{ x, y }</code></td>
+                            </tr>
+                            <tr>
                                 <td><code>windowFocus</code></td>
                                 <td>Window gained focus</td>
+                                <td>-</td>
+                            </tr>
+                            <tr>
+                                <td><code>windowBlur</code></td>
+                                <td>Window lost focus</td>
+                                <td>-</td>
+                            </tr>
+                            <tr>
+                                <td><code>windowMinimize</code></td>
+                                <td>Window minimized</td>
+                                <td>-</td>
+                            </tr>
+                            <tr>
+                                <td><code>windowRestore</code></td>
+                                <td>Window restored from minimized/maximized</td>
+                                <td>-</td>
+                            </tr>
+                            <tr>
+                                <td><code>windowMaximize</code></td>
+                                <td>Window maximized</td>
                                 <td>-</td>
                             </tr>
                         </tbody>

@@ -43,6 +43,12 @@ Graft is positioned as a **high-performance, ultra-lightweight** alternative to 
 **Session Summary:** Overhauled the website for enhanced interactivity and ease of use. Implemented an interactive API demo, global "Copy to Clipboard" functionality, documentation search, and standardized the codebase.
 
 - **Completed Tasks:**
+    - **Advanced Window APIs (Part 1 Roadmap):**
+        - Exposed `window.setOpacity`, `window.setAlwaysOnTop`, `window.center`, `window.setPosition`, and `window.getPosition` to the JS layer.
+        - Added `window.setSize`, `window.getSize`, `window.setResizable`, and `window.setVibrancy` IPC handlers.
+        - **Implemented Window State Persistence:** The framework now automatically remembers and restores window size and position across app restarts when `persistState` is enabled in `graft.config.json`.
+        - Updated `website/api.html` with full documentation for the new Window API and native events.
+        - Restructured `ROADMAP.md` into a 5-part strategic plan for framework evolution.
     - **Interactive Enhancements:**
         - Implemented an **Interactive API Demo** on the homepage, allowing users to "run" sample Graft code and see simulated native outputs (FS, OS, Dialog).
         - Added global **Copy to Clipboard** buttons to all code blocks across the site.

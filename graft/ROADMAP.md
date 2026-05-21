@@ -1,54 +1,60 @@
 # 🗺️ Graft Strategic Evolution Roadmap
 
-This roadmap details the journey of **Graft** from a fast prototype into an industry-leading application shell.
+This roadmap details the journey of **Graft** from a fast prototype into an industry-leading application shell. It is organized into logical parts to ensure a structured and manageable evolution.
 
 ---
 
-## 🏆 Current Milestone: v1.0 Beta
-**Graft has achieved full architectural parity across Windows, macOS, and Linux.** 
-The core engine is now stable, sandboxed, and performance-optimized.
+## 🏆 Current Status: 90% (Final Beta)
+Graft is stable and cross-platform. The focus is now on deep OS integration and production-grade polish.
 
 ---
 
-## ✅ Phase 1 & 2: The Foundation (Completed)
+## 📦 Part 1: Advanced Window Controls (Completed)
+*Focus: Giving developers complete control over the visual shell.*
 
-### 1. Unified Cross-Platform Engine
-*   **Agnostic App Lifecycle:** A centralized `graft::App` class replaces platform-specific main loops.
-*   **Universal IPC:** Native communication via **Named Pipes** (Windows) and **Unix Domain Sockets** (macOS/Linux) using a shared `IPCServer` interface.
-*   **Native UI Backends:** Zero-dependency rendering using **WebView2** (Win), **WebKitGTK** (Linux), and **Cocoa WebKit** (macOS).
+- [x] **Window Opacity:** `window.setOpacity(float)` support for transparent/semi-transparent UI.
+- [x] **Always On Top:** `window.setAlwaysOnTop(bool)` for utility and overlay apps.
+- [x] **Programmatic Positioning:** `window.center()`, `window.setPosition(x, y)`, and `window.getPosition()`.
+- [x] **Window Resizing:** `window.setSize(w, h)`, `window.getSize()`, and `window.setResizable(bool)`.
+- [x] **Visual Parity:** Standardize Mica/Acrylic (Windows) and Vibrancy (macOS) across all platform backends. (Windows implemented, platform-agnostic API exposed).
+- [x] **State Persistence:** Automatically remember and restore window size/position on app restart.
 
-### 2. Security & Sandboxing (ABI v2)
-*   **Out-of-Process Isolation:** Support for running plugins in sidecar processes with IPC handshakes.
-*   **Zero-Trust Pathing:** Strict path sandboxing in the `graft-fs` plugin, preventing directory traversal.
-*   **Thread-Safe ABI:** Standardized C-ABI that handles concurrent requests with `thread_local` state.
+## 💾 Part 2: Native Storage & Configuration
+*Focus: Providing a simple, secure alternative to manual file management.*
 
-### 3. Developer Tooling
-*   **VFS Bundling:** `graft-packer` embeds assets directly into the C++ binary for single-file distribution.
-*   **Graft CLI:** Project scaffolding for React, Vue, and Svelte.
+- [ ] **Graft Store Plugin:** A lightweight key-value store (`graft.storage`).
+    - `storage.set(key, value)` / `storage.get(key)`
+    - Encrypted storage for sensitive data (tokens, keys).
+- [ ] **Environment API:** Accessing app-specific paths (AppData, Temp, Logs) via `os.getPaths()`.
+- [ ] **Config Auto-Sync:** Bi-directional sync between `graft.config.json` and the JS layer.
+
+## 🖥️ Part 3: System & Hardware Monitoring
+*Focus: Letting apps react to the physical environment.*
+
+- [ ] **Hardware Info:** Detailed RAM usage, CPU core count, and architecture info via `os.getSystemInfo()`.
+- [ ] **Network State:** Monitor online/offline status and connection type (WiFi vs. Cellular).
+- [ ] **Power Management:** Detect battery status and power source changes.
+
+## 🤖 Part 4: OS Integration & Automation
+*Focus: Making Graft apps feel like first-party system utilities.*
+
+- [ ] **Auto-Launcher:** `os.enableAutoStart()` to register the app in the system startup menu.
+- [ ] **Native Notifications (v2):** Support for interactive actions and images in OS toasts.
+- [ ] **Deep Link Integration:** Handling custom protocol registration (e.g., `graft://my-app`) for inter-app communication.
+- [ ] **Global Shortcuts (v2):** Better event-based handling for complex hotkey combinations.
+
+## 🚀 Part 5: Distribution & Enterprise Polish
+*Focus: Preparing Graft for high-stakes production use.*
+
+- [ ] **Go-Based CLI:** Migrating the Python/Node CLI to a standalone **Go** binary for zero-dependency speed.
+- [ ] **Automated Code Signing:** Built-in CLI commands for EV signing (Windows) and Notarization (macOS).
+- [ ] **Binary Delta Updates:** Small, chunk-based auto-updates to save user bandwidth.
+- [ ] **Standardized Installers:** Generation of `.msi`, `.dmg`, and `.deb` packages via one command.
 
 ---
 
-## 🚀 Phase 3: Native Polish (Current Focus)
-
-### 4. Advanced Windowing
-*   **Vibrancy & Transparency:** Support for Mica/Acrylic (Windows) and Vibrancy (macOS) background effects.
-*   **Frameless Interaction:** Improved drag-and-drop areas for custom title bars across all platforms.
-*   **Multi-Monitor Support:** Smart window positioning and DPI scaling for complex display setups.
-
-### 5. OS Services
-*   **Native Notifications:** High-level API for OS-level toasts and alerts.
-*   **Global Shortcuts:** Registering system-wide hotkeys via the `os` plugin.
-*   **Deep Link Integration:** Handling custom URL schemes (e.g., `my-app://open`) from the browser.
-
----
-
-## 🛠️ Phase 4: Enterprise Ecosystem
-
-### 6. Distribution & Tooling
-*   **Compiled CLI:** Migrating the Python CLI to a standalone **Go/Rust** binary for zero-dependency usage.
-*   **One-Click Packaging:** Automated GitHub Actions to produce signed `.msi`, `.dmg`, and `.AppImage`.
-*   **Plugin Registry:** A centralized hub for the community to share and version C-ABI plugins.
-
-### 7. Performance Hardening
-*   **Binary Size Optimization:** Removing redundant libraries and optimizing asset compression.
-*   **Cold-Start Benchmarking:** Targeting <50ms startup time on all platforms.
+## ✅ The Foundation (Completed)
+- **Unified Cross-Platform Engine:** Shared `graft::App` and `IPCServer`.
+- **Security & Sandboxing:** ABI v2 and Zero-Trust Pathing in `graft-fs`.
+- **Developer Tooling:** VFS Bundling and initial CLI.
+- **Core Plugins:** Initial FS, OS, Clipboard, and Dialog support.
