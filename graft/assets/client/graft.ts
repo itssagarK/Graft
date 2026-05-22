@@ -238,10 +238,11 @@ class Graft extends EventEmitter {
         this.request('window.setFullscreen', { fullscreen }),
       isFullscreen: () => this.request('window.isFullscreen', {}),
       setAlwaysOnTop: (onTop: boolean) =>
-        this.request('window.setAlwaysOnTop', { onTop })
-    };
-  }
-
+        this.request('window.setAlwaysOnTop', { onTop }),
+      setDragRegions: (regions: { x: number; y: number; width: number; height: number }[]) =>
+        this.request('window.setDragRegions', regions)
+      };
+      }
   // App API
   get app() {
     return {

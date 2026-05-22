@@ -49,6 +49,10 @@ Graft is positioned as a **high-performance, ultra-lightweight** alternative to 
         - **Implemented Window State Persistence:** The framework now automatically remembers and restores window size and position across app restarts when `persistState` is enabled in `graft.config.json`.
         - Updated `website/api.html` with full documentation for the new Window API and native events.
         - Restructured `ROADMAP.md` into a 5-part strategic plan for framework evolution.
+    - **Visual Identity & UX (Part 7 Roadmap):**
+        - **Implemented Native Custom Titlebars:** Added C++ support for HTML-defined drag regions (`window.setDragRegions`). This allows borderless apps to use any web element as a window handle.
+        - **Automated Drag Detection:** Added a helper in `website/main.js` that automatically synchronizes `.graft-drag-handle` elements with the native host.
+        - **Strategic Planning:** Defined Part 7 in the roadmap to focus on professional visual identity (Splash Screens, Production Templates).
     - **Interactive Enhancements:**
         - Implemented an **Interactive API Demo** on the homepage, allowing users to "run" sample Graft code and see simulated native outputs (FS, OS, Dialog).
         - Added global **Copy to Clipboard** buttons to all code blocks across the site.

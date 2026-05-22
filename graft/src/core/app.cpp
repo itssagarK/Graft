@@ -440,6 +440,25 @@ void App::setup_handlers() {
         } catch (...) { return "{\"ok\":false}"; }
     });
 
+    router_->register_handler("window.setDragRegions", [](const std::string& window_id, const std::string& args) -> std::string {
+        try {
+            auto j = nlohmann::json::parse(args);
+            std::vector<RECT> regions;
+            if (j.is_array()) {
+                for (const auto& r : j) {
+                    RECT rect;
+                    rect.left = r.at("x").get<int>();
+                    rect.top = r.at("y").get<int>();
+                    rect.right = rect.left + r.at("width").get<int>();
+                    rect.bottom = rect.top + r.at("height").get<int>();
+                    regions.push_back(rect);
+                }
+            }
+            WindowManager::instance().setDragRegions(window_id, regions);
+            return "{\"ok\":true}";
+        } catch (...) { return "{\"ok\":false}"; }
+    });
+
     router_->register_handler("window.create", [this](const std::string& window_id, const std::string& args) -> std::string {
         try {
             auto j = nlohmann::json::parse(args);

@@ -116,6 +116,7 @@ public:
     void setIcon(const std::string& id, const std::string& iconPath);
     void setOpacity(const std::string& id, float opacity);  // 0.0 - 1.0
     void setVibrancy(const std::string& id, bool enabled, const std::string& type = "auto");
+    void setDragRegions(const std::string& id, const std::vector<RECT>& regions);
     void beginDrag(const std::string& id);
 
     // --- DPI ---
@@ -146,6 +147,7 @@ private:
     std::unordered_map<std::string, Point> maxSizes_;
 
     std::unordered_map<std::string, WindowEventHandler> eventHandlers_;
+    std::unordered_map<std::string, std::vector<RECT>> dragRegions_;
 };
 
 } // namespace graft
