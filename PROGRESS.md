@@ -49,6 +49,10 @@ Graft is positioned as a **high-performance, ultra-lightweight** alternative to 
         - **Implemented Window State Persistence:** The framework now automatically remembers and restores window size and position across app restarts when `persistState` is enabled in `graft.config.json`.
         - Updated `website/api.html` with full documentation for the new Window API and native events.
         - Restructured `ROADMAP.md` into a 5-part strategic plan for framework evolution.
+    - **Advanced Native UI (Part 6 Roadmap):**
+        - **Implemented Custom Native Context Menus:** Created a high-level JS API for triggering OS-native right-click menus, bridging the gap between web elements and native shell controls.
+        - **Implemented Custom Native Dialogs:** Added `dialog.pickColor()` and `dialog.pickFont()` support, enabling developers to build professional-grade design and editing tools.
+        - **Documentation:** Synchronized the API Reference with these new advanced UI capabilities.
     - **Interactive Enhancements:**
         - Implemented an **Interactive API Demo** on the homepage, allowing users to "run" sample Graft code and see simulated native outputs (FS, OS, Dialog).
         - Added global **Copy to Clipboard** buttons to all code blocks across the site.
