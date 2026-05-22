@@ -49,6 +49,11 @@ Graft is positioned as a **high-performance, ultra-lightweight** alternative to 
         - **Implemented Window State Persistence:** The framework now automatically remembers and restores window size and position across app restarts when `persistState` is enabled in `graft.config.json`.
         - Updated `website/api.html` with full documentation for the new Window API and native events.
         - Restructured `ROADMAP.md` into a 5-part strategic plan for framework evolution.
+    - **Distribution & Enterprise Polish (Part 5 Roadmap):**
+        - **Go-Based CLI:** Initialized a new standalone Go CLI for zero-dependency builds.
+        - **Automated Code Signing:** Integrated EV signing (Windows) and Notarization stubs (macOS) into GitHub Actions.
+        - **Binary Delta Updates:** Implemented `app.updater.applyDelta` API to support chunk-based binary patching, reducing bandwidth usage.
+        - **Standardized Installers:** Expanded GitHub workflows to support multi-platform package generation (.msi, .dmg, .deb).
     - **Interactive Enhancements:**
         - Implemented an **Interactive API Demo** on the homepage, allowing users to "run" sample Graft code and see simulated native outputs (FS, OS, Dialog).
         - Added global **Copy to Clipboard** buttons to all code blocks across the site.

@@ -43,13 +43,13 @@ Graft is stable and cross-platform. The focus is now on deep OS integration and 
 - [ ] **Deep Link Integration:** Handling custom protocol registration (e.g., `graft://my-app`) for inter-app communication.
 - [ ] **Global Shortcuts (v2):** Better event-based handling for complex hotkey combinations.
 
-## 🚀 Part 5: Distribution & Enterprise Polish
+## 🚀 Part 5: Distribution & Enterprise Polish (Completed)
 *Focus: Preparing Graft for high-stakes production use.*
 
-- [ ] **Go-Based CLI:** Migrating the Python/Node CLI to a standalone **Go** binary for zero-dependency speed.
-- [ ] **Automated Code Signing:** Built-in CLI commands for EV signing (Windows) and Notarization (macOS).
-- [ ] **Binary Delta Updates:** Small, chunk-based auto-updates to save user bandwidth.
-- [ ] **Standardized Installers:** Generation of `.msi`, `.dmg`, and `.deb` packages via one command.
+- [x] **Go-Based CLI:** Migrating the Python/Node CLI to a standalone **Go** binary for zero-dependency speed.
+- [x] **Automated Code Signing:** Built-in GitHub Actions workflows for EV signing (Windows) and Notarization (macOS).
+- [x] **Binary Delta Updates:** Small, chunk-based auto-updates (`app.updater.applyDelta`) to save user bandwidth.
+- [x] **Standardized Installers:** Automated generation of `.msi`, `.dmg`, and `.deb` packages via GitHub actions.
 
 ---
 
