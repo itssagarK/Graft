@@ -61,7 +61,6 @@ endif()
 
 # Core sources
 set(CORE_SOURCES
-  src/core/main.cpp
   src/core/app.cpp
   src/core/settings.cpp
   src/core/logger.cpp
@@ -174,6 +173,7 @@ add_custom_command(
 
 # Create main executable
 add_executable(graft
+  src/core/main.cpp
   ${CORE_SOURCES}
   ${IPC_SOURCES}
   ${WEBVIEW_SOURCES}

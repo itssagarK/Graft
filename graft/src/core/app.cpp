@@ -1,3 +1,12 @@
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#include <windows.h>
+#include <objbase.h>
+#pragma comment(lib, "ws2_32.lib")
+#endif
+
 #include "app.h"
 #include "logger.h"
 #include "helpers.h"
@@ -8,6 +17,7 @@
 #include "webview/window_manager.h"
 #include "auth/security_ledger.h"
 #include "ipc/message.h"
+#include "ipc/pipe_server.h"
 #include "core/tray.h"
 #include "core/menu.h"
 #include "core/updater.h"
@@ -17,14 +27,6 @@
 #include <sstream>
 #include <fstream>
 #include <atomic>
-
-#ifdef _WIN32
-#include <winsock2.h>
-#include <ws2tcpip.h>
-#include <windows.h>
-#include <objbase.h>
-#pragma comment(lib, "ws2_32.lib")
-#endif
 
 namespace graft {
 

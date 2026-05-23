@@ -1,3 +1,13 @@
+## Recent Activity
+
+### May 23, 2026
+- **SDK Enhancement:** Improved `graft_plugin_cpp.h` with standardized Unicode helpers (`utf8_to_wide`, `wide_to_utf8`) and a cleaner `PluginResult` API.
+- **Plugin Refactoring:** Refactored all built-in plugins (FS, OS, Dialog, Clipboard) to use the new C++ SDK, eliminating significant duplicated boilerplate code.
+- **Security Hardening:** Added `is_safe_path` validation to `os.openPath` and `os.showItemInFolder` methods in the OS plugin to prevent unauthorized system access via path traversal.
+- **Build System Fixes:** Resolved Winsock redefinition issues and fixed the integration test runner's symbol collisions.
+
+---
+
 # Graft Project Progress & Strategy Log
 
 This document tracks the strategic position, daily progress, and future roadmap of the Graft Framework. **It is mandatory to update this document at the end of every work session.**

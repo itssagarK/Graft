@@ -4,6 +4,8 @@
 #include <string>
 #include <memory>
 #include <vector>
+#include <atomic>
+#include <thread>
 #include "ipc/router.h"
 #include "ipc/ipc_server.h"
 #include "webview/webview.h"
