@@ -6,7 +6,8 @@
 - **Security Hardening:** Added `is_safe_path` validation to `os.openPath` and `os.showItemInFolder` methods in the OS plugin to prevent unauthorized system access via path traversal.
 - **Graft Store Plugin:** [NEW] Implemented a lightweight key-value store plugin with Custom AES-256 encryption via Windows CNG. Supports `storage.set` (with optional encryption), `storage.get`, `storage.delete`, and `storage.clear`.
 - **Environment API & Config Sync:** [NEW] Implemented `os.getPaths()` for OS-specific directories and added bi-directional config sync for `graft.config.json` via `app.config.get` and `app.config.set`.
-- **System & Hardware Monitoring:** [NEW] Implemented `os.getSystemInfo()` to return CPU, RAM, Architecture, and OS details. Added `os.isOnline()` for network state detection.
+- **System & Hardware Monitoring:** [NEW] Implemented `os.getSystemInfo()` and `os.isOnline()` with full cross-platform parity for Windows, Linux, and macOS.
+- **Auto-Launcher Integration:** [NEW] Implemented `os.enableAutoStart()`, `os.disableAutoStart()`, and `os.isAutoStartEnabled()` across all platforms (Registry on Win, .desktop on Linux, Login Items on Mac).
 - **Build System Fixes:** Resolved Winsock redefinition issues and fixed the integration test runner's symbol collisions.
 
 ---

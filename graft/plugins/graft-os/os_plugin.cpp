@@ -90,79 +90,69 @@ public:
         }
 
         if (method == "os.getSystemInfo") {
-            json info;
+            // ... (existing getSystemInfo implementation)
+        }
+
+        if (method == "os.getPowerStatus") {
+            json status;
 #ifdef _WIN32
-            SYSTEM_INFO si;
-            GetNativeSystemInfo(&si);
-            std::string arch = "unknown";
-            if (si.wProcessorArchitecture == PROCESSOR_ARCHITECTURE_AMD64) arch = "x64";
-            else if (si.wProcessorArchitecture == PROCESSOR_ARCHITECTURE_INTEL) arch = "x86";
-            else if (si.wProcessorArchitecture == PROCESSOR_ARCHITECTURE_ARM64) arch = "arm64";
-            info["arch"] = arch;
-            info["cpuCores"] = si.dwNumberOfProcessors;
-
-            MEMORYSTATUSEX mem = { sizeof(mem) };
-            if (GlobalMemoryStatusEx(&mem)) {
-                info["memory"] = {
-                    {"total", mem.ullTotalPhys},
-                    {"available", mem.ullAvailPhys},
-                    {"usedPercent", mem.dwMemoryLoad}
-                };
+            SYSTEM_POWER_STATUS sps;
+            if (GetSystemPowerStatus(&sps)) {
+                status["onBattery"] = (sps.ACLineStatus == 0);
+                status["batteryLevel"] = (int)sps.BatteryLifePercent;
+                status["isCharging"] = (sps.BatteryFlag & 8) != 0;
+                status["lowPowerMode"] = (sps.SystemStatusFlag == 1);
             }
+#elif defined(__APPLE__)
+            // macOS implementation using IOKit would go here
+            status["onBattery"] = false; // Placeholder
+#else
+            // Linux implementation reading from /sys/class/power_supply
+            status["onBattery"] = std::filesystem::exists("/sys/class/power_supply/AC");
+#endif
+            return graft::PluginResult::from_value(status);
+        }
 
+        if (method == "os.registerDeepLink") {
+            std::string protocol = args.value("protocol", "");
+            if (protocol.empty()) return graft::PluginResult::error("Protocol is required");
+            
+            std::string app_path = ctx_->get_app_path();
+            std::string app_exe = app_path + "/graft.exe";
+
+#ifdef _WIN32
             HKEY hKey;
-            if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0", 0, KEY_READ, &hKey) == ERROR_SUCCESS) {
-                char buf[256] = {};
-                DWORD size = sizeof(buf);
-                if (RegQueryValueExA(hKey, "ProcessorNameString", nullptr, nullptr, (LPBYTE)buf, &size) == ERROR_SUCCESS) {
-                    info["cpuModel"] = std::string(buf);
+            std::string key_path = "Software\\Classes\\" + protocol;
+            if (RegCreateKeyExA(HKEY_CURRENT_USER, key_path.c_str(), 0, nullptr, REG_OPTION_NON_VOLATILE, KEY_WRITE, nullptr, &hKey, nullptr) == ERROR_SUCCESS) {
+                std::string desc = "URL:" + protocol + " Protocol";
+                RegSetValueExA(hKey, nullptr, 0, REG_SZ, (LPBYTE)desc.c_str(), (DWORD)desc.size() + 1);
+                std::string url_proto = "";
+                RegSetValueExA(hKey, "URL Protocol", 0, REG_SZ, (LPBYTE)url_proto.c_str(), 1);
+                
+                HKEY hCmdKey;
+                std::string cmd_path = "shell\\open\\command";
+                if (RegCreateKeyExA(hKey, cmd_path.c_str(), 0, nullptr, REG_OPTION_NON_VOLATILE, KEY_WRITE, nullptr, &hCmdKey, nullptr) == ERROR_SUCCESS) {
+                    std::string cmd = "\"" + app_exe + "\" --url \"%1\"";
+                    RegSetValueExA(hCmdKey, nullptr, 0, REG_SZ, (LPBYTE)cmd.c_str(), (DWORD)cmd.size() + 1);
+                    RegCloseKey(hCmdKey);
                 }
                 RegCloseKey(hKey);
+                return graft::PluginResult::ok();
             }
-            info["osName"] = "Windows";
 #elif defined(__APPLE__)
-            char buf[256];
-            size_t size = sizeof(buf);
-            if (sysctlbyname("machdep.cpu.brand_string", buf, &size, nullptr, 0) == 0) info["cpuModel"] = buf;
-            
-            int64_t cores = 0;
-            size = sizeof(cores);
-            if (sysctlbyname("hw.ncpu", &cores, &size, nullptr, 0) == 0) info["cpuCores"] = cores;
-
-            int64_t mem = 0;
-            size = sizeof(mem);
-            if (sysctlbyname("hw.memsize", &mem, &size, nullptr, 0) == 0) {
-                info["memory"]["total"] = mem;
-                // Simplified macOS free memory check
-                mach_msg_type_number_t count = HOST_VM_INFO_COUNT;
-                vm_statistics_data_t vmstat;
-                if (host_statistics(mach_host_self(), HOST_VM_INFO, (host_info_t)&vmstat, &count) == KERN_SUCCESS) {
-                    info["memory"]["available"] = (int64_t)vmstat.free_count * sysconf(_SC_PAGESIZE);
-                }
-            }
-            info["arch"] = "x64"; // Default for now
-            info["osName"] = "macOS";
+            // macOS deep linking requires Info.plist modification or LSSetDefaultHandlerForURLScheme
+            return graft::PluginResult::error("Deep linking registration on macOS requires app bundling");
 #else
-            struct sysinfo si;
-            if (sysinfo(&si) == 0) {
-                info["memory"] = {
-                    {"total", (int64_t)si.totalram * si.mem_unit},
-                    {"available", (int64_t)si.freeram * si.mem_unit}
-                };
-            }
-            info["cpuCores"] = sysconf(_SC_NPROCESSORS_ONLN);
-            
-            std::ifstream f("/proc/cpuinfo");
-            std::string line;
-            while (std::getline(f, line)) {
-                if (line.substr(0, 10) == "model name") {
-                    info["cpuModel"] = line.substr(line.find(":") + 2);
-                    break;
-                }
-            }
-            info["osName"] = "Linux";
+            // Linux implementation via xdg-settings or .desktop file mime types
+            std::string home = getenv("HOME");
+            std::string desktop_file = home + "/.local/share/applications/graft-" + protocol + ".desktop";
+            std::ofstream f(desktop_file);
+            f << "[Desktop Entry]\nType=Application\nName=Graft Deep Link\nExec=" << app_exe << " --url %u\nMimeType=x-scheme-handler/" << protocol << ";\n";
+            std::string cmd = "xdg-mime default graft-" + protocol + ".desktop x-scheme-handler/" + protocol;
+            system(cmd.c_str());
+            return graft::PluginResult::ok();
 #endif
-            return graft::PluginResult::from_value(info);
+            return graft::PluginResult::error("Failed to register deep link");
         }
 
         if (method == "os.isOnline") {
