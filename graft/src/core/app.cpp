@@ -285,6 +285,7 @@ void App::setup_plugins() {
     loader.load_plugin("os", app_path_ + "/plugins/graft-os.dll", true);
     loader.load_plugin("clipboard", app_path_ + "/plugins/graft-clipboard.dll");
     loader.load_plugin("dialog", app_path_ + "/plugins/graft-dialog.dll");
+    loader.load_plugin("storage", app_path_ + "/plugins/graft-store.dll");
 #else
     // Load .so or .dylib
 #endif

@@ -37,6 +37,14 @@ std::string get_content_type(const std::string& extension);
 // JSON string escaping
 std::string json_escape(const std::string& str);
 
+// Base64 utilities
+std::string base64_encode(const std::vector<unsigned char>& data);
+std::vector<unsigned char> base64_decode(const std::string& encoded);
+
+// Encryption utilities
+std::string encrypt_aes256(const std::string& plain_text, const std::string& key_str);
+std::string decrypt_aes256(const std::string& encrypted_base64, const std::string& key_str);
+
 } // namespace helpers
 } // namespace graft
 
