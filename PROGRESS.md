@@ -4,6 +4,7 @@
 - **SDK Enhancement:** Improved `graft_plugin_cpp.h` with standardized Unicode helpers (`utf8_to_wide`, `wide_to_utf8`) and a cleaner `PluginResult` API.
 - **Plugin Refactoring:** Refactored all built-in plugins (FS, OS, Dialog, Clipboard) to use the new C++ SDK, eliminating significant duplicated boilerplate code.
 - **Security Hardening:** Added `is_safe_path` validation to `os.openPath` and `os.showItemInFolder` methods in the OS plugin to prevent unauthorized system access via path traversal.
+- **Graft Store Plugin:** [NEW] Implemented a lightweight key-value store plugin with Custom AES-256 encryption via Windows CNG. Supports `storage.set` (with optional encryption), `storage.get`, `storage.delete`, and `storage.clear`.
 - **Build System Fixes:** Resolved Winsock redefinition issues and fixed the integration test runner's symbol collisions.
 
 ---

@@ -27,6 +27,30 @@ public:
             return graft::PluginResult::from_value(graft::Unicode::wide_to_utf8(path));
         }
 
+        if (method == "os.getPaths") {
+            json paths;
+            wchar_t path[MAX_PATH] = {};
+
+            SHGetFolderPathW(nullptr, CSIDL_PROFILE, nullptr, 0, path);
+            paths["home"] = graft::Unicode::wide_to_utf8(path);
+
+            SHGetFolderPathW(nullptr, CSIDL_APPDATA, nullptr, 0, path);
+            paths["appData"] = graft::Unicode::wide_to_utf8(path);
+
+            SHGetFolderPathW(nullptr, CSIDL_LOCAL_APPDATA, nullptr, 0, path);
+            paths["localAppData"] = graft::Unicode::wide_to_utf8(path);
+
+            SHGetFolderPathW(nullptr, CSIDL_MYDOCUMENTS, nullptr, 0, path);
+            paths["documents"] = graft::Unicode::wide_to_utf8(path);
+
+            GetTempPathW(MAX_PATH, path);
+            paths["temp"] = graft::Unicode::wide_to_utf8(path);
+
+            paths["app"] = ctx_->get_app_path();
+
+            return graft::PluginResult::from_value(paths);
+        }
+
         if (method == "os.registerShortcut") {
             int id = args.value("id", 0);
             int modifiers = args.value("modifiers", 0);

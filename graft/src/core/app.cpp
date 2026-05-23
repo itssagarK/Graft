@@ -551,6 +551,33 @@ void App::setup_handlers() {
         updater::apply_and_restart(sidecar, temp, target);
         return "{\"ok\":true}";
     });
+
+    // Config Handlers
+    router_->register_handler("app.config.get", [this](const std::string& window_id, const std::string& args) -> std::string {
+        try {
+            Settings settings;
+            settings.load(this->app_path_ + "/graft.config.json");
+            return settings.get_json().dump();
+        } catch (...) { return "{}"; }
+    });
+
+    router_->register_handler("app.config.set", [this](const std::string& window_id, const std::string& args) -> std::string {
+        try {
+            auto j = nlohmann::json::parse(args);
+            Settings settings;
+            std::string config_path = this->app_path_ + "/graft.config.json";
+            settings.load(config_path);
+            
+            for (auto& [key, val] : j.items()) {
+                if (val.is_string()) {
+                    settings.set(key, val.get<std::string>());
+                }
+            }
+            
+            settings.save();
+            return "{\"ok\":true}";
+        } catch (...) { return "{\"ok\":false}"; }
+    });
 }
 
 int App::run() {
