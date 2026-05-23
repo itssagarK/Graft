@@ -3,11 +3,13 @@
 #include <shlobj.h>
 #include <userenv.h>
 #include <shellapi.h>
+#include <wininet.h>
 #include <vector>
 #include <filesystem>
 
 #pragma comment(lib, "userenv.lib")
 #pragma comment(lib, "shell32.lib")
+#pragma comment(lib, "wininet.lib")
 
 using json = nlohmann::json;
 
@@ -49,6 +51,60 @@ public:
             paths["app"] = ctx_->get_app_path();
 
             return graft::PluginResult::from_value(paths);
+        }
+
+        if (method == "os.getSystemInfo") {
+            json info;
+            
+            // Architecture
+            SYSTEM_INFO si;
+            GetNativeSystemInfo(&si);
+            std::string arch = "unknown";
+            if (si.wProcessorArchitecture == PROCESSOR_ARCHITECTURE_AMD64) arch = "x64";
+            else if (si.wProcessorArchitecture == PROCESSOR_ARCHITECTURE_INTEL) arch = "x86";
+            else if (si.wProcessorArchitecture == PROCESSOR_ARCHITECTURE_ARM64) arch = "arm64";
+            info["arch"] = arch;
+            info["cpuCores"] = si.dwNumberOfProcessors;
+
+            // RAM
+            MEMORYSTATUSEX mem = { sizeof(mem) };
+            if (GlobalMemoryStatusEx(&mem)) {
+                info["memory"] = {
+                    {"total", mem.ullTotalPhys},
+                    {"available", mem.ullAvailPhys},
+                    {"usedPercent", mem.dwMemoryLoad}
+                };
+            }
+
+            // CPU Name from Registry
+            HKEY hKey;
+            if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0", 0, KEY_READ, &hKey) == ERROR_SUCCESS) {
+                char buf[256] = {};
+                DWORD size = sizeof(buf);
+                if (RegQueryValueExA(hKey, "ProcessorNameString", nullptr, nullptr, (LPBYTE)buf, &size) == ERROR_SUCCESS) {
+                    info["cpuModel"] = std::string(buf);
+                }
+                RegCloseKey(hKey);
+            }
+
+            // OS Version
+            info["osName"] = "Windows";
+            if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion", 0, KEY_READ, &hKey) == ERROR_SUCCESS) {
+                char buf[256] = {};
+                DWORD size = sizeof(buf);
+                if (RegQueryValueExA(hKey, "ProductName", nullptr, nullptr, (LPBYTE)buf, &size) == ERROR_SUCCESS) {
+                    info["osVersion"] = std::string(buf);
+                }
+                RegCloseKey(hKey);
+            }
+
+            return graft::PluginResult::from_value(info);
+        }
+
+        if (method == "os.isOnline") {
+            DWORD flags;
+            bool online = InternetGetConnectedState(&flags, 0);
+            return graft::PluginResult::from_value({{"online", online}});
         }
 
         if (method == "os.registerShortcut") {

@@ -192,6 +192,7 @@ add_graft_plugin(graft-os
   plugins/graft-os/os_plugin.cpp
 )
 target_include_directories(graft-os PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/lib)
+target_link_libraries(graft-os PRIVATE userenv shell32 wininet)
 
 add_graft_plugin(graft-clipboard
   plugins/graft-clipboard/clipboard_plugin.cpp
