@@ -67,6 +67,7 @@ set(CORE_SOURCES
   src/core/helpers.cpp
   src/core/errors.cpp
   src/core/resources.cpp
+  src/core/shared_memory.cpp
 )
 
 if(WIN32)
