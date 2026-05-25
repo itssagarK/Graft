@@ -6,6 +6,7 @@
 - **Security Hardening:** Added `is_safe_path` validation to `os.openPath` and `os.showItemInFolder` methods in the OS plugin to prevent unauthorized system access via path traversal.
 - **Graft Store Plugin:** [NEW] Implemented a lightweight key-value store plugin with Custom AES-256 encryption via Windows CNG. Supports `storage.set` (with optional encryption), `storage.get`, `storage.delete`, and `storage.clear`.
 - **Environment API & Config Sync:** [NEW] Implemented `os.getPaths()` for OS-specific directories and added bi-directional config sync for `graft.config.json` via `app.config.get` and `app.config.set`.
+- **Compiled C++ CLI:** [NEW] Implemented a zero-dependency, ultra-fast CLI (`graft.exe`) in C++. Replaces the Node.js version. Supports `graft create`, `graft dev`, and `graft version` with embedded templates.
 - **Theme Bridge:** [NEW] Real-time synchronization of system appearance (Light/Dark mode, Accent Color) between the OS and the web frontend. High-performance events allow for instant CSS adjustments.
 - **Ghost Mode:** [NEW] Implemented native "Efficiency Mode" integration for Windows via `app.setEfficiencyMode()`. Optimized background resource usage for tray-first utilities.
 - **Polyglot SDKs:** [NEW] Launched official language-native SDKs for **Zig, Go, and Odin**. Developers can now build high-performance Graft plugins in their language of choice.
@@ -34,6 +35,7 @@ This document tracks the strategic position, daily progress, and future roadmap 
 - [x] **Polyglot Bridge:** Official SDKs for Zig, Go, and Odin.
 - [x] **Ghost Mode:** Native Efficiency Mode & Background Optimization.
 - [x] **Visual Supremacy:** Real-time Theme Bridge & Appearance Sync.
+- [x] **Compiled CLI:** Zero-dependency C++ CLI for scaffolding & dev.
 - [x] **Unified Architecture:** Platform-agnostic `App` class and `IPCServer`.
 - [x] **Native Extras:** Global Shortcuts, OS Notifications, and Shell Integration.
 - [x] **Developer Experience:** Graft Studio Playground and CLI enhancements.
