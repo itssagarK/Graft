@@ -6,6 +6,7 @@
 - **Security Hardening:** Added `is_safe_path` validation to `os.openPath` and `os.showItemInFolder` methods in the OS plugin to prevent unauthorized system access via path traversal.
 - **Graft Store Plugin:** [NEW] Implemented a lightweight key-value store plugin with Custom AES-256 encryption via Windows CNG. Supports `storage.set` (with optional encryption), `storage.get`, `storage.delete`, and `storage.clear`.
 - **Environment API & Config Sync:** [NEW] Implemented `os.getPaths()` for OS-specific directories and added bi-directional config sync for `graft.config.json` via `app.config.get` and `app.config.set`.
+- **Automated Bundling:** [NEW] Implemented `graft bundle` in the C++ CLI. Automates asset packing and native compilation to produce a single, zero-dependency executable for distribution.
 - **Compiled C++ CLI:** [NEW] Implemented a zero-dependency, ultra-fast CLI (`graft.exe`) in C++. Replaces the Node.js version. Supports `graft create`, `graft dev`, and `graft version` with embedded templates.
 - **Theme Bridge:** [NEW] Real-time synchronization of system appearance (Light/Dark mode, Accent Color) between the OS and the web frontend. High-performance events allow for instant CSS adjustments.
 - **Ghost Mode:** [NEW] Implemented native "Efficiency Mode" integration for Windows via `app.setEfficiencyMode()`. Optimized background resource usage for tray-first utilities.
