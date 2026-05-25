@@ -243,6 +243,23 @@ void App::create_window(const std::string& id, const std::string& title, int wid
     }
 }
 
+void App::set_efficiency_mode(bool enabled) {
+#ifdef _WIN32
+    PROCESS_POWER_THROTTLING_STATE power_throttling = { 0 };
+    power_throttling.Version = PROCESS_POWER_THROTTLING_CURRENT_VERSION;
+
+    if (enabled) {
+        power_throttling.ControlMask = PROCESS_POWER_THROTTLING_EXECUTION_SPEED;
+        power_throttling.StateMask = PROCESS_POWER_THROTTLING_EXECUTION_SPEED;
+    } else {
+        power_throttling.ControlMask = PROCESS_POWER_THROTTLING_EXECUTION_SPEED;
+        power_throttling.StateMask = 0;
+    }
+
+    SetProcessInformation(GetCurrentProcess(), ProcessPowerThrottling, &power_throttling, sizeof(power_throttling));
+#endif
+}
+
 void App::save_window_state(const std::string& id) {
     int x, y, w, h;
     WindowManager::instance().getPosition(id, x, y);
@@ -575,6 +592,15 @@ void App::setup_handlers() {
             }
             
             settings.save();
+            return "{\"ok\":true}";
+        } catch (...) { return "{\"ok\":false}"; }
+    });
+
+    router_->register_handler("app.setEfficiencyMode", [this](const std::string& window_id, const std::string& args) -> std::string {
+        try {
+            auto j = nlohmann::json::parse(args);
+            bool enabled = j.value("enabled", true);
+            this->set_efficiency_mode(enabled);
             return "{\"ok\":true}";
         } catch (...) { return "{\"ok\":false}"; }
     });
