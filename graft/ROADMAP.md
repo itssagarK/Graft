@@ -19,6 +19,10 @@ The foundations are solid. We are now entering the **Strategic Dominance** phase
 ## 🌈 Part 2: The Polyglot Bridge (Language Agnostic)
 *Focus: Allowing any language to be a Graft backend.*
 
+- [x] **Graft Store Plugin:** A lightweight key-value store (`graft.storage`).
+    - `storage.set(key, value)` / `storage.get(key)`
+- [ ] **Environment API:** Accessing app-specific paths (AppData, Temp, Logs) via `os.getPaths()`.
+- [ ] **Config Auto-Sync:** Bi-directional sync between `graft.config.json` and the JS layer.
 - [ ] **Official SDKs:** Launch header-only wrappers for **Zig, Odin, Go, and C#**.
 - [ ] **Plugin Metadata:** A standardized manifest system (`plugin.json`) for auto-discovery and dependency mapping.
 - [ ] **VFS Interop:** Allow plugins to read directly from the app's virtual file system.
