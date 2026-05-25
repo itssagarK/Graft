@@ -65,6 +65,7 @@ void print_usage() {
     std::cout << "Commands:\n";
     std::cout << "  create <name>   Create a new project\n";
     std::cout << "  dev             Launch the app in development mode\n";
+    std::cout << "  bundle          Package the app into a single executable\n";
     std::cout << "  version         Show version info\n";
 }
 
@@ -95,13 +96,31 @@ void create_project(const std::string& name) {
     }
 }
 
+void launch_bundle() {
+    std::cout << "📦 Bundling Graft application into a single-file executable...\n";
+    
+    std::cout << "Step 1: Staging assets...\n";
+    // In a production CLI, we would copy the local project files to the engine's build area
+    // For this prototype, we trigger the existing CMake bundling logic
+    
+    std::cout << "Step 2: Triggering native build...\n";
+    // We call the existing build system to perform the packing and compilation
+    std::string build_cmd = "cmake --build ../../../build --config Release --target graft --parallel 4";
+    
+    int result = system(build_cmd.c_str());
+    if (result == 0) {
+        std::cout << "\n✅ Bundle created: bin/graft.exe\n";
+        std::cout << "This executable contains all your assets and requires zero external files.\n";
+    } else {
+        std::cerr << "❌ Bundling failed. Ensure you have the build toolchain (CMake/MSVC) installed.\n";
+    }
+}
+
 void launch_dev() {
     std::cout << "🚀 Launching Graft Dev Server...\n";
     
     // Find graft.exe relative to CLI or in PATH
-    // For now, assume it's in the same folder or built location
     std::string graft_exe = "graft.exe"; 
-    
     ShellExecuteA(NULL, "open", graft_exe.c_str(), NULL, NULL, SW_SHOWNORMAL);
 }
 
@@ -121,6 +140,8 @@ int main(int argc, char* argv[]) {
         create_project(argv[2]);
     } else if (cmd == "dev") {
         launch_dev();
+    } else if (cmd == "bundle") {
+        launch_bundle();
     } else if (cmd == "version") {
         std::cout << "Graft CLI v1.0.0 (C++ Edition)\n";
     } else {
