@@ -11,10 +11,17 @@ std::string Message::to_json() const {
         {"id", id},
         {"token", token},
         {"method", method},
-        {"args", json::parse(args)}
+        {"args", args.empty() ? nullptr : json::parse(args)}
     };
     if (!window_id.empty()) {
         j["windowId"] = window_id;
+    }
+    if (!buffers.empty()) {
+        json b_array = json::array();
+        for (const auto& b : buffers) {
+            b_array.push_back({{"name", b.name}, {"size", b.size}});
+        }
+        j["buffers"] = b_array;
     }
     return j.dump();
 }
@@ -28,6 +35,11 @@ Message Message::parse(const std::string& json_str) {
     msg.window_id = j.value("windowId", "");
     if (j.contains("args") && !j["args"].is_null()) {
         msg.args = j["args"].dump();
+    }
+    if (j.contains("buffers") && j["buffers"].is_array()) {
+        for (const auto& b : j["buffers"]) {
+            msg.buffers.push_back({b.value("name", ""), b.value("size", 0u)});
+        }
     }
     return msg;
 }

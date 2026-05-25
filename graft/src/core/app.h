@@ -4,6 +4,8 @@
 #include <string>
 #include <memory>
 #include <vector>
+#include <atomic>
+#include <thread>
 #include "ipc/router.h"
 #include "ipc/ipc_server.h"
 #include "webview/webview.h"
@@ -25,6 +27,8 @@ public:
     void stop_http_server();
 
     void create_window(const std::string& id, const std::string& title, int width, int height, const std::string& url, bool borderless = false, bool vibrancy = false, const std::string& vibrancyType = "mica");
+
+    void set_efficiency_mode(bool enabled);
 
     void save_window_state(const std::string& id);
     bool load_window_state(const std::string& id, int& x, int& y, int& w, int& h);
