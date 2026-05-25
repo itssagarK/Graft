@@ -213,6 +213,10 @@ add_graft_plugin(graft-store
 target_include_directories(graft-store PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/lib ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(graft-store PRIVATE bcrypt)
 
+# Graft CLI
+add_executable(graft-cli tools/graft-cli/main.cpp)
+set_target_properties(graft-cli PROPERTIES OUTPUT_NAME graft)
+
 # Windows-specific libraries
 if(WIN32)
   target_link_libraries(graft PRIVATE
