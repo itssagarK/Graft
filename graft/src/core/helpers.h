@@ -45,6 +45,13 @@ std::vector<unsigned char> base64_decode(const std::string& encoded);
 std::string encrypt_aes256(const std::string& plain_text, const std::string& key_str);
 std::string decrypt_aes256(const std::string& encrypted_base64, const std::string& key_str);
 
+// System Appearance
+struct SystemAppearance {
+    bool isDarkMode;
+    std::string accentColor; // Hex string #RRGGBB
+};
+SystemAppearance get_system_appearance();
+
 } // namespace helpers
 } // namespace graft
 

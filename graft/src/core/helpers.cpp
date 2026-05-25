@@ -369,5 +369,49 @@ std::string encrypt_aes256(const std::string& p, const std::string& k) { return 
 std::string decrypt_aes256(const std::string& e, const std::string& k) { return ""; }
 #endif
 
+#ifdef _WIN32
+static std::string color_to_hex(DWORD color) {
+    char buf[8];
+    // Windows stores color as 0xABGR or 0x00BBGGRR, but Registry usually has 0xAABBGGRR
+    // We want #RRGGBB
+    snprintf(buf, sizeof(buf), "#%02x%02x%02x",
+        GetRValue(color),
+        GetGValue(color),
+        GetBValue(color));
+    return std::string(buf);
+}
+
+SystemAppearance get_system_appearance() {
+    SystemAppearance appearance = { false, "#0078d7" }; // Default Windows Blue
+
+    HKEY hKey;
+    // Dark Mode detection
+    if (RegOpenKeyExA(HKEY_CURRENT_USER, "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", 0, KEY_READ, &hKey) == ERROR_SUCCESS) {
+        DWORD value = 1;
+        DWORD size = sizeof(value);
+        if (RegQueryValueExA(hKey, "AppsUseLightTheme", nullptr, nullptr, (LPBYTE)&value, &size) == ERROR_SUCCESS) {
+            appearance.isDarkMode = (value == 0);
+        }
+        RegCloseKey(hKey);
+    }
+
+    // Accent Color detection
+    if (RegOpenKeyExA(HKEY_CURRENT_USER, "Software\\Microsoft\\Windows\\DWM", 0, KEY_READ, &hKey) == ERROR_SUCCESS) {
+        DWORD color = 0;
+        DWORD size = sizeof(color);
+        if (RegQueryValueExA(hKey, "AccentColor", nullptr, nullptr, (LPBYTE)&color, &size) == ERROR_SUCCESS) {
+            appearance.accentColor = color_to_hex(color);
+        }
+        RegCloseKey(hKey);
+    }
+
+    return appearance;
+}
+#else
+SystemAppearance get_system_appearance() {
+    return { false, "#0078d7" }; // Fallback
+}
+#endif
+
 } // namespace helpers
 } // namespace graft
