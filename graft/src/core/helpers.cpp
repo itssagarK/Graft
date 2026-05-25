@@ -58,12 +58,25 @@ std::string url_decode(const std::string& encoded) {
     result.reserve(encoded.size());
     for (size_t i = 0; i < encoded.size(); i++) {
         if (encoded[i] == '%' && i + 2 < encoded.size()) {
-            int hex_val = 0;
-            std::stringstream ss;
-            ss << std::hex << encoded.substr(i + 1, 2);
-            ss >> hex_val;
-            result += static_cast<char>(hex_val);
-            i += 2;
+            char hi = encoded[i + 1];
+            char lo = encoded[i + 2];
+            
+            auto hex_to_int = [](char c) -> int {
+                if (c >= '0' && c <= '9') return c - '0';
+                if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+                if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+                return -1;
+            };
+
+            int h = hex_to_int(hi);
+            int l = hex_to_int(lo);
+
+            if (h != -1 && l != -1) {
+                result += static_cast<char>((h << 4) | l);
+                i += 2;
+            } else {
+                result += '%';
+            }
         } else if (encoded[i] == '+') {
             result += ' ';
         } else {
