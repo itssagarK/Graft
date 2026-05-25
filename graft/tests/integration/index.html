@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Graft Integration Test</title>
+    <style>
+        body { background: #111; color: #eee; font-family: sans-serif; padding: 20px; }
+        .success { color: #4f4; }
+        .failure { color: #f44; }
+        #log { font-family: monospace; background: #222; padding: 10px; border-radius: 4px; }
+    </style>
+</head>
+<body>
+    <h2>Graft Integration Test Runner</h2>
+    <div id="log">Running tests...<br></div>
+
+    <script src="../../client/graft.js"></script>
+    <script>
+        const log = (msg, cls) => {
+            const div = document.getElementById('log');
+            const span = document.createElement('span');
+            span.className = cls || '';
+            span.innerHTML = msg + '<br>';
+            div.appendChild(span);
+        };
+
+        async function runTests() {
+            try {
+                // Test 1: Ping Plugin
+                log('Test 1: Pinging test plugin...');
+                const ping = await graft.plugins.call('test_plugin', 'ping', {});
+                if (ping.pong === true) {
+                    log('SUCCESS: Plugin pinged successfully', 'success');
+                } else {
+                    log('FAILURE: Plugin ping failed: ' + JSON.stringify(ping), 'failure');
+                }
+
+                // Test 2: Echo with Arguments
+                log('Test 2: Testing echo with arguments...');
+                const echo = await graft.plugins.call('test_plugin', 'echo', { message: 'Hello Graft!' });
+                if (echo.echo === 'Hello Graft!') {
+                    log('SUCCESS: Plugin echo returned correct data', 'success');
+                } else {
+                    log('FAILURE: Plugin echo mismatch: ' + JSON.stringify(echo), 'failure');
+                }
+
+                // Test 3: Core Window API
+                log('Test 3: Testing core window API (setTitle)...');
+                await graft.window.setTitle('Integration Test - PASSED');
+                log('SUCCESS: window.setTitle executed', 'success');
+
+                log('<br><b>ALL INTEGRATION TESTS COMPLETED</b>', 'success');
+                
+                // Exit after a delay if running in CI mode
+                setTimeout(() => {
+                    // graft.app.exit();
+                }, 2000);
+
+            } catch (err) {
+                log('CRITICAL ERROR: ' + err.message, 'failure');
+            }
+        }
+
+        // Wait for graft to be ready
+        document.addEventListener('DOMContentLoaded', () => {
+            // Give the bridge a tiny bit of time to settle
+            setTimeout(runTests, 500);
+        });
+    </script>
+</body>
+</html>

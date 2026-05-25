@@ -1,0 +1,13 @@
+{
+  "name": "my-graft-app",
+  "version": "1.0.0",
+  "description": "Graft Native Desktop Application",
+  "scripts": {
+    "dev": "graft dev",
+    "build": "graft build",
+    "preview": "graft run"
+  },
+  "dependencies": {
+    "@graft/core": "latest"
+  }
+}

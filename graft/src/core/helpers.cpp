@@ -6,6 +6,12 @@
 
 #ifdef _WIN32
 #include <windows.h>
+#include <bcrypt.h>
+#pragma comment(lib, "bcrypt.lib")
+
+#ifndef NT_SUCCESS
+#define NT_SUCCESS(Status) (((NTSTATUS)(Status)) >= 0)
+#endif
 #endif
 
 namespace graft {
@@ -223,6 +229,189 @@ std::string json_escape(const std::string& str) {
     }
     return result;
 }
+
+// Base64 Implementation
+static const std::string base64_chars =
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    "abcdefghijklmnopqrstuvwxyz"
+    "0123456789+/";
+
+std::string base64_encode(const std::vector<unsigned char>& data) {
+    std::string res;
+    int i = 0, j = 0;
+    unsigned char char_array_3[3], char_array_4[4];
+
+    for (auto byte : data) {
+        char_array_3[i++] = byte;
+        if (i == 3) {
+            char_array_4[0] = (char_array_3[0] & 0xfc) >> 2;
+            char_array_4[1] = ((char_array_3[0] & 0x03) << 4) + ((char_array_3[1] & 0xf0) >> 4);
+            char_array_4[2] = ((char_array_3[1] & 0x0f) << 2) + ((char_array_3[2] & 0xc0) >> 6);
+            char_array_4[3] = char_array_3[2] & 0x3f;
+            for (i = 0; i < 4; i++) res += base64_chars[char_array_4[i]];
+            i = 0;
+        }
+    }
+
+    if (i) {
+        for (j = i; j < 3; j++) char_array_3[j] = '\0';
+        char_array_4[0] = (char_array_3[0] & 0xfc) >> 2;
+        char_array_4[1] = ((char_array_3[0] & 0x03) << 4) + ((char_array_3[1] & 0xf0) >> 4);
+        char_array_4[2] = ((char_array_3[1] & 0x0f) << 2) + ((char_array_3[2] & 0xc0) >> 6);
+        for (j = 0; j < i + 1; j++) res += base64_chars[char_array_4[j]];
+        while (i++ < 3) res += '=';
+    }
+    return res;
+}
+
+std::vector<unsigned char> base64_decode(const std::string& encoded) {
+    int in_len = static_cast<int>(encoded.size());
+    int i = 0, j = 0, in_ = 0;
+    unsigned char char_array_4[4], char_array_3[3];
+    std::vector<unsigned char> res;
+
+    while (in_len-- && encoded[in_] != '=' && (std::isalnum(encoded[in_]) || (encoded[in_] == '+') || (encoded[in_] == '/'))) {
+        char_array_4[i++] = encoded[in_]; in_++;
+        if (i == 4) {
+            for (i = 0; i < 4; i++) char_array_4[i] = static_cast<unsigned char>(base64_chars.find(char_array_4[i]));
+            char_array_3[0] = (char_array_4[0] << 2) + ((char_array_4[1] & 0x30) >> 4);
+            char_array_3[1] = ((char_array_4[1] & 0xf) << 4) + ((char_array_4[2] & 0x3c) >> 2);
+            char_array_3[2] = ((char_array_4[2] & 0x3) << 6) + char_array_4[3];
+            for (i = 0; i < 3; i++) res.push_back(char_array_3[i]);
+            i = 0;
+        }
+    }
+
+    if (i) {
+        for (j = i; j < 4; j++) char_array_4[j] = 0;
+        for (j = 0; j < 4; j++) char_array_4[j] = static_cast<unsigned char>(base64_chars.find(char_array_4[j]));
+        char_array_3[0] = (char_array_4[0] << 2) + ((char_array_4[1] & 0x30) >> 4);
+        char_array_3[1] = ((char_array_4[1] & 0xf) << 4) + ((char_array_4[2] & 0x3c) >> 2);
+        for (j = 0; j < i - 1; j++) res.push_back(char_array_3[j]);
+    }
+    return res;
+}
+
+#ifdef _WIN32
+static std::vector<unsigned char> hash_sha256(const std::string& input) {
+    BCRYPT_ALG_HANDLE hAlg = nullptr;
+    std::vector<unsigned char> hash(32);
+    if (NT_SUCCESS(BCryptOpenAlgorithmProvider(&hAlg, BCRYPT_SHA256_ALGORITHM, nullptr, 0))) {
+        BCryptHash(hAlg, nullptr, 0, (PUCHAR)input.c_str(), (ULONG)input.size(), hash.data(), 32);
+        BCryptCloseAlgorithmProvider(hAlg, 0);
+    }
+    return hash;
+}
+
+std::string encrypt_aes256(const std::string& plain_text, const std::string& key_str) {
+    BCRYPT_ALG_HANDLE hAlg = nullptr;
+    BCRYPT_KEY_HANDLE hKey = nullptr;
+    std::string result;
+
+    if (!NT_SUCCESS(BCryptOpenAlgorithmProvider(&hAlg, BCRYPT_AES_ALGORITHM, nullptr, 0))) return "";
+    if (!NT_SUCCESS(BCryptSetProperty(hAlg, BCRYPT_CHAINING_MODE, (PBYTE)BCRYPT_CHAIN_MODE_CBC, sizeof(BCRYPT_CHAIN_MODE_CBC), 0))) {
+        BCryptCloseAlgorithmProvider(hAlg, 0); return "";
+    }
+
+    auto key = hash_sha256(key_str);
+    if (!NT_SUCCESS(BCryptGenerateSymmetricKey(hAlg, &hKey, nullptr, 0, key.data(), (ULONG)key.size(), 0))) {
+        BCryptCloseAlgorithmProvider(hAlg, 0); return "";
+    }
+
+    DWORD cbData = 0, cbBuf = 0;
+    BCryptEncrypt(hKey, (PUCHAR)plain_text.c_str(), (ULONG)plain_text.size(), nullptr, nullptr, 0, nullptr, 0, &cbBuf, BCRYPT_BLOCK_PADDING);
+    
+    std::vector<unsigned char> cipher(cbBuf);
+    if (NT_SUCCESS(BCryptEncrypt(hKey, (PUCHAR)plain_text.c_str(), (ULONG)plain_text.size(), nullptr, nullptr, 0, cipher.data(), cbBuf, &cbData, BCRYPT_BLOCK_PADDING))) {
+        result = base64_encode(cipher);
+    }
+
+    BCryptDestroyKey(hKey);
+    BCryptCloseAlgorithmProvider(hAlg, 0);
+    return result;
+}
+
+std::string decrypt_aes256(const std::string& encrypted_base64, const std::string& key_str) {
+    BCRYPT_ALG_HANDLE hAlg = nullptr;
+    BCRYPT_KEY_HANDLE hKey = nullptr;
+    std::string result;
+
+    if (!NT_SUCCESS(BCryptOpenAlgorithmProvider(&hAlg, BCRYPT_AES_ALGORITHM, nullptr, 0))) return "";
+    if (!NT_SUCCESS(BCryptSetProperty(hAlg, BCRYPT_CHAINING_MODE, (PBYTE)BCRYPT_CHAIN_MODE_CBC, sizeof(BCRYPT_CHAIN_MODE_CBC), 0))) {
+        BCryptCloseAlgorithmProvider(hAlg, 0); return "";
+    }
+
+    auto key = hash_sha256(key_str);
+    if (!NT_SUCCESS(BCryptGenerateSymmetricKey(hAlg, &hKey, nullptr, 0, key.data(), (ULONG)key.size(), 0))) {
+        BCryptCloseAlgorithmProvider(hAlg, 0); return "";
+    }
+
+    auto cipher = base64_decode(encrypted_base64);
+    if (cipher.empty()) {
+        BCryptCloseAlgorithmProvider(hAlg, 0);
+        return "";
+    }
+
+    DWORD cbData = 0, cbBuf = 0;
+    BCryptDecrypt(hKey, cipher.data(), (ULONG)cipher.size(), nullptr, nullptr, 0, nullptr, 0, &cbBuf, BCRYPT_BLOCK_PADDING);
+
+    std::vector<unsigned char> plain(cbBuf);
+    if (NT_SUCCESS(BCryptDecrypt(hKey, cipher.data(), (ULONG)cipher.size(), nullptr, nullptr, 0, plain.data(), cbBuf, &cbData, BCRYPT_BLOCK_PADDING))) {
+        result = std::string((char*)plain.data(), cbData);
+    }
+
+    BCryptDestroyKey(hKey);
+    BCryptCloseAlgorithmProvider(hAlg, 0);
+    return result;
+}
+#else
+std::string encrypt_aes256(const std::string& p, const std::string& k) { return ""; }
+std::string decrypt_aes256(const std::string& e, const std::string& k) { return ""; }
+#endif
+
+#ifdef _WIN32
+static std::string color_to_hex(DWORD color) {
+    char buf[8];
+    // Windows stores color as 0xABGR or 0x00BBGGRR, but Registry usually has 0xAABBGGRR
+    // We want #RRGGBB
+    snprintf(buf, sizeof(buf), "#%02x%02x%02x",
+        GetRValue(color),
+        GetGValue(color),
+        GetBValue(color));
+    return std::string(buf);
+}
+
+SystemAppearance get_system_appearance() {
+    SystemAppearance appearance = { false, "#0078d7" }; // Default Windows Blue
+
+    HKEY hKey;
+    // Dark Mode detection
+    if (RegOpenKeyExA(HKEY_CURRENT_USER, "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", 0, KEY_READ, &hKey) == ERROR_SUCCESS) {
+        DWORD value = 1;
+        DWORD size = sizeof(value);
+        if (RegQueryValueExA(hKey, "AppsUseLightTheme", nullptr, nullptr, (LPBYTE)&value, &size) == ERROR_SUCCESS) {
+            appearance.isDarkMode = (value == 0);
+        }
+        RegCloseKey(hKey);
+    }
+
+    // Accent Color detection
+    if (RegOpenKeyExA(HKEY_CURRENT_USER, "Software\\Microsoft\\Windows\\DWM", 0, KEY_READ, &hKey) == ERROR_SUCCESS) {
+        DWORD color = 0;
+        DWORD size = sizeof(color);
+        if (RegQueryValueExA(hKey, "AccentColor", nullptr, nullptr, (LPBYTE)&color, &size) == ERROR_SUCCESS) {
+            appearance.accentColor = color_to_hex(color);
+        }
+        RegCloseKey(hKey);
+    }
+
+    return appearance;
+}
+#else
+SystemAppearance get_system_appearance() {
+    return { false, "#0078d7" }; // Fallback
+}
+#endif
 
 } // namespace helpers
 } // namespace graft

@@ -17,7 +17,7 @@ extern "C" {
   #define GRAFT_PLUGIN_API
 #endif
 
-#define GRAFT_ABI_VERSION 1
+#define GRAFT_ABI_VERSION 2
 
 /**
  * @brief Represents a value passed between the host and plugin.
@@ -35,6 +35,7 @@ typedef struct GraftContext {
     void (*emit_event)(const char* name, const char* json);
     void (*log)(int level, const char* msg);
     const char* (*get_config)(const char* key);
+    const char* (*get_app_path)(void);
 } GraftContext;
 
 #define GRAFT_LOG_DEBUG 0

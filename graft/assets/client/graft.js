@@ -161,7 +161,7 @@
 
     get os() {
       return {
-        execCommand: (cmd) => this.request('os.execCommand', { cmd }),
+        execCommand: (cmd, args) => this.request('os.execCommand', { cmd, args }),
         getEnv: (key) => this.request('os.getEnv', { key }),
         setEnv: (key, value) => this.request('os.setEnv', { key, value }),
         getPlatform: () => this.request('os.getPlatform', {}),
@@ -174,6 +174,7 @@
 
     get window() {
       return {
+        create: (options) => this.request('window.create', options),
         setTitle: (title) => this.request('window.setTitle', { title }),
         minimize: () => this.request('window.minimize', {}),
         maximize: () => this.request('window.maximize', {}),
@@ -192,6 +193,7 @@
     get app() {
       return {
         exit: (code) => this.request('app.exit', { code: code || 0 }),
+        broadcast: (data) => this.request('app.broadcast', data),
         getVersion: () => this.request('app.getVersion', {}),
         getName: () => this.request('app.getName', {}),
         getPath: (name) => this.request('app.getPath', { name })

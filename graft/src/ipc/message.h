@@ -8,12 +8,18 @@
 namespace graft {
 namespace ipc {
 
+struct SharedBuffer {
+    std::string name;
+    uint32_t size;
+};
+
 struct Message {
     uint32_t id;
     std::string token;
     std::string method;
     std::string args;
     std::string window_id;
+    std::vector<SharedBuffer> buffers; // References to shared memory buffers
 
     std::string to_json() const;
     static Message parse(const std::string& json);

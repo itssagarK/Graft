@@ -8,6 +8,12 @@
 
 namespace graft {
 
+#ifdef _WIN32
+  typedef HWND NativeHandle;
+#else
+  typedef void* NativeHandle;
+#endif
+
 // Window event types — mirrors Neutralinojs event system
 enum class WindowEvent {
     Close = 0,
@@ -21,7 +27,11 @@ enum class WindowEvent {
     Hide,
     Maximize,
     Resize,
-    Move
+    Move,
+    TrayClick,
+    MenuClick,
+    Broadcast,
+    AppearanceChange
 };
 
 struct WindowState {
@@ -32,10 +42,12 @@ struct WindowState {
     bool isBorderless = false;
     bool isAlwaysOnTop = false;
 
+#ifdef _WIN32
     // Saved state for fullscreen restore
     DWORD savedStyle = 0;
     DWORD savedExStyle = 0;
     RECT savedRect = {};
+#endif
 };
 
 using WindowEventHandler = std::function<void(WindowEvent, const std::string& jsonData)>;
@@ -52,22 +64,25 @@ public:
     static WindowManager& instance();
 
     /// Register a window and its handle
-    void registerWindow(const std::string& id, HWND hwnd);
+    void registerWindow(const std::string& id, NativeHandle handle);
 
     /// Unregister a window
     void unregisterWindow(const std::string& id);
 
-    /// Get HWND by WindowID
-    HWND getHandle(const std::string& id) const;
+    /// Get handle by WindowID
+    NativeHandle getHandle(const std::string& id) const;
 
-    /// Get WindowID by HWND
-    std::string getWindowId(HWND hwnd) const;
+    /// Get WindowID by handle
+    std::string getWindowId(NativeHandle handle) const;
 
-    /// Set the event handler (called from main.cpp)
-    void setEventHandler(WindowEventHandler handler);
+    /// Set the event handler for a specific window
+    void setEventHandler(const std::string& id, WindowEventHandler handler);
 
     /// Dispatch a window event to the handler
     void dispatchEvent(const std::string& id, WindowEvent event, const std::string& jsonData = "{}");
+
+    /// Broadcast an event to all windows
+    void broadcastEvent(WindowEvent event, const std::string& jsonData = "{}");
 
     // --- Window State Queries ---
     bool isFullscreen(const std::string& id) const;
@@ -101,14 +116,17 @@ public:
     void setResizable(const std::string& id, bool resizable);
     void setIcon(const std::string& id, const std::string& iconPath);
     void setOpacity(const std::string& id, float opacity);  // 0.0 - 1.0
+    void setVibrancy(const std::string& id, bool enabled, const std::string& type = "auto");
     void beginDrag(const std::string& id);
 
     // --- DPI ---
     double getScaleFactor(const std::string& id) const;
     int getDpi(const std::string& id) const;
 
+#ifdef _WIN32
     // --- Win32 WndProc integration ---
     LRESULT handleMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, bool& handled);
+#endif
 
 private:
     WindowManager() = default;
@@ -116,18 +134,19 @@ private:
     WindowManager& operator=(const WindowManager&) = delete;
 
     void setDpiAwareness();
-    void applyDarkMode(HWND hwnd);
+    void applyDarkMode(NativeHandle handle);
     std::string eventToName(WindowEvent event) const;
 
-    std::unordered_map<std::string, HWND> windows_;
-    std::unordered_map<HWND, std::string> hwndToId_;
+    std::unordered_map<std::string, NativeHandle> windows_;
+    std::unordered_map<NativeHandle, std::string> handleToId_;
     std::unordered_map<std::string, WindowState> states_;
     
     // Min/max size constraints per window
-    std::unordered_map<std::string, POINT> minSizes_;
-    std::unordered_map<std::string, POINT> maxSizes_;
+    struct Point { int x; int y; };
+    std::unordered_map<std::string, Point> minSizes_;
+    std::unordered_map<std::string, Point> maxSizes_;
 
-    WindowEventHandler eventHandler_;
+    std::unordered_map<std::string, WindowEventHandler> eventHandlers_;
 };
 
 } // namespace graft
