@@ -6,6 +6,7 @@
 - **Security Hardening:** Added `is_safe_path` validation to `os.openPath` and `os.showItemInFolder` methods in the OS plugin to prevent unauthorized system access via path traversal.
 - **Graft Store Plugin:** [NEW] Implemented a lightweight key-value store plugin with Custom AES-256 encryption via Windows CNG. Supports `storage.set` (with optional encryption), `storage.get`, `storage.delete`, and `storage.clear`.
 - **Environment API & Config Sync:** [NEW] Implemented `os.getPaths()` for OS-specific directories and added bi-directional config sync for `graft.config.json` via `app.config.get` and `app.config.set`.
+- **Theme Bridge:** [NEW] Real-time synchronization of system appearance (Light/Dark mode, Accent Color) between the OS and the web frontend. High-performance events allow for instant CSS adjustments.
 - **Ghost Mode:** [NEW] Implemented native "Efficiency Mode" integration for Windows via `app.setEfficiencyMode()`. Optimized background resource usage for tray-first utilities.
 - **Polyglot SDKs:** [NEW] Launched official language-native SDKs for **Zig, Go, and Odin**. Developers can now build high-performance Graft plugins in their language of choice.
 - **Go-Based CLI:** [NEW] Implemented a high-performance Node.js CLI (to be compiled into a standalone binary) with `graft create` and `graft dev` commands.
@@ -23,7 +24,7 @@ This document tracks the strategic position, daily progress, and future roadmap 
 
 ---
 
-## 📈 Overall Progress: 100% (v1.0 Stable + Strategic Parts 1-3)
+## 📈 Overall Progress: 100% (v1.0 Stable + Strategic Parts 1-4)
 
 - [x] **Windows Core:** IPC, WebView2 integration, and window management.
 - [x] **Plugin SDK:** C-ABI compatibility layer and loading system.
@@ -32,6 +33,7 @@ This document tracks the strategic position, daily progress, and future roadmap 
 - [x] **Performance Engine:** Zero-Copy Shared Memory IPC.
 - [x] **Polyglot Bridge:** Official SDKs for Zig, Go, and Odin.
 - [x] **Ghost Mode:** Native Efficiency Mode & Background Optimization.
+- [x] **Visual Supremacy:** Real-time Theme Bridge & Appearance Sync.
 - [x] **Unified Architecture:** Platform-agnostic `App` class and `IPCServer`.
 - [x] **Native Extras:** Global Shortcuts, OS Notifications, and Shell Integration.
 - [x] **Developer Experience:** Graft Studio Playground and CLI enhancements.
