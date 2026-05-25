@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Get Started - Graft</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌿</text></svg>">
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css">
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar" id="navbar">
+        <div class="container nav-container">
+            <a href="index.html" class="nav-logo">
+                <span class="logo-icon">🌿</span>
+                <span class="logo-text">Graft</span>
+            </a>
+            <ul class="nav-links">
+                <li><a href="index.html">Home</a></li>
+                <li><a href="setup.html" class="active">Get Started</a></li>
+                <li><a href="docs.html">Documentation</a></li>
+                <li><a href="api.html">API Reference</a></li>
+            </ul>
+            <a href="setup.html" class="nav-cta">Get Started</a>
+        </div>
+    </nav>
+
+    <!-- Page Header -->
+    <header class="page-header">
+        <div class="container">
+            <h1>Get Started with Graft</h1>
+            <p>Build your first desktop application in minutes with our comprehensive guide.</p>
+        </div>
+    </header>
+
+    <!-- Setup Content -->
+    <section class="page-body">
+        <div class="container">
+            <div class="setup-steps">
+                <!-- Step 1: Prerequisites -->
+                <div class="setup-step">
+                    <h3><span class="step-badge">1</span> Prerequisites</h3>
+                    <p>Ensure you have the required development tools installed for your target platform.</p>
+
+                    <div class="tabs">
+                        <button class="tab-btn active" data-tab="windows">Windows</button>
+                        <button class="tab-btn" data-tab="macos">macOS</button>
+                        <button class="tab-btn" data-tab="linux">Linux</button>
+                    </div>
+
+                    <div class="tab-content active" id="windows">
+                        <ul class="use-case-card" style="padding: 1.5rem; background: var(--bg-surface);">
+                            <li><strong>Windows 10/11</strong> (64-bit)</li>
+                            <li><strong>Visual Studio 2022</strong> with "Desktop development with C++"</li>
+                            <li><strong>CMake 3.20+</strong></li>
+                            <li><strong>WebView2 Runtime</strong> (pre-installed on modern Windows)</li>
+                        </ul>
+                    </div>
+
+                    <div class="tab-content" id="macos">
+                        <ul class="use-case-card" style="padding: 1.5rem; background: var(--bg-surface);">
+                            <li><strong>macOS 10.15+</strong> (Catalina or later)</li>
+                            <li><strong>Xcode 14+</strong></li>
+                            <li><strong>CMake 3.20+</strong></li>
+                        </ul>
+                    </div>
+
+                    <div class="tab-content" id="linux">
+                        <ul class="use-case-card" style="padding: 1.5rem; background: var(--bg-surface);">
+                            <li><strong>Linux</strong> (Ubuntu 20.04+, Fedora, or Arch)</li>
+                            <li><strong>CMake 3.20+</strong></li>
+                            <li><strong>GTK3 & WebKitGTK</strong> development libraries</li>
+                        </ul>
+                        <div class="code-block" style="margin-top: 1.5rem;">
+                            <pre><code class="language-bash"># Ubuntu/Debian
+sudo apt-get install cmake libgtk-3-dev libwebkit2gtk-4.0-dev</code></pre>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Step 2: Clone -->
+                <div class="setup-step">
+                    <h3><span class="step-badge">2</span> Clone the Repository</h3>
+                    <p>Get the latest source code from the official GitHub repository.</p>
+                    <pre><code class="language-bash">git clone https://github.com/graft-framework/graft.git
+cd graft</code></pre>
+                </div>
+
+                <!-- Step 3: Build -->
+                <div class="setup-step">
+                    <h3><span class="step-badge">3</span> Build from Source</h3>
+                    <p>Configure and build the Graft engine using CMake. This compiles the core C++ framework.</p>
+
+                    <div class="tabs">
+                        <button class="tab-btn active" data-tab="build-windows">Windows</button>
+                        <button class="tab-btn" data-tab="build-macos">macOS</button>
+                        <button class="tab-btn" data-tab="build-linux">Linux</button>
+                    </div>
+
+                    <div class="tab-content active" id="build-windows">
+                        <pre><code class="language-bash">cd graft/graft
+mkdir build && cd build
+cmake .. -G "Visual Studio 17 2022" -A x64
+cmake --build . --config Release</code></pre>
+                    </div>
+
+                    <div class="tab-content" id="build-macos">
+                        <pre><code class="language-bash">cd graft/graft
+mkdir build && cd build
+cmake .. -G Xcode
+cmake --build . --config Release</code></pre>
+                    </div>
+
+                    <div class="tab-content" id="build-linux">
+                        <pre><code class="language-bash">cd graft/graft
+mkdir build && cd build
+cmake .. -G "Unix Makefiles"
+cmake --build . --config Release</code></pre>
+                    </div>
+                </div>
+
+                <!-- Step 4: Create Your App -->
+                <div class="setup-step">
+                    <h3><span class="step-badge">4</span> Create Your Own Application</h3>
+                    <p>Setting up a new project is easy. You just need a configuration file and your web assets.</p>
+
+                    <div class="info-box">
+                        <h4>Recommended: Using the CLI</h4>
+                        <p>The fastest way to start is using our CLI tool which scaffolds everything for you.</p>
+                        <pre style="margin-top: 1rem;"><code class="language-bash">npm install -g graft-cli
+graft create my-app --template react-ts</code></pre>
+                    </div>
+
+                    <h4 style="margin: 2rem 0 1rem; font-size: 1.25rem; color: var(--accent);">Manual Project Structure</h4>
+                    <pre><code class="language-bash">my-app/
+├── app/
+│   └── index.html        # Your main HTML file
+├── client/
+│   └── graft.js          # Injected JS SDK
+└── graft.config.json     # Configuration file</code></pre>
+                </div>
+
+                <!-- Step 5: Configuration -->
+                <div class="setup-step">
+                    <h3><span class="step-badge">5</span> Configuration</h3>
+                    <p>Define your app metadata, window settings, and permissions in <code>graft.config.json</code>.</p>
+                    <pre><code class="language-json">{
+  "applicationId": "com.mycompany.myapp",
+  "version": "1.0.0",
+  "startUrl": "app/index.html",
+  "window": {
+    "title": "My Graft App",
+    "width": 1200,
+    "height": 800
+  },
+  "permissions": {
+    "fs": ["read", "write"],
+    "os": ["read"],
+    "clipboard": ["*"]
+  }
+}</code></pre>
+                    <div class="warning-box">
+                        <h4>Security Tip</h4>
+                        <p>Always follow the principle of least privilege. Only grant permissions that your application strictly requires for its functionality.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="container">
+            <div class="footer-content">
+                <div class="footer-section">
+                    <a href="index.html" class="nav-logo" style="margin-bottom: 1.5rem;">
+                        <span class="logo-icon">🌿</span>
+                        <span class="logo-text">Graft</span>
+                    </a>
+                    <p>A high-performance desktop framework bridging modern web technologies with native power.</p>
+                </div>
+                <div class="footer-section">
+                    <h4>Resources</h4>
+                    <ul>
+                        <li><a href="index.html#features">Features</a></li>
+                        <li><a href="docs.html">Documentation</a></li>
+                        <li><a href="setup.html">Get Started</a></li>
+                        <li><a href="api.html">API Reference</a></li>
+                    </ul>
+                </div>
+                <div class="footer-section">
+                    <h4>Community</h4>
+                    <ul>
+                        <li><a href="https://github.com/graft-framework/graft" target="_blank">GitHub</a></li>
+                        <li><a href="https://github.com/graft-framework/graft/issues" target="_blank">Issues</a></li>
+                        <li><a href="https://github.com/graft-framework/graft/releases" target="_blank">Releases</a></li>
+                    </ul>
+                </div>
+                <div class="footer-section">
+                    <h4>Legal</h4>
+                    <ul>
+                        <li><a href="#">Privacy Policy</a></li>
+                        <li><a href="#">Terms of Service</a></li>
+                        <li><a href="https://github.com/graft-framework/graft/blob/main/LICENSE" target="_blank">License</a></li>
+                    </ul>
+                </div>
+            </div>
+            <div class="footer-bottom">
+                <p>&copy; 2026 Graft Framework. Built by the community.</p>
+                <p>MIT License</p>
+            </div>
+        </div>
+    </footer>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-json.min.js"></script>
+    <script src="main.js"></script>
+</body>
+</html>

@@ -200,7 +200,7 @@ class Graft extends EventEmitter {
   // OS API
   get os() {
     return {
-      execCommand: (cmd: string) => this.request('os.execCommand', { cmd }),
+      execCommand: (cmd: string, args?: string[]) => this.request('os.execCommand', { cmd, args }),
       getEnv: (key: string) => this.request('os.getEnv', { key }),
       setEnv: (key: string, value: string) =>
         this.request('os.setEnv', { key, value }),
@@ -215,6 +215,14 @@ class Graft extends EventEmitter {
   // Window API
   get window() {
     return {
+      create: (options: {
+        id?: string;
+        title?: string;
+        width?: number;
+        height?: number;
+        url?: string;
+        borderless?: boolean;
+      }) => this.request('window.create', options),
       setTitle: (title: string) => this.request('window.setTitle', { title }),
       minimize: () => this.request('window.minimize', {}),
       maximize: () => this.request('window.maximize', {}),
@@ -238,6 +246,7 @@ class Graft extends EventEmitter {
   get app() {
     return {
       exit: (code?: number) => this.request('app.exit', { code: code || 0 }),
+      broadcast: (data: any) => this.request('app.broadcast', data),
       getVersion: () => this.request('app.getVersion', {}),
       getName: () => this.request('app.getName', {}),
       getPath: (name: string) => this.request('app.getPath', { name })

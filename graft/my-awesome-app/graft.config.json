@@ -1,0 +1,16 @@
+{
+  "applicationId": "com.graft.myapp",
+  "version": "1.0.0",
+  "startUrl": "index.html",
+  "window": {
+    "title": "My Graft App",
+    "width": 1000,
+    "height": 700,
+    "resizable": true
+  },
+  "permissions": {
+    "fs": ["read"],
+    "os": ["read"],
+    "dialog": ["*"]
+  }
+}

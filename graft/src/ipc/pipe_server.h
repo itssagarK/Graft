@@ -1,6 +1,7 @@
 #ifndef GRAFT_PIPE_SERVER_H
 #define GRAFT_PIPE_SERVER_H
 
+#include "ipc_server.h"
 #include <windows.h>
 #include <string>
 #include <functional>
@@ -10,16 +11,14 @@
 namespace graft {
 namespace ipc {
 
-class PipeServer {
+class NamedPipeServer : public IPCServer {
 public:
-    using MessageHandler = std::function<std::string(const std::string&)>;
+    NamedPipeServer(const std::string& pipe_name);
+    ~NamedPipeServer();
 
-    PipeServer(const std::string& pipe_name);
-    ~PipeServer();
-
-    void start();
-    void stop();
-    void set_handler(MessageHandler handler);
+    void start() override;
+    void stop() override;
+    void set_handler(MessageHandler handler) override;
 
     static std::string generate_pipe_name(DWORD pid);
 

@@ -14,6 +14,9 @@ namespace ipc { class PipeClient; }
 namespace plugins {
 
 struct PluginInfo {
+    PluginInfo();
+    ~PluginInfo();
+
     std::string name;
     std::string path;
     std::string version;
@@ -32,6 +35,8 @@ public:
     ~PluginLoader();
 
     void set_host_path(const std::string& path) { host_path_ = path; }
+    void set_app_path(const std::string& path) { app_path_ = path; }
+    const std::string& get_app_path() const { return app_path_; }
 
     std::shared_ptr<PluginInfo> load_plugin(const std::string& name, const std::string& path, bool sandbox = false);
     bool unload_plugin(const std::string& name);
@@ -48,6 +53,7 @@ private:
     bool load_sandboxed(std::shared_ptr<PluginInfo> plugin);
 
     std::string host_path_;
+    std::string app_path_;
     struct Impl;
     std::unique_ptr<Impl> impl_;
 };

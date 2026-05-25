@@ -1,211 +1,160 @@
-#include <graft/graft_plugin.h>
-#include <nlohmann/json.hpp>
+#include <graft/graft_plugin_cpp.h>
 #include <fstream>
 #include <sys/stat.h>
 #include <direct.h>
 #include <windows.h>
-#include <string>
 #include <vector>
 #include <filesystem>
 #include <io.h>
 
 using json = nlohmann::json;
 
-static GraftContext* g_ctx = nullptr;
-
-// Thread-safe result helper: uses thread_local to prevent data races
-static GraftValue make_result(const json& j) {
-    thread_local std::string tl_buffer;
-    tl_buffer = j.dump();
-    return { tl_buffer.c_str() };
-}
-
-static std::wstring utf8_to_wide(const std::string& utf8) {
-    if (utf8.empty()) return L"";
-    int size = MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(),
-        static_cast<int>(utf8.size()), nullptr, 0);
-    if (size <= 0) return L"";
-    std::wstring result(size, 0);
-    MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(),
-        static_cast<int>(utf8.size()), &result[0], size);
-    return result;
-}
-
-static std::string wide_to_utf8(const std::wstring& wide) {
-    if (wide.empty()) return "";
-    int size = WideCharToMultiByte(CP_UTF8, 0, wide.c_str(),
-        static_cast<int>(wide.size()), nullptr, 0, nullptr, nullptr);
-    if (size <= 0) return "";
-    std::string result(size, 0);
-    WideCharToMultiByte(CP_UTF8, 0, wide.c_str(),
-        static_cast<int>(wide.size()), &result[0], size, nullptr, nullptr);
-    return result;
-}
-
-// Security: validate path doesn't escape the working directory
-static bool is_safe_path(const std::string& path) {
-    try {
-        std::filesystem::path p = std::filesystem::weakly_canonical(path);
-        std::string normalized = p.string();
-        // Block obvious traversal attempts
-        if (normalized.find("..") != std::string::npos) return false;
-        return true;
-    } catch (...) {
-        return false;
-    }
-}
-
-extern "C" {
-
-void graft_plugin_init(GraftContext* ctx) {
-    g_ctx = ctx;
-    if (g_ctx) {
-        g_ctx->log(GRAFT_LOG_INFO, "graft-fs plugin initialized");
-    }
-}
-
-void graft_plugin_shutdown() {
-    if (g_ctx) {
-        g_ctx->log(GRAFT_LOG_INFO, "graft-fs plugin shutting down");
-    }
-}
-
-GraftValue graft_plugin_call(const char* method, const char* json_args) {
-    std::string m(method);
-    json args;
-    try {
-        args = json::parse(json_args);
-    } catch (...) {
-        return make_result({{"error", "Invalid JSON arguments"}});
+class FSPlugin : public graft::Plugin {
+public:
+    void on_init(graft::PluginContext& ctx) override {
+        ctx_ = &ctx;
+        ctx.log_info("graft-fs plugin initialized");
     }
 
-    if (m == "fs.readFile" || m == "readFile") {
-        std::string path = args.value("path", "");
-        if (path.empty()) return make_result({{"error", "Path is required"}});
-        if (!is_safe_path(path)) return make_result({{"error", "Path traversal denied"}});
+    ::GraftValue on_call(const std::string& method, const json& args) override {
+        if (method == "fs.readFile" || method == "readFile") {
+            std::string path = args.value("path", "");
+            if (path.empty()) return graft::PluginResult::error("Path is required");
+            if (!is_safe_path(path)) return graft::PluginResult::error("Path traversal denied");
 
-        std::ifstream file(path, std::ios::binary);
-        if (!file.is_open()) return make_result({{"error", "File not found: " + path}});
-        std::string content((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
-        return make_result({{"content", content}});
-    }
-    else if (m == "fs.writeFile" || m == "writeFile") {
-        std::string path = args.value("path", "");
-        std::string content = args.value("content", "");
-        if (path.empty()) return make_result({{"error", "Path is required"}});
-        if (!is_safe_path(path)) return make_result({{"error", "Path traversal denied"}});
+            std::ifstream file(path, std::ios::binary);
+            if (!file.is_open()) return graft::PluginResult::error("File not found: " + path);
+            std::string content((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+            return graft::PluginResult::from_value({{"content", content}});
+        }
+        else if (method == "fs.writeFile" || method == "writeFile") {
+            std::string path = args.value("path", "");
+            std::string content = args.value("content", "");
+            if (path.empty()) return graft::PluginResult::error("Path is required");
+            if (!is_safe_path(path)) return graft::PluginResult::error("Path traversal denied");
 
-        std::ofstream file(path, std::ios::binary);
-        if (!file.is_open()) return make_result({{"error", "Failed to open for writing: " + path}});
-        file << content;
-        return make_result({{"ok", true}});
-    }
-    else if (m == "fs.exists" || m == "exists") {
-        std::string path = args.value("path", "");
-        if (path.empty()) return make_result({{"error", "Path is required"}});
-        bool exists = std::filesystem::exists(path);
-        return make_result({{"exists", exists}});
-    }
-    else if (m == "fs.readDir" || m == "readDir") {
-        std::string path = args.value("path", "");
-        if (path.empty()) return make_result({{"error", "Path is required"}});
-        if (!is_safe_path(path)) return make_result({{"error", "Path traversal denied"}});
+            std::ofstream file(path, std::ios::binary);
+            if (!file.is_open()) return graft::PluginResult::error("Failed to open file for writing");
+            file.write(content.c_str(), content.size());
+            return graft::PluginResult::ok();
+        }
+        else if (method == "fs.exists" || method == "exists") {
+            std::string path = args.value("path", "");
+            if (path.empty()) return graft::PluginResult::error("Path is required");
+            if (!is_safe_path(path)) return graft::PluginResult::error("Path traversal denied");
 
-        std::vector<json> entries;
-        WIN32_FIND_DATAW find_data;
-        std::wstring wpath = utf8_to_wide(path);
-        HANDLE hFind = FindFirstFileW((wpath + L"\\*").c_str(), &find_data);
-        if (hFind == INVALID_HANDLE_VALUE) return make_result({{"error", "Cannot read directory"}});
-        do {
-            std::wstring name(find_data.cFileName);
-            if (name != L"." && name != L"..") {
-                json entry;
-                entry["name"] = wide_to_utf8(name);
-                entry["isDirectory"] = (find_data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
-                // Add file size for files
-                if (!(find_data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {
-                    uint64_t size = (static_cast<uint64_t>(find_data.nFileSizeHigh) << 32) | find_data.nFileSizeLow;
-                    entry["size"] = size;
+            bool exists = std::filesystem::exists(path);
+            return graft::PluginResult::from_value({{"exists", exists}});
+        }
+        else if (method == "fs.readDir" || method == "readDir") {
+            std::string path = args.value("path", "");
+            if (path.empty()) return graft::PluginResult::error("Path is required");
+            if (!is_safe_path(path)) return graft::PluginResult::error("Path traversal denied");
+
+            std::vector<json> entries;
+            try {
+                for (const auto& entry : std::filesystem::directory_iterator(path)) {
+                    json e;
+                    e["name"] = entry.path().filename().string();
+                    e["isDirectory"] = entry.is_directory();
+                    e["size"] = entry.is_regular_file() ? std::filesystem::file_size(entry.path()) : 0;
+                    entries.push_back(e);
                 }
-                entries.push_back(entry);
+                return graft::PluginResult::from_value({{"entries", entries}});
+            } catch (const std::exception& e) {
+                return graft::PluginResult::error(e.what());
             }
-        } while (FindNextFileW(hFind, &find_data));
-        FindClose(hFind);
-        return make_result({{"entries", entries}});
-    }
-    else if (m == "fs.createDir" || m == "createDir") {
-        std::string path = args.value("path", "");
-        if (path.empty()) return make_result({{"error", "Path is required"}});
-        if (!is_safe_path(path)) return make_result({{"error", "Path traversal denied"}});
-
-        try {
-            std::filesystem::create_directories(path);
-            return make_result({{"ok", true}});
-        } catch (const std::exception& e) {
-            return make_result({{"error", std::string("Failed to create directory: ") + e.what()}});
         }
-    }
-    else if (m == "fs.deleteFile" || m == "deleteFile") {
-        std::string path = args.value("path", "");
-        if (path.empty()) return make_result({{"error", "Path is required"}});
-        if (!is_safe_path(path)) return make_result({{"error", "Path traversal denied"}});
+        else if (method == "fs.createDir" || method == "createDir") {
+            std::string path = args.value("path", "");
+            if (path.empty()) return graft::PluginResult::error("Path is required");
+            if (!is_safe_path(path)) return graft::PluginResult::error("Path traversal denied");
 
-        try {
+            if (std::filesystem::create_directories(path)) {
+                return graft::PluginResult::ok();
+            }
+            return graft::PluginResult::error("Failed to create directory");
+        }
+        else if (method == "fs.deleteFile" || method == "deleteFile") {
+            std::string path = args.value("path", "");
+            if (path.empty()) return graft::PluginResult::error("Path is required");
+            if (!is_safe_path(path)) return graft::PluginResult::error("Path traversal denied");
+
             if (std::filesystem::remove(path)) {
-                return make_result({{"ok", true}});
+                return graft::PluginResult::ok();
             }
-            return make_result({{"error", "File not found"}});
-        } catch (const std::exception& e) {
-            return make_result({{"error", std::string("Delete failed: ") + e.what()}});
+            return graft::PluginResult::error("Failed to delete file");
         }
-    }
-    else if (m == "fs.deleteDir" || m == "deleteDir") {
-        std::string path = args.value("path", "");
-        if (path.empty()) return make_result({{"error", "Path is required"}});
-        if (!is_safe_path(path)) return make_result({{"error", "Path traversal denied"}});
+        else if (method == "fs.deleteDir" || method == "deleteDir") {
+            std::string path = args.value("path", "");
+            bool recursive = args.value("recursive", false);
+            if (path.empty()) return graft::PluginResult::error("Path is required");
+            if (!is_safe_path(path)) return graft::PluginResult::error("Path traversal denied");
 
-        try {
-            auto count = std::filesystem::remove_all(path);
-            return make_result({{"ok", true}, {"removed", static_cast<int>(count)}});
-        } catch (const std::exception& e) {
-            return make_result({{"error", std::string("Delete failed: ") + e.what()}});
+            if (recursive) {
+                std::filesystem::remove_all(path);
+            } else {
+                std::filesystem::remove(path);
+            }
+            return graft::PluginResult::ok();
         }
-    }
-    else if (m == "fs.copyFile" || m == "copyFile") {
-        std::string src = args.value("src", "");
-        std::string dest = args.value("dest", "");
-        if (src.empty() || dest.empty()) return make_result({{"error", "src and dest are required"}});
-        if (!is_safe_path(src) || !is_safe_path(dest)) return make_result({{"error", "Path traversal denied"}});
+        else if (method == "fs.copyFile" || method == "copyFile") {
+            std::string src = args.value("from", "");
+            std::string dest = args.value("to", "");
+            if (src.empty() || dest.empty()) return graft::PluginResult::error("Source and destination are required");
+            if (!is_safe_path(src) || !is_safe_path(dest)) return graft::PluginResult::error("Path traversal denied");
 
-        try {
             std::filesystem::copy_file(src, dest, std::filesystem::copy_options::overwrite_existing);
-            return make_result({{"ok", true}});
-        } catch (const std::exception& e) {
-            return make_result({{"error", std::string("Copy failed: ") + e.what()}});
+            return graft::PluginResult::ok();
         }
+        else if (method == "fs.getStats" || method == "getStats") {
+            std::string path = args.value("path", "");
+            if (path.empty()) return graft::PluginResult::error("Path is required");
+            if (!is_safe_path(path)) return graft::PluginResult::error("Path traversal denied");
+
+            try {
+                auto status = std::filesystem::status(path);
+                json stats;
+                stats["size"] = std::filesystem::is_regular_file(status) ? std::filesystem::file_size(path) : 0;
+                stats["isDirectory"] = std::filesystem::is_directory(status);
+                stats["isSymbolicLink"] = std::filesystem::is_symlink(status);
+                
+                auto last_write = std::filesystem::last_write_time(path);
+                auto sct = std::chrono::time_point_cast<std::chrono::seconds>(last_write - std::filesystem::file_time_type::clock::now() + std::chrono::system_clock::now());
+                stats["lastModified"] = sct.time_since_epoch().count();
+
+                return graft::PluginResult::from_value(stats);
+            } catch (const std::exception& e) {
+                return graft::PluginResult::error(e.what());
+            }
+        }
+
+        return graft::PluginResult::error("Unknown method: " + method);
     }
-    else if (m == "fs.getStats" || m == "getStats") {
-        std::string path = args.value("path", "");
-        if (path.empty()) return make_result({{"error", "Path is required"}});
+
+private:
+    graft::PluginContext* ctx_ = nullptr;
+
+    bool is_safe_path(const std::string& path) {
+        if (!ctx_) return false;
+        std::string app_path = ctx_->get_app_path();
+        if (app_path.empty()) return false;
 
         try {
-            auto status = std::filesystem::status(path);
-            auto fsize = std::filesystem::file_size(path);
-            auto ftime = std::filesystem::last_write_time(path);
-
-            json stats;
-            stats["size"] = fsize;
-            stats["isFile"] = std::filesystem::is_regular_file(status);
-            stats["isDirectory"] = std::filesystem::is_directory(status);
-            stats["isSymlink"] = std::filesystem::is_symlink(status);
-
-            return make_result(stats);
-        } catch (const std::exception& e) {
-            return make_result({{"error", std::string("Stats failed: ") + e.what()}});
+            std::filesystem::path app_root = std::filesystem::weakly_canonical(app_path);
+            std::filesystem::path p = std::filesystem::weakly_canonical(path);
+            
+            std::string s_root = app_root.string();
+            std::string s_path = p.string();
+            
+            if (s_path.size() < s_root.size()) return false;
+            if (s_path.substr(0, s_root.size()) != s_root) return false;
+            
+            return true;
+        } catch (...) {
+            return false;
         }
     }
+};
 
-    return make_result({{"error", "Unknown method: " + m}});
-}
-
-} // extern "C"
+GRAFT_PLUGIN(FSPlugin)

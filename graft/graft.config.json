@@ -13,7 +13,9 @@
     "resizable": true,
     "fullScreen": false,
     "center": true,
-    "alwaysOnTop": false
+    "alwaysOnTop": false,
+    "persistState": true,
+    "borderless": false
   },
   "plugins": [],
   "permissions": {

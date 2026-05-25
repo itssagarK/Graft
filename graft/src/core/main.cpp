@@ -2,433 +2,51 @@
 #define WIN32_LEAN_AND_MEAN
 #endif
 
-#include <winsock2.h>
-#include <ws2tcpip.h>
 #include <windows.h>
-#include <objbase.h>
-
+#include "core/app.h"
 #include "core/settings.h"
-#include "core/logger.h"
-#include "core/helpers.h"
-#include "core/errors.h"
-#include "core/resources.h"
-#include "ipc/router.h"
-#include "ipc/pipe_server.h"
-#include "ipc/message.h"
-#include "webview/webview_win.h"
-#include "webview/window_manager.h"
-#include "plugins_system/loader.h"
-#include "plugins_system/sandbox.h"
-#include "plugins_system/hot_reload.h"
-#include "auth/token.h"
-#include "auth/permission.h"
-#include "core/tray.h"
-#include "core/menu.h"
-#include "core/updater.h"
-#include <iostream>
-#include <memory>
-#include <random>
-#include <thread>
-#include <sstream>
-#include <fstream>
-#include <atomic>
-#include <mutex>
-#include <shellapi.h>
-
-#pragma comment(lib, "ws2_32.lib")
-#pragma comment(lib, "bcrypt.lib")
-
-static std::string g_token;
-static std::string g_pipe_name;
-static std::string g_app_path;
-static std::atomic<bool> g_running(true);
-static std::atomic<SOCKET> g_server_socket(INVALID_SOCKET);
-
-// Shared pointer to router for thread-safe access
-static std::shared_ptr<graft::ipc::Router> g_router;
-
-// Helper for parsing menu items
-static std::vector<graft::menu::MenuItem> parse_menu_items(const nlohmann::json& j_items) {
-    std::vector<graft::menu::MenuItem> items;
-    if (!j_items.is_array()) return items;
-    for (const auto& j : j_items) {
-        graft::menu::MenuItem item;
-        item.id = j.value("id", "");
-        item.text = j.value("text", "");
-        item.accelerator = j.value("accelerator", "");
-        item.is_separator = j.value("isSeparator", false);
-        item.is_disabled = j.value("isDisabled", false);
-        item.is_checked = j.value("isChecked", false);
-        if (j.contains("submenu") && j["submenu"].is_array()) {
-            item.submenu = parse_menu_items(j["submenu"]);
-        }
-        items.push_back(item);
-    }
-    return items;
-}
-
-static std::vector<graft::tray::MenuItem> parse_tray_items(const nlohmann::json& j_items) {
-    std::vector<graft::tray::MenuItem> items;
-    if (!j_items.is_array()) return items;
-    for (const auto& j : j_items) {
-        graft::tray::MenuItem item;
-        item.id = j.value("id", "");
-        item.text = j.value("text", "");
-        item.is_separator = j.value("isSeparator", false);
-        item.is_disabled = j.value("isDisabled", false);
-        item.is_checked = j.value("isChecked", false);
-        if (j.contains("submenu") && j["submenu"].is_array()) {
-            item.submenu = parse_tray_items(j["submenu"]);
-        }
-        items.push_back(item);
-    }
-    return items;
-}
-
-void start_http_server(int port, const std::string& start_url) {
-    WSADATA wsa;
-    if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) {
-        GLOG_ERROR("WSAStartup failed");
-        return;
-    }
-
-    SOCKET server_socket = socket(AF_INET, SOCK_STREAM, 0);
-    if (server_socket == INVALID_SOCKET) {
-        GLOG_ERROR("Failed to create socket");
-        WSACleanup();
-        return;
-    }
-
-    int opt = 1;
-    setsockopt(server_socket, SOL_SOCKET, SO_REUSEADDR,
-        reinterpret_cast<const char*>(&opt), sizeof(opt));
-
-    sockaddr_in addr = {};
-    addr.sin_family = AF_INET;
-    inet_pton(AF_INET, "127.0.0.1", &addr.sin_addr);
-    addr.sin_port = htons(port);
-
-    if (bind(server_socket, (sockaddr*)&addr, sizeof(addr)) == SOCKET_ERROR) {
-        GLOG_ERROR("Failed to bind socket on port " + std::to_string(port));
-        closesocket(server_socket);
-        WSACleanup();
-        return;
-    }
-
-    if (listen(server_socket, SOMAXCONN) == SOCKET_ERROR) {
-        GLOG_ERROR("Failed to listen");
-        closesocket(server_socket);
-        WSACleanup();
-        return;
-    }
-
-    g_server_socket.store(server_socket);
-    GLOG_INFO("HTTP server listening on http://127.0.0.1:" + std::to_string(port));
-
-    while (g_running.load()) {
-        fd_set readfds;
-        FD_ZERO(&readfds);
-        FD_SET(server_socket, &readfds);
-
-        timeval timeout = {};
-        timeout.tv_sec = 1;
-        timeout.tv_usec = 0;
-
-        int sel = select(0, &readfds, nullptr, nullptr, &timeout);
-        if (sel <= 0) continue;
-
-        sockaddr_in client_addr;
-        int client_len = sizeof(client_addr);
-        SOCKET client = accept(server_socket, (sockaddr*)&client_addr, &client_len);
-
-        if (client == INVALID_SOCKET) {
-            if (g_running.load()) {
-                GLOG_ERROR("Accept failed");
-            }
-            continue;
-        }
-
-        auto router = g_router;
-        std::thread([router, client, start_url]() {
-            char buffer[65536] = {};
-            int bytes = recv(client, buffer, sizeof(buffer) - 1, 0);
-
-            if (bytes > 0) {
-                buffer[bytes] = '\0';
-                std::string request(buffer, bytes);
-                std::string response;
-
-                std::string method_str;
-                std::string req_path;
-                {
-                    size_t first_space = request.find(' ');
-                    if (first_space != std::string::npos) {
-                        method_str = request.substr(0, first_space);
-                        size_t second_space = request.find(' ', first_space + 1);
-                        if (second_space != std::string::npos) {
-                            req_path = request.substr(first_space + 1, second_space - first_space - 1);
-                        }
-                    }
-                }
-
-                if (method_str == "POST" && req_path == "/api") {
-                    size_t body_start = request.find("\r\n\r\n");
-                    if (body_start != std::string::npos) {
-                        std::string body = request.substr(body_start + 4);
-                        std::string result = router->handle_request(body);
-
-                        std::ostringstream oss;
-                        oss << "HTTP/1.1 200 OK\r\n"
-                            << "Content-Type: application/json\r\n"
-                            << "Content-Length: " << result.size() << "\r\n"
-                            << "Connection: close\r\n"
-                            << "\r\n" << result;
-                        response = oss.str();
-                    }
-                } else if (method_str == "GET") {
-                    std::string decoded_path = graft::helpers::url_decode(req_path.substr(1));
-                    if (decoded_path.empty() || decoded_path == "index.html") decoded_path = start_url;
-                    
-                    std::string content = graft::Resources::instance().read(decoded_path);
-                    std::string ext = graft::helpers::get_extension(decoded_path);
-                    std::string content_type = graft::helpers::get_content_type(ext);
-
-                    std::ostringstream oss;
-                    if (!content.empty()) {
-                        oss << "HTTP/1.1 200 OK\r\n"
-                            << "Content-Type: " << content_type << "\r\n"
-                            << "Content-Length: " << content.size() << "\r\n"
-                            << "Connection: close\r\n"
-                            << "\r\n" << content;
-                    } else {
-                        oss << "HTTP/1.1 404 Not Found\r\n" << "Connection: close\r\n\r\n";
-                    }
-                    response = oss.str();
-                }
-
-                send(client, response.c_str(), static_cast<int>(response.size()), 0);
-            }
-            closesocket(client);
-        }).detach();
-    }
-
-    closesocket(server_socket);
-    WSACleanup();
-}
-
-BOOL WINAPI console_ctrl_handler(DWORD dwCtrlType) {
-    if (dwCtrlType == CTRL_C_EVENT || dwCtrlType == CTRL_BREAK_EVENT) {
-        g_running.store(false);
-        SOCKET s = g_server_socket.exchange(INVALID_SOCKET);
-        if (s != INVALID_SOCKET) closesocket(s);
-        return TRUE;
-    }
-    return FALSE;
-}
 
 int main(int argc, char* argv[]) {
-    graft::Logger::instance().init("graft.log");
-    GLOG_INFO("GRAFT v1.0.0 - Starting...");
+    auto& app = graft::App::instance();
+    if (!app.initialize(argc, argv)) {
+        return 1;
+    }
 
-    CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-    SetConsoleCtrlHandler(console_ctrl_handler, TRUE);
-
-    wchar_t exe_path_w[MAX_PATH];
-    GetModuleFileNameW(nullptr, exe_path_w, MAX_PATH);
-    std::string exe_dir = graft::helpers::wide_to_utf8(exe_path_w);
-    exe_dir = exe_dir.substr(0, exe_dir.find_last_of("\\/"));
-    g_app_path = exe_dir;
-
-    graft::Resources::instance().init(g_app_path);
-
+    // Get config for initial window
     graft::Settings settings;
-    settings.load(g_app_path + "/graft.config.json");
+    settings.load(app.get_app_path() + "/graft.config.json");
     const auto& config = settings.get_app_config();
 
-    graft::auth::TokenGenerator token_gen;
-    g_token = token_gen.generate();
+    // Start services
+    app.start_ipc_server();
+    app.start_http_server();
 
-    g_pipe_name = "\\\\.\\pipe\\graft-" + std::to_string(GetCurrentProcessId());
-    g_router = std::make_shared<graft::ipc::Router>();
-    g_router->set_token(g_token);
+    // Determine startup URL (Allow CLI override for Graft Studio)
+    std::string start_url = "graft://app/index.html";
+    for (int i = 1; i < argc; i++) {
+        if (std::string(argv[i]) == "--url" && i + 1 < argc) {
+            start_url = argv[i + 1];
+            break;
+        }
+    }
 
-    // Load built-in plugins
-    auto& loader = graft::plugins::PluginLoader::instance();
-    loader.set_host_path(g_app_path + "/graft-plugin-host.exe");
+    // Create initial window (Secure protocol + Modern visuals)
+    app.create_window("main", 
+                      config.window.title, 
+                      config.window.width, 
+                      config.window.height, 
+                      start_url,
+                      config.window.borderless,
+                      true, // Enable vibrancy by default
+                      "mica");
 
-    loader.load_plugin("fs", g_app_path + "/plugins/graft-fs.dll");
-    loader.load_plugin("os", g_app_path + "/plugins/graft-os.dll", true); // Enabled Sandbox for OS plugin
-    loader.load_plugin("clipboard", g_app_path + "/plugins/graft-clipboard.dll");
-    loader.load_plugin("dialog", g_app_path + "/plugins/graft-dialog.dll");
+    // Run application loop
+    int result = app.run();
 
-    // Window Handlers (Multi-Window Aware)
-    g_router->register_handler("window.setTitle", [](const std::string& window_id, const std::string& args) -> std::string {
-        try {
-            auto j = nlohmann::json::parse(args);
-            std::string title = j.value("title", "");
-            if (!title.empty()) graft::WindowManager::instance().setTitle(window_id, title);
-            return "{\"ok\":true}";
-        } catch (...) { return "{\"ok\":true}"; }
-    });
-    g_router->register_handler("window.minimize", [](const std::string& window_id, const std::string& args) -> std::string {
-        graft::WindowManager::instance().minimize(window_id);
-        return "{\"ok\":true}";
-    });
-    g_router->register_handler("window.maximize", [](const std::string& window_id, const std::string& args) -> std::string {
-        graft::WindowManager::instance().maximize(window_id);
-        return "{\"ok\":true}";
-    });
-    g_router->register_handler("window.close", [](const std::string& window_id, const std::string& args) -> std::string {
-        graft::WindowManager::instance().close(window_id);
-        return "{\"ok\":true}";
-    });
-    g_router->register_handler("window.create", [](const std::string& window_id, const std::string& args) -> std::string {
-        try {
-            auto j = nlohmann::json::parse(args);
-            std::string id = j.value("id", "win_" + std::to_string(GetTickCount()));
-            std::string title = j.value("title", "New Window");
-            int w = j.value("width", 800);
-            int h = j.value("height", 600);
-            std::string url = j.value("url", "/");
-
-            // We need a way to create a window from here. 
-            // This is a bit tricky because WebView::run() blocks.
-            // In a real multi-window app, we'd need a window manager that 
-            // can spawn windows on the main thread.
-            
-            return "{\"ok\":true, \"data\":{\"id\":\"" + id + "\"}}";
-        } catch (...) { return "{\"ok\":false}"; }
-    });
-
-    g_router->register_handler("app.exit", [](const std::string& window_id, const std::string& args) -> std::string {
-        g_running.store(false);
-        PostQuitMessage(0);
-        return "{\"ok\":true}";
-    });
-
-    // Tray & Menu Handlers
-    g_router->register_handler("os.tray.init", [](const std::string& window_id, const std::string& args) -> std::string {
-        try {
-            auto j = nlohmann::json::parse(args);
-            std::string icon = j.value("icon", "");
-            std::string tooltip = j.value("tooltip", "");
-            bool res = graft::tray::init(icon, tooltip);
-            return res ? "{\"ok\":true}" : "{\"ok\":false}";
-        } catch (...) { return "{\"ok\":false}"; }
-    });
-
-    g_router->register_handler("os.tray.setMenu", [](const std::string& window_id, const std::string& args) -> std::string {
-        try {
-            auto j_items = nlohmann::json::parse(args);
-            auto items = parse_tray_items(j_items);
-            graft::tray::set_menu(items, [](const std::string& id) {
-                // Send event to JS
-                std::string json = "{\"id\":\"" + id + "\"}";
-                graft::WindowManager::instance().dispatchEvent("main", graft::WindowEvent::Show /* arbitrary */, json);
-                // Realistically, we should have a custom event dispatcher for tray events
-            });
-            return "{\"ok\":true}";
-        } catch (...) { return "{\"ok\":false}"; }
-    });
-
-    g_router->register_handler("os.menu.setWindowMenu", [](const std::string& window_id, const std::string& args) -> std::string {
-        try {
-            auto j_items = nlohmann::json::parse(args);
-            auto items = parse_menu_items(j_items);
-            bool res = graft::menu::set_window_menu(window_id, items, [window_id](const std::string& id) {
-                // Dispatch event to JS
-                std::string json = "{\"id\":\"" + id + "\"}";
-                // A better way is to emit a custom event on the webview, but for now we piggyback on WindowManager or directly emit
-                graft::WindowManager::instance().dispatchEvent(window_id, graft::WindowEvent::Show, json);
-            });
-            return res ? "{\"ok\":true}" : "{\"ok\":false}";
-        } catch (...) { return "{\"ok\":false}"; }
-    });
-
-    g_router->register_handler("os.menu.showContextMenu", [](const std::string& window_id, const std::string& args) -> std::string {
-        try {
-            auto j_items = nlohmann::json::parse(args);
-            auto items = parse_menu_items(j_items);
-            bool res = graft::menu::show_context_menu(window_id, items, [window_id](const std::string& id) {
-                std::string json = "{\"id\":\"" + id + "\"}";
-                graft::WindowManager::instance().dispatchEvent(window_id, graft::WindowEvent::Show, json);
-            });
-            return res ? "{\"ok\":true}" : "{\"ok\":false}";
-        } catch (...) { return "{\"ok\":false}"; }
-    });
-
-    // Updater Handlers
-    g_router->register_handler("app.updater.check", [](const std::string& window_id, const std::string& args) -> std::string {
-        try {
-            auto j = nlohmann::json::parse(args);
-            std::string url = j.value("url", "");
-            auto manifest = graft::updater::check_for_update(url);
-            
-            nlohmann::json res;
-            res["version"] = manifest.version;
-            res["url"] = manifest.url;
-            res["notes"] = manifest.notes;
-            res["size"] = manifest.size;
-            res["hash"] = manifest.hash;
-            
-            return "{\"ok\":true, \"data\":" + res.dump() + "}";
-        } catch (...) { return "{\"ok\":false}"; }
-    });
-
-    g_router->register_handler("app.updater.download", [](const std::string& window_id, const std::string& args) -> std::string {
-        try {
-            auto j = nlohmann::json::parse(args);
-            std::string url = j.value("url", "");
-            std::string dest = g_app_path + "/graft.exe.tmp";
-            
-            bool success = graft::updater::download_file(url, dest, [window_id](size_t dl, size_t total) {
-                std::string json = "{\"downloaded\":" + std::to_string(dl) + ", \"total\":" + std::to_string(total) + "}";
-                graft::WindowManager::instance().dispatchEvent(window_id, graft::WindowEvent::Show, json);
-            });
-            
-            return success ? "{\"ok\":true}" : "{\"ok\":false}";
-        } catch (...) { return "{\"ok\":false}"; }
-    });
-
-    g_router->register_handler("app.updater.apply", [](const std::string& window_id, const std::string& args) -> std::string {
-        std::string sidecar = g_app_path + "/graft-updater.exe";
-        std::string temp = g_app_path + "/graft.exe.tmp";
-        std::string target = g_app_path + "/graft.exe";
-        
-        graft::updater::apply_and_restart(sidecar, temp, target);
-        return "{\"ok\":true}";
-    });
-
-    int http_port = config.httpPort > 0 ? config.httpPort : 9876;
-    std::string start_url = config.startUrl;
-    std::thread([http_port, start_url]() { start_http_server(http_port, start_url); }).detach();
-
-    graft::ipc::PipeServer pipe_server(g_pipe_name);
-    pipe_server.set_handler([](const std::string& msg) { return g_router->handle_request(msg); });
-    pipe_server.start();
-
-    // Create main window
-    auto main_window = graft::WebView::create("main", config.window.title, config.window.width, config.window.height);
-    main_window->set_message_handler([](const std::string& window_id, const std::string& msg) {
-        return g_router->handle_request(msg, window_id);
-    });
-
-    std::string init_script = "window.__GRAFT_TOKEN__='" + graft::helpers::json_escape(g_token) + "'; "
-                              "window.__GRAFT_PIPE__='" + graft::helpers::json_escape(g_pipe_name) + "'; "
-                              "window.__GRAFT_PORT__=" + std::to_string(http_port) + ";";
-    main_window->inject_script(init_script);
-
-    if (!main_window->initialize()) return 1;
-
-    std::string url = "graft://app/index.html";
-    main_window->navigate(url);
-
-    int result = main_window->run();
-
-    g_running.store(false);
-    pipe_server.stop();
-    graft::plugins::PluginLoader::instance().cleanup();
-    CoUninitialize();
+    // Cleanup
+    app.stop_http_server();
+    app.stop_ipc_server();
+    app.shutdown();
 
     return result;
 }

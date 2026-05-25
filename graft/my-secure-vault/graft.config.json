@@ -1,0 +1,22 @@
+{
+  "applicationId": "com.graft.securevault",
+  "version": "1.0.0",
+  "startUrl": "index.html",
+  "window": {
+    "title": "Graft Secure Vault",
+    "width": 900,
+    "height": 650,
+    "resizable": true,
+    "center": true,
+    "vibrancy": true,
+    "vibrancyType": "mica"
+  },
+  "plugins": [
+    { "name": "fs", "path": "plugins/graft-fs.dll", "enabled": true },
+    { "name": "os", "path": "plugins/graft-os.dll", "enabled": true },
+    { "name": "dialog", "path": "plugins/graft-dialog.dll", "enabled": true }
+  ],
+  "permissions": {
+    "fs": ["read", "write"]
+  }
+}

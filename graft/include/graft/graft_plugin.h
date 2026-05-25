@@ -30,6 +30,7 @@ extern "C" {
  * Used for compatibility checks during plugin loading.
  */
 #define GRAFT_ABI_VERSION 1
+#define GRAFT_ABI_VERSION 2
 
 /**
  * @brief Represents a value passed between the host and plugin.
@@ -71,6 +72,7 @@ typedef struct GraftContext {
      * @return The configuration value as a JSON string, or NULL if not found
      */
     const char* (*get_config)(const char* key);
+    const char* (*get_app_path)(void);
 } GraftContext;
 
 /** @name Log Levels */
