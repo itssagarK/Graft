@@ -151,43 +151,6 @@
                 </div>
             </div>
 
-            <!-- Storage API -->
-            <div class="api-section" id="storage-api">
-                <h2>💾 Storage API <code>graft.storage</code></h2>
-                <p>Persistent key-value storage for application settings and data.</p>
-
-                <div class="api-method">
-                    <h4><span class="method-name">graft.storage.set</span>(key: string, value: any): Promise&lt;void&gt;</h4>
-                    <p>Saves a value under the given key. Values are automatically serialized to JSON.</p>
-                    <pre><code class="language-javascript">await graft.storage.set('theme', 'dark');
-await graft.storage.set('user', { name: 'Sagar', id: 123 });</code></pre>
-                </div>
-
-                <div class="api-method">
-                    <h4><span class="method-name">graft.storage.get</span>(key: string): Promise&lt;any&gt;</h4>
-                    <p>Retrieves the value for a given key. Returns <code>null</code> if the key doesn't exist.</p>
-                    <pre><code class="language-javascript">const theme = await graft.storage.get('theme');</code></pre>
-                </div>
-
-                <div class="api-method">
-                    <h4><span class="method-name">graft.storage.delete</span>(key: string): Promise&lt;boolean&gt;</h4>
-                    <p>Removes the key and its associated value.</p>
-                    <pre><code class="language-javascript">await graft.storage.delete('user');</code></pre>
-                </div>
-
-                <div class="api-method">
-                    <h4><span class="method-name">graft.storage.clear</span>(): Promise&lt;void&gt;</h4>
-                    <p>Removes all keys and values from the storage.</p>
-                    <pre><code class="language-javascript">await graft.storage.clear();</code></pre>
-                </div>
-
-                <div class="api-method">
-                    <h4><span class="method-name">graft.storage.getAll</span>(): Promise&lt;object&gt;</h4>
-                    <p>Returns an object containing all key-value pairs in the storage.</p>
-                    <pre><code class="language-javascript">const allData = await graft.storage.getAll();</code></pre>
-                </div>
-            </div>
-
             <!-- Events API -->
             <div class="api-section" id="events-api">
                 <h2>⚡ Events API</h2>

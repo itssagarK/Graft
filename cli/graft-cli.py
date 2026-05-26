@@ -3,7 +3,6 @@ import os
 import sys
 import pathlib
 import textwrap
-import json
 
 VERSION = "0.1.0-alpha"
 
@@ -17,15 +16,15 @@ def create_app(name):
     os.makedirs(path / "plugins")
     
     with open(path / "app" / "index.html", "w") as f:
-        f.write(textwrap.dedent(f"""
+        f.write(textwrap.dedent("""
             <!DOCTYPE html>
             <html>
             <head>
                 <meta charset="UTF-8">
-                <title>{name}</title>
+                <title>My Graft App</title>
                 <style>
-                    body {{ font-family: sans-serif; background: #0f172a; color: white; padding: 2rem; }}
-                    .card {{ background: #1e293b; padding: 1.5rem; border-radius: 8px; border: 1px solid #334155; }}
+                    body { font-family: sans-serif; background: #0f172a; color: white; padding: 2rem; }
+                    .card { background: #1e293b; padding: 1.5rem; border-radius: 8px; border: 1px solid #334155; }
                 </style>
             </head>
             <body>
@@ -42,15 +41,16 @@ def create_app(name):
         """))
 
     with open(path / "graft.config.json", "w") as f:
-        config = {
-            "applicationId": f"com.example.{name.replace(' ', '.')}",
-            "window": {
-                "title": name,
-                "width": 800,
-                "height": 600
-            }
-        }
-        f.write(json.dumps(config, indent=4))
+        f.write(textwrap.dedent(f"""
+            {{
+                "applicationId": "com.example.{name}",
+                "window": {{ 
+                    "title": "{name}", 
+                    "width": 800, 
+                    "height": 600 
+                }}
+            }}
+        """))
 
     with open(path / "plugins/.gitkeep", "w") as f: f.write("")
     
@@ -120,7 +120,6 @@ def create_plugin(name, lang):
 
 def main():
     parser = argparse.ArgumentParser(description="Graft CLI Tool")
-    parser.add_argument("-v", "--version", action="store_true", help="Show version info")
     subparsers = parser.add_subparsers(dest="command")
 
     create_parser = subparsers.add_parser("create")
@@ -133,15 +132,12 @@ def main():
     subparsers.add_parser("version")
 
     args = parser.parse_args()
-    
-    if args.version or args.command == "version":
-        print(f"Graft CLI v{VERSION}")
-        return
-
     if args.command == "create":
         create_app(args.name)
     elif args.command == "create-plugin":
         create_plugin(args.name, args.lang)
+    elif args.command == "version":
+        print(f"Graft CLI v{VERSION}")
     else:
         parser.print_help()
 

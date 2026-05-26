@@ -49,6 +49,7 @@ private:
     void setup_handlers();
 
     std::string app_path_;
+    std::string data_path_;
     std::string token_;
     std::string pipe_name_;
     int http_port_ = 9876;
