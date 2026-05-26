@@ -16,6 +16,13 @@ The foundations are solid. We are now entering the **Strategic Dominance** phase
 - [ ] **Instant-On Optimization:** Profile and eliminate all initialization bottlenecks to reach a <50ms "cold start."
 - [ ] **Binary Stripping:** Advanced build-time optimizations to keep the core runtime under 2MB.
 
+## 💾 Part 2: Native Storage & Configuration (Completed)
+*Focus: Providing a simple, secure alternative to manual file management.*
+
+- [x] **Graft Store Plugin:** A lightweight key-value store (`graft.storage`).
+    - `storage.set(key, value)` / `storage.get(key)`
+- [x] **Environment API:** Accessing app-specific paths (AppData, Temp, Logs) via `os.getPaths()`.
+- [x] **Config Auto-Sync:** Bi-directional sync between `graft.config.json` and the JS layer.
 ## 🌈 Part 2: The Polyglot Bridge (Language Agnostic)
 *Focus: Allowing any language to be a Graft backend.*
 

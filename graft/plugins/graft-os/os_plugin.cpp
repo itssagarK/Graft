@@ -35,6 +35,36 @@ public:
         ctx.log_info("graft-os plugin initialized");
     }
 
+    if (m == "os.getPaths") {
+        wchar_t appdata[MAX_PATH] = {};
+        SHGetFolderPathW(nullptr, CSIDL_APPDATA, nullptr, 0, appdata);
+        
+        wchar_t desktop[MAX_PATH] = {};
+        SHGetFolderPathW(nullptr, CSIDL_DESKTOP, nullptr, 0, desktop);
+
+        wchar_t documents[MAX_PATH] = {};
+        SHGetFolderPathW(nullptr, CSIDL_MYDOCUMENTS, nullptr, 0, documents);
+
+        wchar_t temp[MAX_PATH] = {};
+        GetTempPathW(MAX_PATH, temp);
+
+        json j = {
+            {"appData", wide_to_utf8(appdata)},
+            {"desktop", wide_to_utf8(desktop)},
+            {"documents", wide_to_utf8(documents)},
+            {"temp", wide_to_utf8(temp)},
+            {"app", g_ctx ? wide_to_utf8(utf8_to_wide(g_ctx->get_app_path())) : ""}
+        };
+        return make_result(j);
+    }
+
+    if (m == "os.registerShortcut") {
+        int id = args.value("id", 0);
+        int modifiers = args.value("modifiers", 0);
+        int vk = args.value("vk", 0);
+        if (RegisterHotKey(nullptr, id, modifiers, vk)) return make_result({{"ok", true}});
+        return make_result({{"error", "Hotkey registration failed"}});
+    }
     ::GraftValue on_call(const std::string& method, const json& args) override {
 #ifdef _WIN32
         if (method == "os.getPlatform") return graft::PluginResult::from_value("windows");

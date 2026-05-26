@@ -45,6 +45,68 @@ This document tracks the strategic position, daily progress, and future roadmap 
 
 ---
 
+## 📅 Work Log
+
+### Thursday, May 21, 2026
+**Session Summary:** Overhauled the website for enhanced interactivity and ease of use. Implemented an interactive API demo, global "Copy to Clipboard" functionality, documentation search, and standardized the codebase.
+
+- **Completed Tasks:**
+    - **Advanced Window APIs (Part 1 Roadmap):**
+        - Exposed `window.setOpacity`, `window.setAlwaysOnTop`, `window.center`, `window.setPosition`, and `window.getPosition` to the JS layer.
+        - Added `window.setSize`, `window.getSize`, `window.setResizable`, and `window.setVibrancy` IPC handlers.
+        - **Implemented Window State Persistence:** The framework now automatically remembers and restores window size and position across app restarts when `persistState` is enabled in `graft.config.json`.
+        - Updated `website/api.html` with full documentation for the new Window API and native events.
+        - Restructured `ROADMAP.md` into a 5-part strategic plan for framework evolution.
+    - **Native Storage & Config (Part 2 Roadmap):**
+        - **Implemented `graft.storage` API:** A high-performance, thread-safe key-value store for application data.
+        - **Implemented `os.getPaths` API:** Easy access to `AppData`, `Desktop`, `Documents`, and `Temp` folders.
+        - **Implemented Config Auto-Sync:** Exposed `app.getConfig` and `app.updateConfig` to allow bi-directional synchronization with `graft.config.json`.
+        - Fully documented the new APIs in the web-based API Reference.
+    - **Interactive Enhancements:**
+        - Implemented an **Interactive API Demo** on the homepage, allowing users to "run" sample Graft code and see simulated native outputs (FS, OS, Dialog).
+        - Added global **Copy to Clipboard** buttons to all code blocks across the site.
+        - Implemented a **Back to Top** button for improved navigation on long documentation pages.
+    - **Documentation Improvements:**
+        - Added a **Search Filter** to the documentation sidebar for rapid information discovery.
+        - Synchronized all platform-specific setup steps with the latest CLI workflows.
+    - **Code Standardized & Externalized:**
+        - Created `website/main.js` to centralize all interactive logic (navbar effects, tabs, search, copy).
+        - Externalized redundant inline scripts from all HTML files to the new central JS file.
+        - Consolidated the **Feature Card Mouse Effect** into the shared library.
+    - **Visual Polish:**
+        - Updated `styles.css` with dedicated sections for the new interactive components.
+        - Enhanced the hero section's visual hierarchy and layout.
+
+- **Current Progress State:**
+    - The Graft website is now a high-conversion, developer-friendly landing page.
+    - Documentation usability is significantly higher with search and one-click copy features.
+    - The website codebase is now modular and much easier to maintain.
+
+### Friday, May 15, 2026
+**Session Summary:** Achieved full cross-platform architectural parity. Refactored the core into a platform-agnostic engine and implemented native UI/OS backends for Linux and macOS. Established the framework's first automated integration test suite.
+
+- **Completed Tasks:**
+    - **Security & Sandboxing:**
+        - Updated Plugin ABI to **v2**, adding `get_app_path` to the context.
+        - Refactored `graft-fs` with strict path sandboxing (zero-trust model).
+    - **Core Architecture:**
+        - Created `graft::App` class to centralize lifecycle, HTTP, IPC, and Handlers.
+        - Abstracted IPC into `IPCServer`, supporting **Windows Named Pipes** and **Unix Domain Sockets**.
+        - Decoupled `main.cpp`, reducing it to a minimal 30-line entry point.
+    - **Cross-Platform UI/OS:**
+        - Implemented **Linux (GTK3)** backend for WebView, Menus, and Tray.
+        - Implemented **macOS (Cocoa)** backend for WebView, Menus, and Tray (Objective-C++).
+        - Refactored `WindowManager` to use platform-agnostic `NativeHandle` (`void*`).
+    - **Quality Assurance:**
+        - Established `graft/tests` with unit tests for core helpers.
+        - Implemented an **End-to-End Integration Test** suite (Native Plugin + JS Runner).
+
+- **Current Progress State:**
+    - Graft is now a truly cross-platform framework with native parity across Windows, Linux, and macOS.
+    - The architecture is highly modular and ready for production-grade application development.
+
+### Thursday, May 14, 2026
+**Session Summary:** Implemented true multi-window support and fixed event dispatching bugs. Later, implemented major architectural improvements for security and DX.
 ## 📅 Final Release Summary
 
 Graft is now a fully feature-complete, production-ready application shell. All strategic roadmap items have been implemented, verified, and pushed to feature branches.
