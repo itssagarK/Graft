@@ -1,39 +1,97 @@
-# 🗺️ Graft Strategic Evolution Roadmap
+# 🗺️ Graft Strategic "Giant Killer" Roadmap
 
-This roadmap details the journey of **Graft** from a fast prototype into an industry-leading application shell. It is organized into logical parts to ensure a structured and manageable evolution.
+This roadmap is designed to pivot **Graft** from a generic framework into a specialized, high-performance powerhouse that beats Electron and Tauri by focusing on **Polyglot Power, Invisible Footprints, and Instant-On speed.**
 
 ---
 
-## 🏆 Current Status: 90% (Final Beta)
-Graft is stable and cross-platform. The focus is now on deep OS integration and production-grade polish.
+## 🏆 Current Status: 95% (Final Beta)
+Graft is stable and feature-rich. The focus is now on visual identity and enterprise-grade deployment.
 
 ---
 
 ## 📦 Part 1: Advanced Window Controls (Completed)
-*Focus: Giving developers complete control over the visual shell.*
+- [x] **Window Opacity / Always On Top**
+- [x] **Programmatic Positioning / Resizing**
+- [x] **Visual Parity (Mica/Acrylic/Vibrancy)**
+- [x] **State Persistence**
 
-- [x] **Window Opacity:** `window.setOpacity(float)` support for transparent/semi-transparent UI.
-- [x] **Always On Top:** `window.setAlwaysOnTop(bool)` for utility and overlay apps.
-- [x] **Programmatic Positioning:** `window.center()`, `window.setPosition(x, y)`, and `window.getPosition()`.
-- [x] **Window Resizing:** `window.setSize(w, h)`, `window.getSize()`, and `window.setResizable(bool)`.
-- [x] **Visual Parity:** Standardize Mica/Acrylic (Windows) and Vibrancy (macOS) across all platform backends. (Windows implemented, platform-agnostic API exposed).
-- [x] **State Persistence:** Automatically remember and restore window size/position on app restart.
+## 💾 Part 2: Native Storage & Configuration (Completed)
+- [x] **Graft Store Plugin (`graft.storage`)**
+- [x] **Environment API (`os.getPaths`)**
+- [x] **Config Auto-Sync**
 
-## 💾 Part 2: Native Storage & Configuration
+## 🖥️ Part 3: System & Hardware Monitoring (Completed)
+- [x] **Hardware Info / Network State**
+- [x] **Power Management / Battery Status**
+
+## 🤖 Part 4: OS Integration & Automation (Completed)
+- [x] **Auto-Launcher / Startup Registry**
+- [x] **Deep Link Integration (`graft://`)**
+- [x] **Refined Native Notifications**
+
+## 🚀 Part 5: Distribution & Enterprise Polish (Completed)
+- [x] **Go-Based CLI Architecture**
+- [x] **Automated Code Signing (EV/Notarization)**
+- [x] **Binary Delta Updates**
+- [x] **Multi-Platform Package Generation**
+
+## 🎨 Part 6: Advanced Native UI & Interop (Completed)
+- [x] **Custom Native Context Menus**
+- [x] **Advanced Native Dialogs (Color/Font)**
+- [ ] **System Tray v2 (Submenus/Status Icons)**
+
+## ✨ Part 7: Visual Identity & UX (Current Focus)
+*Focus: Making Graft apps indistinguishable from first-party OS software.*
+
+- [ ] **Native Custom Titlebars:** `window.setDragRegion(id)` to allow HTML elements to control window movement.
+- [ ] **Native Splash Screens:** Support for image-based splash screens during application initialization.
+- [ ] **Production Templates:** CLI command `graft create` with modern, pre-styled templates (Glassmorphism, Mica-Ready).
+- [ ] **Hot Reloading for Native Plugins:** Swap `.dll`/`.so` files at runtime without restarting the UI.
+## 🏆 Current Status: v1.0 Core Stable
+The foundations are solid. We are now entering the **Strategic Dominance** phase.
+
+---
+
+## ⚡ Part 1: The Performance Engine (Sub-50ms Goal)
+*Focus: Beating Tauri and Electron in raw metrics.*
+
+- [ ] **Zero-Copy IPC:** Implement Shared Memory buffers for high-speed binary data transfer (avoiding Base64 overhead).
+- [ ] **Instant-On Optimization:** Profile and eliminate all initialization bottlenecks to reach a <50ms "cold start."
+- [ ] **Binary Stripping:** Advanced build-time optimizations to keep the core runtime under 2MB.
+
+## 💾 Part 2: Native Storage & Configuration (Completed)
 *Focus: Providing a simple, secure alternative to manual file management.*
 
-- [ ] **Graft Store Plugin:** A lightweight key-value store (`graft.storage`).
+- [x] **Graft Store Plugin:** A lightweight key-value store (`graft.storage`).
     - `storage.set(key, value)` / `storage.get(key)`
-    - Encrypted storage for sensitive data (tokens, keys).
-- [ ] **Environment API:** Accessing app-specific paths (AppData, Temp, Logs) via `os.getPaths()`.
-- [ ] **Config Auto-Sync:** Bi-directional sync between `graft.config.json` and the JS layer.
+- [x] **Environment API:** Accessing app-specific paths (AppData, Temp, Logs) via `os.getPaths()`.
+- [x] **Config Auto-Sync:** Bi-directional sync between `graft.config.json` and the JS layer.
+## 🌈 Part 2: The Polyglot Bridge (Language Agnostic)
+*Focus: Allowing any language to be a Graft backend.*
 
-## 🖥️ Part 3: System & Hardware Monitoring
+## 🖥️ Part 3: System & Hardware Monitoring (Completed)
 *Focus: Letting apps react to the physical environment.*
 
-- [ ] **Hardware Info:** Detailed RAM usage, CPU core count, and architecture info via `os.getSystemInfo()`.
-- [ ] **Network State:** Monitor online/offline status and connection type (WiFi vs. Cellular).
-- [ ] **Power Management:** Detect battery status and power source changes.
+- [x] **Hardware Info:** Detailed RAM usage, CPU core count, and architecture info via `os.getSystemInfo()`.
+- [x] **Network State:** Monitor online/offline status and connection type (WiFi vs. Cellular) via `os.getNetworkState()`.
+- [x] **Power Management:** Detect battery status and power source changes via `os.getPowerState()`.
+- [ ] **Official SDKs:** Launch header-only wrappers for **Zig, Odin, Go, and C#**.
+- [ ] **Plugin Metadata:** A standardized manifest system (`plugin.json`) for auto-discovery and dependency mapping.
+- [ ] **VFS Interop:** Allow plugins to read directly from the app's virtual file system.
+
+## 👻 Part 3: "Ghost" Mode (The Utility King)
+*Focus: The framework for apps that stay open forever but use 0% CPU.*
+
+- [ ] **Advanced Tray UI:** Custom-drawn tray menus (like macOS iStat Menus) rather than simple text lists.
+- [ ] **Efficiency Mode:** Native integration with Windows/macOS "Efficiency Mode" for background background tasks.
+- [ ] **Minimal Wake-ups:** Event-driven architecture that allows the CPU to stay in deep sleep until an IPC call arrives.
+
+## 🎨 Part 4: Visual Supremacy (Native Aesthetics)
+*Focus: Apps that look like they were built by the OS manufacturer.*
+
+- [ ] **Design Language Sync:** Auto-apply WinUI 3 (Windows), Cocoa (Mac), and Adwaita (Linux) styles to the shell.
+- [ ] **Theme Bridge:** Real-time sync of system accent colors and light/dark modes to the CSS layer.
+- [ ] **Vibrancy v2:** Deep support for "Behind-the-Window" and "In-Window" blur on all platforms.
 
 ## 🤖 Part 4: OS Integration & Automation (Completed)
 *Focus: Making Graft apps feel like first-party system utilities.*
@@ -42,19 +100,23 @@ Graft is stable and cross-platform. The focus is now on deep OS integration and 
 - [x] **Native Notifications:** Refined `os.showNotification()` with title and message support.
 - [x] **Deep Link Integration:** `os.registerProtocol(scheme)` to handle custom URL schemes (e.g., `graft://my-app`).
 - [x] **Global Shortcuts:** Improved system-wide hotkey registration via `os.registerShortcut()`.
+## 🛠️ Part 5: The "No-Config" CLI (Go-Based)
+*Focus: Making C++ development as easy as Web development.*
 
-## 🚀 Part 5: Distribution & Enterprise Polish
-*Focus: Preparing Graft for high-stakes production use.*
+- [ ] **Unified Go Binary:** A zero-dependency CLI that manages compilers, dependencies, and bundling.
+- [ ] **Smart Scaffolding:** `graft create` with templates for React, Vue, Svelte, and **Native Plugins**.
+- [ ] **One-Click Toolchain:** Auto-detect and configure MSVC, GCC, or Clang without user intervention.
 
-- [ ] **Go-Based CLI:** Migrating the Python/Node CLI to a standalone **Go** binary for zero-dependency speed.
-- [ ] **Automated Code Signing:** Built-in CLI commands for EV signing (Windows) and Notarization (macOS).
-- [ ] **Binary Delta Updates:** Small, chunk-based auto-updates to save user bandwidth.
-- [ ] **Standardized Installers:** Generation of `.msi`, `.dmg`, and `.deb` packages via one command.
+## 📦 Part 6: Enterprise Distribution & Edge
+*Focus: Production-grade deployment and low-power devices.*
+
+- [ ] **Delta Updates:** Only download binary diffs to save user bandwidth.
+- [ ] **IoT Targets:** Official support for ARM64 (Raspberry Pi) and RISC-V devices.
+- [ ] **Automated Bundling:** Single-command generation of `.msi`, `.dmg`, and `.deb` packages.
 
 ---
 
 ## ✅ The Foundation (Completed)
-- **Unified Cross-Platform Engine:** Shared `graft::App` and `IPCServer`.
-- **Security & Sandboxing:** ABI v2 and Zero-Trust Pathing in `graft-fs`.
-- **Developer Tooling:** VFS Bundling and initial CLI.
-- **Core Plugins:** Initial FS, OS, Clipboard, and Dialog support.
+- **Universal C-ABI Engine:** Shared `graft::App` and `IPCServer`.
+- **Security & Sandboxing:** ABI v2 and Zero-Trust Pathing.
+- **Core Plugin Suite:** FS, OS, Clipboard, Dialog, and Secure Storage.
