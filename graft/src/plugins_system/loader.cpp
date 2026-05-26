@@ -1,5 +1,6 @@
 #include "loader.h"
 #include "registry.h"
+#include "../ipc/pipe_client.h"
 #include <graft/graft_plugin.h>
 #include "../core/logger.h"
 #include "../core/helpers.h"
@@ -22,6 +23,9 @@ using json = nlohmann::json;
 
 namespace graft {
 namespace plugins {
+
+PluginInfo::PluginInfo() = default;
+PluginInfo::~PluginInfo() = default;
 
 struct PluginLoader::Impl {
     std::map<std::string, std::shared_ptr<PluginInfo>> plugins;

@@ -4,6 +4,7 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
+#include <nlohmann/json.hpp>
 
 namespace graft {
 
@@ -46,10 +47,14 @@ public:
     Settings();
 
     bool load(const std::string& config_path);
+    bool save() const;
     std::string get(const std::string& key) const;
+    bool set(const std::string& key, const std::string& value);
+    nlohmann::json get_json() const;
     const AppConfig& get_app_config() const;
 
 private:
+    void update_config_from_json(const nlohmann::json& j);
     AppConfig config_;
     std::string config_path_;
 };
