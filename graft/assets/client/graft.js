@@ -186,9 +186,12 @@
         getPosition: () => this.request('window.getPosition', {}),
         setFullscreen: (fullscreen) => this.request('window.setFullscreen', { fullscreen }),
         isFullscreen: () => this.request('window.isFullscreen', {}),
-        setAlwaysOnTop: (onTop) => this.request('window.setAlwaysOnTop', { onTop })
-      };
-    }
+        setAlwaysOnTop: (onTop) =>
+          this.request('window.setAlwaysOnTop', { onTop }),
+        setDragRegions: (regions) =>
+          this.request('window.setDragRegions', regions)
+        };
+        }
 
     get app() {
       return {

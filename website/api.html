@@ -89,6 +89,70 @@
                     <p>Executes a shell command and returns its combined stdout/stderr and exit code.</p>
                     <pre><code class="language-javascript">const { output } = await graft.os.execCommand('node --version');</code></pre>
                 </div>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.os.enableAutoStart</span>(): Promise&lt;void&gt;</h4>
+                    <p>Registers the application to launch automatically when the user logs into the OS.</p>
+                    <pre><code class="language-javascript">await graft.os.enableAutoStart();</code></pre>
+                </div>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.os.disableAutoStart</span>(): Promise&lt;void&gt;</h4>
+                    <p>Unregisters the application from the OS startup list.</p>
+                    <pre><code class="language-javascript">await graft.os.disableAutoStart();</code></pre>
+                </div>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.os.registerProtocol</span>(scheme: string): Promise&lt;void&gt;</h4>
+                    <p>Registers a custom URL scheme (e.g., <code>my-app://</code>) that will open this application when triggered from a browser or other app.</p>
+                    <pre><code class="language-javascript">await graft.os.registerProtocol('graft-demo');</code></pre>
+                    <h4><span class="method-name">graft.os.getSystemInfo</span>(): Promise&lt;object&gt;</h4>
+                    <p>Returns detailed hardware and system specifications.</p>
+                    <pre><code class="language-javascript">const info = await graft.os.getSystemInfo();
+// { architecture: "x64", coreCount: 16, totalMemory: 34359738368, freeMemory: 17179869184 }</code></pre>
+                </div>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.os.getNetworkState</span>(): Promise&lt;object&gt;</h4>
+                    <p>Returns the current network connectivity status and type.</p>
+                    <pre><code class="language-javascript">const net = await graft.os.getNetworkState();
+// { isOnline: true, type: "lan" }</code></pre>
+                </div>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.os.getPowerState</span>(): Promise&lt;object&gt;</h4>
+                    <p>Returns battery status and power management information.</p>
+                    <pre><code class="language-javascript">const power = await graft.os.getPowerState();
+// { isCharging: true, batteryPercent: 100, powerSaver: false }</code></pre>
+                    <h4><span class="method-name">graft.os.getPaths</span>(): Promise&lt;object&gt;</h4>
+                    <p>Returns an object containing standard system and application paths.</p>
+                    <pre><code class="language-javascript">const paths = await graft.os.getPaths();
+// { appData, desktop, documents, temp, app }</code></pre>
+                </div>
+            </div>
+
+            <!-- App API -->
+            <div class="api-section" id="app-api">
+                <h2>🚀 App API <code>graft.app</code></h2>
+                <p>Global application lifecycle and configuration management.</p>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.app.getConfig</span>(): Promise&lt;object&gt;</h4>
+                    <p>Returns the current <code>graft.config.json</code> as a JSON object.</p>
+                    <pre><code class="language-javascript">const config = await graft.app.getConfig();</code></pre>
+                </div>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.app.updateConfig</span>(updates: object): Promise&lt;void&gt;</h4>
+                    <p>Updates the <code>graft.config.json</code> file with the provided values (merges top-level keys).</p>
+                    <pre><code class="language-javascript">await graft.app.updateConfig({ devMode: false });</code></pre>
+                </div>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.app.exit</span>(): void</h4>
+                    <p>Immediately terminates the application.</p>
+                    <pre><code class="language-javascript">graft.app.exit();</code></pre>
+                </div>
             </div>
 
             <!-- Window API -->
@@ -160,6 +224,36 @@
                     <h4><span class="method-name">graft.storage.get</span>(key: string): Promise&lt;any&gt;</h4>
                     <p>Retrieves the value for a given key.</p>
                     <pre><code class="language-javascript">const theme = await graft.storage.get('theme');</code></pre>
+                </div>
+            </div>
+
+            <!-- Updater API -->
+            <div class="api-section" id="updater-api">
+                <h2>🔄 Auto Updater API <code>graft.updater</code></h2>
+                <p>Manage application updates, including fast binary delta patching.</p>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.updater.check</span>(url: string): Promise&lt;object&gt;</h4>
+                    <p>Checks the provided URL for a new update manifest.</p>
+                    <pre><code class="language-javascript">const update = await graft.updater.check('https://api.my-app.com/update');</code></pre>
+                </div>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.updater.download</span>(url: string): Promise&lt;void&gt;</h4>
+                    <p>Downloads the full update binary to a temporary location.</p>
+                    <pre><code class="language-javascript">await graft.updater.download(update.url);</code></pre>
+                </div>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.updater.apply</span>(): Promise&lt;void&gt;</h4>
+                    <p>Applies a downloaded full update and restarts the application.</p>
+                    <pre><code class="language-javascript">await graft.updater.apply();</code></pre>
+                </div>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.updater.applyDelta</span>(patchUrl: string): Promise&lt;void&gt;</h4>
+                    <p>Downloads and applies a small, chunk-based binary delta patch, significantly saving user bandwidth, before restarting.</p>
+                    <pre><code class="language-javascript">await graft.updater.applyDelta(update.patchUrl);</code></pre>
                 </div>
             </div>
 

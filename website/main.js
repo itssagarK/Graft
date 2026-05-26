@@ -10,7 +10,39 @@ document.addEventListener('DOMContentLoaded', () => {
     initTabs();
     initDocsSearch();
     initFeatureCardEffect();
+    initDragHandles();
 });
+
+/**
+ * Custom Titlebar Drag Handles
+ * Automatically detects elements with .graft-drag-handle and reports their 
+ * coordinates to the native host for hit-testing.
+ */
+function initDragHandles() {
+    if (typeof graft === 'undefined') return;
+
+    const updateRegions = () => {
+        const handles = document.querySelectorAll('.graft-drag-handle');
+        const regions = Array.from(handles).map(el => {
+            const rect = el.getBoundingClientRect();
+            return {
+                x: Math.round(rect.left),
+                y: Math.round(rect.top),
+                width: Math.round(rect.width),
+                height: Math.round(rect.height)
+            };
+        });
+        graft.window.setDragRegions(regions);
+    };
+
+    // Initial update
+    updateRegions();
+
+    // Update on resize or DOM changes
+    window.addEventListener('resize', updateRegions);
+    const observer = new MutationObserver(updateRegions);
+    observer.observe(document.body, { childList: true, subtree: true });
+}
 
 /**
  * Navbar scroll effect

@@ -14,6 +14,9 @@ namespace ipc { class PipeClient; }
 namespace plugins {
 
 struct PluginInfo {
+    PluginInfo();
+    ~PluginInfo();
+
     std::string name;
     std::string path;
     std::string version;
