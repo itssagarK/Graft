@@ -61,13 +61,13 @@ endif()
 
 # Core sources
 set(CORE_SOURCES
-  src/core/main.cpp
   src/core/app.cpp
   src/core/settings.cpp
   src/core/logger.cpp
   src/core/helpers.cpp
   src/core/errors.cpp
   src/core/resources.cpp
+  src/core/shared_memory.cpp
 )
 
 if(WIN32)
@@ -174,6 +174,7 @@ add_custom_command(
 
 # Create main executable
 add_executable(graft
+  src/core/main.cpp
   ${CORE_SOURCES}
   ${IPC_SOURCES}
   ${WEBVIEW_SOURCES}
@@ -192,6 +193,7 @@ add_graft_plugin(graft-os
   plugins/graft-os/os_plugin.cpp
 )
 target_include_directories(graft-os PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/lib)
+target_link_libraries(graft-os PRIVATE userenv shell32 wininet)
 
 add_graft_plugin(graft-clipboard
   plugins/graft-clipboard/clipboard_plugin.cpp
@@ -203,6 +205,17 @@ add_graft_plugin(graft-dialog
 )
 target_include_directories(graft-dialog PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/lib)
 target_link_libraries(graft-dialog PRIVATE comdlg32 ole32)
+
+add_graft_plugin(graft-store
+  plugins/graft-store/store_plugin.cpp
+  src/core/helpers.cpp
+)
+target_include_directories(graft-store PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/lib ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_link_libraries(graft-store PRIVATE bcrypt)
+
+# Graft CLI
+add_executable(graft-cli tools/graft-cli/main.cpp)
+set_target_properties(graft-cli PROPERTIES OUTPUT_NAME graft)
 
 # Windows-specific libraries
 if(WIN32)
@@ -266,7 +279,7 @@ add_custom_command(TARGET graft POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:graft>/plugins
 )
 
-foreach(PLUGIN graft-fs graft-os graft-clipboard graft-dialog)
+foreach(PLUGIN graft-fs graft-os graft-clipboard graft-dialog graft-store)
   add_custom_command(TARGET graft POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
       $<TARGET_FILE:${PLUGIN}>

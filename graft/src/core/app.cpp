@@ -1,3 +1,15 @@
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#include <windows.h>
+#include <objbase.h>
+#include <shlobj.h>
+#include <shlwapi.h>
+#pragma comment(lib, "ws2_32.lib")
+#pragma comment(lib, "shlwapi.lib")
+#endif
+
 #include "app.h"
 #include "logger.h"
 #include "helpers.h"
@@ -8,6 +20,7 @@
 #include "webview/window_manager.h"
 #include "auth/security_ledger.h"
 #include "ipc/message.h"
+#include "ipc/pipe_server.h"
 #include "core/tray.h"
 #include "core/menu.h"
 #include "core/updater.h"
@@ -18,14 +31,6 @@
 #include <fstream>
 #include <atomic>
 
-#ifdef _WIN32
-#include <winsock2.h>
-#include <ws2tcpip.h>
-#include <windows.h>
-#include <objbase.h>
-#pragma comment(lib, "ws2_32.lib")
-#endif
-
 namespace graft {
 
 App& App::instance() {
@@ -34,7 +39,17 @@ App& App::instance() {
 }
 
 bool App::initialize(int argc, char* argv[]) {
-    Logger::instance().init("graft.log");
+#ifdef _WIN32
+    wchar_t local_app_data[MAX_PATH];
+    SHGetFolderPathW(NULL, CSIDL_LOCAL_APPDATA, NULL, 0, local_app_data);
+    data_path_ = helpers::wide_to_utf8(local_app_data) + "/Graft";
+    std::filesystem::create_directories(data_path_);
+#else
+    data_path_ = "./.graft";
+    std::filesystem::create_directories(data_path_);
+#endif
+
+    Logger::instance().init(data_path_ + "/graft.log");
     GLOG_INFO("Graft: Initializing application...");
 
 #ifdef _WIN32
@@ -47,7 +62,6 @@ bool App::initialize(int argc, char* argv[]) {
     std::string exe_path = helpers::wide_to_utf8(exe_path_w);
     app_path_ = exe_path.substr(0, exe_path.find_last_of("\\/"));
 #else
-    // TODO: Implement for Linux/macOS
     app_path_ = "."; 
 #endif
 
@@ -241,6 +255,23 @@ void App::create_window(const std::string& id, const std::string& title, int wid
     }
 }
 
+void App::set_efficiency_mode(bool enabled) {
+#ifdef _WIN32
+    PROCESS_POWER_THROTTLING_STATE power_throttling = { 0 };
+    power_throttling.Version = PROCESS_POWER_THROTTLING_CURRENT_VERSION;
+
+    if (enabled) {
+        power_throttling.ControlMask = PROCESS_POWER_THROTTLING_EXECUTION_SPEED;
+        power_throttling.StateMask = PROCESS_POWER_THROTTLING_EXECUTION_SPEED;
+    } else {
+        power_throttling.ControlMask = PROCESS_POWER_THROTTLING_EXECUTION_SPEED;
+        power_throttling.StateMask = 0;
+    }
+
+    SetProcessInformation(GetCurrentProcess(), ProcessPowerThrottling, &power_throttling, sizeof(power_throttling));
+#endif
+}
+
 void App::save_window_state(const std::string& id) {
     int x, y, w, h;
     WindowManager::instance().getPosition(id, x, y);
@@ -250,14 +281,14 @@ void App::save_window_state(const std::string& id) {
         {"x", x}, {"y", y}, {"width", w}, {"height", h}
     };
 
-    std::ofstream file(app_path_ + "/window_state_" + id + ".json");
+    std::ofstream file(data_path_ + "/window_state_" + id + ".json");
     if (file.is_open()) {
         file << j.dump(4);
     }
 }
 
 bool App::load_window_state(const std::string& id, int& x, int& y, int& w, int& h) {
-    std::ifstream file(app_path_ + "/window_state_" + id + ".json");
+    std::ifstream file(data_path_ + "/window_state_" + id + ".json");
     if (!file.is_open()) return false;
 
     try {
@@ -283,6 +314,7 @@ void App::setup_plugins() {
     loader.load_plugin("os", app_path_ + "/plugins/graft-os.dll", true);
     loader.load_plugin("clipboard", app_path_ + "/plugins/graft-clipboard.dll");
     loader.load_plugin("dialog", app_path_ + "/plugins/graft-dialog.dll");
+    loader.load_plugin("storage", app_path_ + "/plugins/graft-store.dll");
 #else
     // Load .so or .dylib
 #endif
@@ -581,6 +613,42 @@ void App::setup_handlers() {
         std::string target = this->app_path_ + "/graft.exe";
         updater::apply_and_restart(sidecar, temp, target);
         return "{\"ok\":true}";
+    });
+
+    // Config Handlers
+    router_->register_handler("app.config.get", [this](const std::string& window_id, const std::string& args) -> std::string {
+        try {
+            Settings settings;
+            settings.load(this->app_path_ + "/graft.config.json");
+            return settings.get_json().dump();
+        } catch (...) { return "{}"; }
+    });
+
+    router_->register_handler("app.config.set", [this](const std::string& window_id, const std::string& args) -> std::string {
+        try {
+            auto j = nlohmann::json::parse(args);
+            Settings settings;
+            std::string config_path = this->app_path_ + "/graft.config.json";
+            settings.load(config_path);
+            
+            for (auto& [key, val] : j.items()) {
+                if (val.is_string()) {
+                    settings.set(key, val.get<std::string>());
+                }
+            }
+            
+            settings.save();
+            return "{\"ok\":true}";
+        } catch (...) { return "{\"ok\":false}"; }
+    });
+
+    router_->register_handler("app.setEfficiencyMode", [this](const std::string& window_id, const std::string& args) -> std::string {
+        try {
+            auto j = nlohmann::json::parse(args);
+            bool enabled = j.value("enabled", true);
+            this->set_efficiency_mode(enabled);
+            return "{\"ok\":true}";
+        } catch (...) { return "{\"ok\":false}"; }
     });
 }
 
