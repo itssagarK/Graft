@@ -79,6 +79,21 @@
                 </div>
 
                 <div class="api-method">
+                    <h4><span class="method-name">graft.os.enableAutoStart</span>(): Promise&lt;void&gt;</h4>
+                    <p>Registers the application to launch automatically when the user logs into the OS.</p>
+                    <pre><code class="language-javascript">await graft.os.enableAutoStart();</code></pre>
+                </div>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.os.disableAutoStart</span>(): Promise&lt;void&gt;</h4>
+                    <p>Unregisters the application from the OS startup list.</p>
+                    <pre><code class="language-javascript">await graft.os.disableAutoStart();</code></pre>
+                </div>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.os.registerProtocol</span>(scheme: string): Promise&lt;void&gt;</h4>
+                    <p>Registers a custom URL scheme (e.g., <code>my-app://</code>) that will open this application when triggered from a browser or other app.</p>
+                    <pre><code class="language-javascript">await graft.os.registerProtocol('graft-demo');</code></pre>
                     <h4><span class="method-name">graft.os.getSystemInfo</span>(): Promise&lt;object&gt;</h4>
                     <p>Returns detailed hardware and system specifications.</p>
                     <pre><code class="language-javascript">const info = await graft.os.getSystemInfo();

@@ -93,6 +93,13 @@ The foundations are solid. We are now entering the **Strategic Dominance** phase
 - [ ] **Theme Bridge:** Real-time sync of system accent colors and light/dark modes to the CSS layer.
 - [ ] **Vibrancy v2:** Deep support for "Behind-the-Window" and "In-Window" blur on all platforms.
 
+## 🤖 Part 4: OS Integration & Automation (Completed)
+*Focus: Making Graft apps feel like first-party system utilities.*
+
+- [x] **Auto-Launcher:** `os.enableAutoStart()` and `os.disableAutoStart()` to manage application startup.
+- [x] **Native Notifications:** Refined `os.showNotification()` with title and message support.
+- [x] **Deep Link Integration:** `os.registerProtocol(scheme)` to handle custom URL schemes (e.g., `graft://my-app`).
+- [x] **Global Shortcuts:** Improved system-wide hotkey registration via `os.registerShortcut()`.
 ## 🛠️ Part 5: The "No-Config" CLI (Go-Based)
 *Focus: Making C++ development as easy as Web development.*
 

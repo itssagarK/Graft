@@ -57,6 +57,11 @@ This document tracks the strategic position, daily progress, and future roadmap 
         - **Implemented Window State Persistence:** The framework now automatically remembers and restores window size and position across app restarts when `persistState` is enabled in `graft.config.json`.
         - Updated `website/api.html` with full documentation for the new Window API and native events.
         - Restructured `ROADMAP.md` into a 5-part strategic plan for framework evolution.
+    - **OS Integration & Automation (Part 4 Roadmap):**
+        - **Implemented Auto-Launcher:** Added `os.enableAutoStart()` and `os.disableAutoStart()` using the Windows Registry.
+        - **Implemented Deep Linking:** Added `os.registerProtocol()` to allow apps to register custom URL schemes.
+        - **Refined Native Notifications:** Enhanced `os.showNotification()` with support for custom titles.
+        - **Global Shortcuts:** Stabilized the system-wide hotkey registration system.
     - **Visual Identity & UX (Part 7 Roadmap):**
         - **Implemented Native Custom Titlebars:** Added C++ support for HTML-defined drag regions (`window.setDragRegions`). This allows borderless apps to use any web element as a window handle.
         - **Automated Drag Detection:** Added a helper in `website/main.js` that automatically synchronizes `.graft-drag-handle` elements with the native host.
