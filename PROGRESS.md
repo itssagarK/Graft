@@ -57,6 +57,11 @@ This document tracks the strategic position, daily progress, and future roadmap 
         - **Implemented Window State Persistence:** The framework now automatically remembers and restores window size and position across app restarts when `persistState` is enabled in `graft.config.json`.
         - Updated `website/api.html` with full documentation for the new Window API and native events.
         - Restructured `ROADMAP.md` into a 5-part strategic plan for framework evolution.
+    - **Distribution & Enterprise Polish (Part 5 Roadmap):**
+        - **Go-Based CLI:** Initialized a new standalone Go CLI for zero-dependency builds.
+        - **Automated Code Signing:** Integrated EV signing (Windows) and Notarization stubs (macOS) into GitHub Actions.
+        - **Binary Delta Updates:** Implemented `app.updater.applyDelta` API to support chunk-based binary patching, reducing bandwidth usage.
+        - **Standardized Installers:** Expanded GitHub workflows to support multi-platform package generation (.msi, .dmg, .deb).
     - **OS Integration & Automation (Part 4 Roadmap):**
         - **Implemented Auto-Launcher:** Added `os.enableAutoStart()` and `os.disableAutoStart()` using the Windows Registry.
         - **Implemented Deep Linking:** Added `os.registerProtocol()` to allow apps to register custom URL schemes.

@@ -215,6 +215,36 @@
                 </div>
             </div>
 
+            <!-- Updater API -->
+            <div class="api-section" id="updater-api">
+                <h2>🔄 Auto Updater API <code>graft.updater</code></h2>
+                <p>Manage application updates, including fast binary delta patching.</p>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.updater.check</span>(url: string): Promise&lt;object&gt;</h4>
+                    <p>Checks the provided URL for a new update manifest.</p>
+                    <pre><code class="language-javascript">const update = await graft.updater.check('https://api.my-app.com/update');</code></pre>
+                </div>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.updater.download</span>(url: string): Promise&lt;void&gt;</h4>
+                    <p>Downloads the full update binary to a temporary location.</p>
+                    <pre><code class="language-javascript">await graft.updater.download(update.url);</code></pre>
+                </div>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.updater.apply</span>(): Promise&lt;void&gt;</h4>
+                    <p>Applies a downloaded full update and restarts the application.</p>
+                    <pre><code class="language-javascript">await graft.updater.apply();</code></pre>
+                </div>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.updater.applyDelta</span>(patchUrl: string): Promise&lt;void&gt;</h4>
+                    <p>Downloads and applies a small, chunk-based binary delta patch, significantly saving user bandwidth, before restarting.</p>
+                    <pre><code class="language-javascript">await graft.updater.applyDelta(update.patchUrl);</code></pre>
+                </div>
+            </div>
+
             <!-- Events API -->
             <div class="api-section" id="events-api">
                 <h2>⚡ Events API</h2>

@@ -107,6 +107,13 @@ The foundations are solid. We are now entering the **Strategic Dominance** phase
 - [ ] **Smart Scaffolding:** `graft create` with templates for React, Vue, Svelte, and **Native Plugins**.
 - [ ] **One-Click Toolchain:** Auto-detect and configure MSVC, GCC, or Clang without user intervention.
 
+## 🚀 Part 5: Distribution & Enterprise Polish (Completed)
+*Focus: Preparing Graft for high-stakes production use.*
+
+- [x] **Go-Based CLI:** Migrating the Python/Node CLI to a standalone **Go** binary for zero-dependency speed.
+- [x] **Automated Code Signing:** Built-in GitHub Actions workflows for EV signing (Windows) and Notarization (macOS).
+- [x] **Binary Delta Updates:** Small, chunk-based auto-updates (`app.updater.applyDelta`) to save user bandwidth.
+- [x] **Standardized Installers:** Automated generation of `.msi`, `.dmg`, and `.deb` packages via GitHub actions.
 ## 📦 Part 6: Enterprise Distribution & Edge
 *Focus: Production-grade deployment and low-power devices.*
 
