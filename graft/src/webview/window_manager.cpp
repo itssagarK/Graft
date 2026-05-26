@@ -2,7 +2,10 @@
 #include "core/helpers.h"
 #include "core/logger.h"
 #include "core/menu.h"
+#include <nlohmann/json.hpp>
 #include <mutex>
+
+using json = nlohmann::json;
 
 #ifdef _WIN32
 #include <dwmapi.h>
@@ -103,6 +106,7 @@ std::string WindowManager::eventToName(WindowEvent event) const {
         case WindowEvent::Maximize:         return "windowMaximize";
         case WindowEvent::Resize:           return "windowResize";
         case WindowEvent::Move:             return "windowMove";
+        case WindowEvent::AppearanceChange: return "appearanceChange";
         default:                            return "unknown";
     }
 }
@@ -502,6 +506,19 @@ LRESULT WindowManager::handleMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM 
             RECT* suggested = (RECT*)lParam;
             SetWindowPos(hwnd, nullptr, suggested->left, suggested->top, suggested->right - suggested->left, suggested->bottom - suggested->top, SWP_NOZORDER | SWP_NOACTIVATE);
             handled = true; return 0;
+        }
+        case WM_SETTINGCHANGE: {
+            if (lParam && wcscmp((LPCWSTR)lParam, L"ImmersiveColorSet") == 0) {
+                applyDarkMode(hwnd);
+                auto appearance = helpers::get_system_appearance();
+                nlohmann::json j = {
+                    {"isDarkMode", appearance.isDarkMode},
+                    {"accentColor", appearance.accentColor}
+                };
+                broadcastEvent(WindowEvent::AppearanceChange, j.dump());
+                handled = true; return 0;
+            }
+            break;
         }
     }
     return 0;

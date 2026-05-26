@@ -30,7 +30,8 @@ enum class WindowEvent {
     Move,
     TrayClick,
     MenuClick,
-    Broadcast
+    Broadcast,
+    AppearanceChange
 };
 
 struct WindowState {
