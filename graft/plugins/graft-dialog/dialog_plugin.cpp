@@ -160,6 +160,39 @@ public:
 
         return graft::PluginResult::error("Unknown method: " + method);
     }
+    else if (m == "dialog.pickColor" || m == "pickColor") {
+        CHOOSECOLORW cc = { sizeof(cc) };
+        static COLORREF custom_colors[16] = {};
+        cc.hwndOwner = nullptr;
+        cc.lpCustColors = custom_colors;
+        cc.Flags = CC_FULLOPEN | CC_RGBINIT;
+
+        if (ChooseColorW(&cc)) {
+            char hex[8];
+            snprintf(hex, sizeof(hex), "#%02x%02x%02x",
+                GetRValue(cc.rgbResult),
+                GetGValue(cc.rgbResult),
+                GetBValue(cc.rgbResult));
+            return make_result({{"color", std::string(hex)}});
+        }
+        return make_result({{"cancelled", true}});
+    }
+    else if (m == "dialog.pickFont" || m == "pickFont") {
+        LOGFONTW lf = {};
+        CHOOSEFONTW cf = { sizeof(cf) };
+        cf.lpLogFont = &lf;
+        cf.Flags = CF_SCREENFONTS | CF_EFFECTS;
+
+        if (ChooseFontW(&cf)) {
+            return make_result({
+                {"family", wide_to_utf8(lf.lfFaceName)},
+                {"size", cf.iPointSize / 10},
+                {"bold", lf.lfWeight >= FW_BOLD},
+                {"italic", lf.lfItalic != 0}
+            });
+        }
+        return make_result({{"cancelled", true}});
+    }
 
     void on_shutdown() override {
         // No explicit context needed here as we use ctx for logging in on_init

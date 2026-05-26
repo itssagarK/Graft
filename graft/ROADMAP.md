@@ -121,6 +121,15 @@ The foundations are solid. We are now entering the **Strategic Dominance** phase
 - [ ] **IoT Targets:** Official support for ARM64 (Raspberry Pi) and RISC-V devices.
 - [ ] **Automated Bundling:** Single-command generation of `.msi`, `.dmg`, and `.deb` packages.
 
+## 🎨 Part 6: Advanced Native UI & Interop (Completed)
+*Focus: Pushing the boundaries of native/web hybrid interfaces.*
+
+- [x] **Custom Native Context Menus:** High-level API for triggering OS-native right-click menus from JS.
+- [x] **Custom Native Dialogs:** Added `dialog.pickColor()` and `dialog.pickFont()` for professional design tools.
+- [ ] **System Tray v2:** Support for submenus, dynamic status icons, and native tooltips.
+- [ ] **Native Side-by-Side Views:** Capability to embed native OS views (e.g., Apple Maps, WinUI Charts) within the web layout.
+- [ ] **Touch & Gesture API:** First-class support for multi-touch, stylus, and trackpad gestures.
+
 ---
 
 ## ✅ The Foundation (Completed)

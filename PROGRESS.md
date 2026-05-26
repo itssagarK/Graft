@@ -57,6 +57,10 @@ This document tracks the strategic position, daily progress, and future roadmap 
         - **Implemented Window State Persistence:** The framework now automatically remembers and restores window size and position across app restarts when `persistState` is enabled in `graft.config.json`.
         - Updated `website/api.html` with full documentation for the new Window API and native events.
         - Restructured `ROADMAP.md` into a 5-part strategic plan for framework evolution.
+    - **Advanced Native UI (Part 6 Roadmap):**
+        - **Implemented Custom Native Context Menus:** Created a high-level JS API for triggering OS-native right-click menus, bridging the gap between web elements and native shell controls.
+        - **Implemented Custom Native Dialogs:** Added `dialog.pickColor()` and `dialog.pickFont()` support, enabling developers to build professional-grade design and editing tools.
+        - **Documentation:** Synchronized the API Reference with these new advanced UI capabilities.
     - **Distribution & Enterprise Polish (Part 5 Roadmap):**
         - **Go-Based CLI:** Initialized a new standalone Go CLI for zero-dependency builds.
         - **Automated Code Signing:** Integrated EV signing (Windows) and Notarization stubs (macOS) into GitHub Actions.
