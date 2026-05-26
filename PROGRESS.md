@@ -57,6 +57,10 @@ This document tracks the strategic position, daily progress, and future roadmap 
         - **Implemented Window State Persistence:** The framework now automatically remembers and restores window size and position across app restarts when `persistState` is enabled in `graft.config.json`.
         - Updated `website/api.html` with full documentation for the new Window API and native events.
         - Restructured `ROADMAP.md` into a 5-part strategic plan for framework evolution.
+    - **Visual Identity & UX (Part 7 Roadmap):**
+        - **Implemented Native Custom Titlebars:** Added C++ support for HTML-defined drag regions (`window.setDragRegions`). This allows borderless apps to use any web element as a window handle.
+        - **Automated Drag Detection:** Added a helper in `website/main.js` that automatically synchronizes `.graft-drag-handle` elements with the native host.
+        - **Strategic Planning:** Defined Part 7 in the roadmap to focus on professional visual identity (Splash Screens, Production Templates).
     - **System & Hardware Monitoring (Part 3 Roadmap):**
         - **Implemented `os.getSystemInfo`:** Added native methods to retrieve CPU core count, architecture, and memory usage.
         - **Implemented `os.getNetworkState`:** Added capability to check internet connection status and type.

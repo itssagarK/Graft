@@ -444,6 +444,11 @@ void WindowManager::setVibrancy(const std::string& id, bool enabled, const std::
 #endif
 }
 
+void WindowManager::setDragRegions(const std::string& id, const std::vector<RECT>& regions) {
+    std::lock_guard<std::mutex> lock(g_win_mutex);
+    dragRegions_[id] = regions;
+}
+
 void WindowManager::beginDrag(const std::string& id) {
     NativeHandle handle = getHandle(id);
     if (!handle) return;
@@ -485,6 +490,24 @@ LRESULT WindowManager::handleMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM 
     auto& state = states_[id];
 
     switch (msg) {
+        case WM_NCHITTEST: {
+            LRESULT hit = DefWindowProcW(hwnd, msg, wParam, lParam);
+            if (hit == HTCLIENT) {
+                POINT pt = { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
+                ScreenToClient(hwnd, &pt);
+
+                std::lock_guard<std::mutex> lock(g_wm_mutex);
+                if (dragRegions_.count(id)) {
+                    for (const auto& rect : dragRegions_[id]) {
+                        if (PtInRect(&rect, pt)) {
+                            handled = true;
+                            return HTCAPTION;
+                        }
+                    }
+                }
+            }
+            return hit;
+        }
         case WM_SIZE: {
             if (wParam == SIZE_MINIMIZED) { state.isMinimized = true; dispatchEvent(id, WindowEvent::Minimize); }
             else if (wParam == SIZE_RESTORED && state.isMinimized) { state.isMinimized = false; dispatchEvent(id, WindowEvent::Restore); }
