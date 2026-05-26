@@ -57,6 +57,10 @@ This document tracks the strategic position, daily progress, and future roadmap 
         - **Implemented Window State Persistence:** The framework now automatically remembers and restores window size and position across app restarts when `persistState` is enabled in `graft.config.json`.
         - Updated `website/api.html` with full documentation for the new Window API and native events.
         - Restructured `ROADMAP.md` into a 5-part strategic plan for framework evolution.
+    - **System & Hardware Monitoring (Part 3 Roadmap):**
+        - **Implemented `os.getSystemInfo`:** Added native methods to retrieve CPU core count, architecture, and memory usage.
+        - **Implemented `os.getNetworkState`:** Added capability to check internet connection status and type.
+        - **Implemented `os.getPowerState`:** Added capability to detect if the device is plugged in, battery percentage, and power saver mode.
     - **Native Storage & Config (Part 2 Roadmap):**
         - **Implemented `graft.storage` API:** A high-performance, thread-safe key-value store for application data.
         - **Implemented `os.getPaths` API:** Easy access to `AppData`, `Desktop`, `Documents`, and `Temp` folders.

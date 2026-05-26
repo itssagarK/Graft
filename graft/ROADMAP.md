@@ -26,6 +26,12 @@ The foundations are solid. We are now entering the **Strategic Dominance** phase
 ## 🌈 Part 2: The Polyglot Bridge (Language Agnostic)
 *Focus: Allowing any language to be a Graft backend.*
 
+## 🖥️ Part 3: System & Hardware Monitoring (Completed)
+*Focus: Letting apps react to the physical environment.*
+
+- [x] **Hardware Info:** Detailed RAM usage, CPU core count, and architecture info via `os.getSystemInfo()`.
+- [x] **Network State:** Monitor online/offline status and connection type (WiFi vs. Cellular) via `os.getNetworkState()`.
+- [x] **Power Management:** Detect battery status and power source changes via `os.getPowerState()`.
 - [ ] **Official SDKs:** Launch header-only wrappers for **Zig, Odin, Go, and C#**.
 - [ ] **Plugin Metadata:** A standardized manifest system (`plugin.json`) for auto-discovery and dependency mapping.
 - [ ] **VFS Interop:** Allow plugins to read directly from the app's virtual file system.
