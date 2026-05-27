@@ -161,13 +161,117 @@ The CLI is a zero-dependency C++ tool for the entire dev lifecycle.
 
 ---
 
-## 🔮 9. The Vision: Graft 2.0
+---
 
-We are moving towards a world where Graft is the default choice for:
--   **Mission-Critical Apps:** Where security and hardware signing are mandatory.
--   **System Utilities:** Where zero background footprint is required.
--   **High-Performance Tools:** Where binary IPC allows for native-speed UI.
+## 🛑 10. The Error Code Encyclopedia (Taxonomy)
 
-Graft is not just a framework; it is an engineering statement. 
+Graft uses a structured error system to ensure rapid debugging. All errors follow the format `GE_<MODULE>_<CODE>`.
 
-**Welcome to the Graft Revolution.** 🌿
+| Code | Label | Meaning | Resolution |
+| :--- | :--- | :--- | :--- |
+| **1003** | `GE_RT_INVTOKN` | Invalid Auth Token | IPC request token does not match core session. Refresh the app. |
+| **1004** | `GE_RT_NOPERM` | Permission Denied | Method is blocked by `graft.config.json` permissions. |
+| **2004** | `GE_FS_PATHER` | Path Traversal | Attempted to access file outside of app sandbox. |
+| **4001** | `GE_WN_WVFAIL` | WebView Failure | WebView2 runtime not found or crashed. Install Edge Runtime. |
+| **6000** | `GE_PL_LOADER` | Plugin Load Error | DLL is missing, corrupt, or incompatible architecture (x64 vs ARM). |
+| **9001** | `GE_DL_CANCEL` | Dialog Cancelled | User closed the native dialog without a selection. |
+
+---
+
+## ⚙️ 11. Advanced `graft.config.json` Reference
+
+The config file is the "Heart" of a Graft application. Below are the advanced production knobs:
+
+```json
+{
+  "applicationId": "com.company.myapp",
+  "version": "1.0.0",
+  "window": {
+    "vibrancy": true,
+    "vibrancyType": "mica", // mica, acrylic, blur
+    "persistState": true    // Automatically remembers window size/pos
+  },
+  "security": {
+    "allowedOrigins": ["graft://app"],
+    "csp": "default-src 'self'; script-src 'graft-internal';",
+    "enableRemoteDebugging": false // DISABLE for production
+  },
+  "permissions": {
+    "fs": ["read", "write"],
+    "os": ["getSystemInfo", "showNotification"],
+    "dialog": ["*"]
+  }
+}
+```
+
+---
+
+## 🚀 12. Polyglot SDK: Building Native Plugins
+
+Graft's greatest strength is its language-agnostic plugin system.
+
+### 🐹 Go Plugin (Example)
+```go
+// main.go
+package main
+import "C"
+import "github.com/itssagarK/graft-sdk-go"
+
+//export graft_plugin_init
+func graft_plugin_init(ctx *C.GraftContext) {
+    // Initialization logic
+}
+
+func main() {}
+```
+**Compile:** `go build -buildmode=c-shared -o my_plugin.dll main.go`
+
+### ⚡ Zig Plugin (Example)
+```zig
+const graft = @import("graft");
+
+pub export fn graft_plugin_call(method: [*c]const u8, args: [*c]const u8) graft.GraftValue {
+    // Handle native logic
+    return graft.PluginResult.ok();
+}
+```
+**Compile:** `zig build-lib my_plugin.zig -dynamic`
+
+---
+
+## 🧬 13. Under the Hood: The Trust Shield Flow
+
+When a developer calls `graft.fs.readFile()` from JavaScript:
+
+1.  **IPC Request:** JS sends a JSON message through the **Binary Pipe**.
+2.  **Authentication:** The C++ Core verifies the `__GRAFT_TOKEN__`.
+3.  **Permission Check:** The `PermissionManager` checks `graft.config.json`.
+4.  **Hash Generation:** A SHA-256 hash of the request (Method + Args) is generated.
+5.  **Hardware Signing:** The **TPM (via Windows CNG)** signs the hash with the `GraftTrustKey`.
+6.  **Ledger Entry:** The signed action is recorded in the **Native Activity Ledger**.
+7.  **Execution:** The native C++ `fs_plugin` executes the actual file read.
+
+---
+
+## 🏎️ 14. Performance Tuning & Best Practices
+
+To achieve the "unbeatable" benchmarks, follow these production rules:
+
+### A. The "Fast Path" (Shared Memory)
+For data > 1MB (Images, Video, Large Files), **never** use the standard `call()` method. Use the **Shared Memory Bridge** to map the data directly to a `Uint8Array`.
+
+### B. Background Optimization
+Graft handles OS-level suspension, but your JS code must also be efficient.
+-   **Listen for `windowMinimize`:** Use this event to `clearInterval()` or `stopRequestAnimationFrame()`.
+-   **Use `os.getPowerStatus()`:** If the user is on battery, reduce the frequency of UI updates.
+
+### C. DLL Architecture
+Keep your plugins modular. Large, monolithic DLLs increase startup time. Use **Graft's Hot-Reload** to test small, focused plugins independently.
+
+---
+
+## 🏁 15. The Final Word
+
+Graft is engineered for those who refuse to accept "good enough." It is a framework that respects the hardware it runs on and the developers who build with it. 
+
+**Build with Power. Build with Graft.** 🌿
