@@ -28,7 +28,7 @@
 #include <iostream>
 #include <thread>
 #include <sstream>
-#include <psapi.h>
+#include "plugins_system/hot_reload.h"
 
 namespace graft {
 
@@ -75,6 +75,10 @@ bool App::initialize(int argc, char* argv[]) {
     router_->set_token(token_);
 
     setup_plugins();
+    
+    // Start Polyglot Hot-Reload Engine
+    HotReload::instance().start_watching(app_path_ + "/plugins");
+
     setup_handlers();
     setup_ipc();
 
