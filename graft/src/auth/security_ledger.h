@@ -7,6 +7,8 @@
 #include <mutex>
 #include <chrono>
 
+#include "hardware_guard.h"
+
 namespace graft {
 namespace auth {
 
@@ -16,6 +18,7 @@ struct LedgerEntry {
     std::string method;
     std::string status; // "ALLOWED" or "DENIED"
     std::string details;
+    std::string signature; // Hardware-bound signature
 };
 
 class SecurityLedger {
@@ -39,6 +42,10 @@ public:
         entry.method = method;
         entry.status = allowed ? "ALLOWED" : "DENIED";
         entry.details = details;
+
+        // Sign the entry using hardware-bound key
+        std::string data_to_sign = entry.timestamp + entry.plugin + entry.method + entry.status + entry.details;
+        entry.signature = HardwareGuard::instance().sign(data_to_sign);
 
         entries_.push_front(entry);
         if (entries_.size() > 100) entries_.pop_back();

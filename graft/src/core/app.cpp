@@ -394,7 +394,8 @@ void App::setup_handlers() {
                 {"plugin", entry.plugin},
                 {"method", entry.method},
                 {"status", entry.status},
-                {"details", entry.details}
+                {"details", entry.details},
+                {"signature", entry.signature}
             });
         }
         return j.dump();
