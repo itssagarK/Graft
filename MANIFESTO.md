@@ -33,30 +33,55 @@ Graft was born out of frustration with the modern desktop ecosystem. We live in 
 3.  **Hardware Truth:** Every action must be cryptographically signed by the hardware.
 4.  **Developer Joy:** Hot-reload everything—even native code.
 
+## 🏛️ 2. The Graft Architecture Map
+
+Graft is engineered as a **Modular Layered System**. Below is the visual breakdown of how the framework operates from the User Interface down to the Hardware.
+
+### 2.1 The Layered Stack
+```text
+┌─────────────────────────────────────────────────────────┐
+│              FRONTEND LAYER (WEB TECHNOLOGY)            │
+│  [ React ]  [ Vue ]  [ Svelte ]  [ Vanilla JS/TS ]      │
+└──────────────┬───────────────────────────┬──────────────┘
+               │                           │
+               ▼                           ▼
+┌───────────────────────────┐ ┌───────────────────────────┐
+│    STANDARD IPC (JSON)    │ │   BINARY IPC BRIDGE (SHM) │
+│  (Config, Simple Calls)   │ │  (4K Video, Large Data)   │
+└──────────────┬────────────┘ └─────────────┬─────────────┘
+               │                            │
+               └─────────────┐ ┌────────────┘
+                             │ │
+                             ▼ ▼
+┌─────────────────────────────────────────────────────────┐
+│                GRAFT NATIVE CORE (C++17/20)             │
+│   [ Window Mgr ] [ Lifecycle ] [ Event Loop ] [ VFS ]   │
+└──────────────┬───────────────────────────┬──────────────┘
+               │                           │
+               ▼                           ▼
+┌───────────────────────────┐ ┌───────────────────────────┐
+│   POLYGLOT PLUGIN ENGINE  │ │    TRUST SHIELD SYSTEM    │
+│  [ C++ ] [ Go ] [ Zig ]   │ │  [ SHA-256 ] [ TPM/CNG ]  │
+└──────────────┬────────────┘ └─────────────┬─────────────┘
+               │                            │
+               ▼                            ▼
+┌─────────────────────────────────────────────────────────┐
+│               OPERATING SYSTEM & HARDWARE               │
+│    (Windows / macOS / Linux)  [ TPM 2.0 SECURITY ]      │
+└─────────────────────────────────────────────────────────┘
+```
+
+### 2.2 Component Deep-Dive
+
+-   **Frontend Layer:** Runs in a hardened **Microsoft Edge WebView2** environment. It is fully decoupled from the system, communicating only via the Graft Bridge.
+-   **Binary IPC Bridge:** The "Nervous System." It bypasses the slow JSON serialization for heavy payloads by using **Shared Memory Buffers**.
+-   **Native Core:** The "Skeleton." A high-performance C++ executable that manages multiple windows and orchestrates plugin communication.
+-   **Polyglot Plugin Engine:** The "Muscles." Allows native logic to be written in any language that supports C-ABI (Go, Zig, C++), with **Live Hot-Reload** capabilities.
+-   **Trust Shield:** The "Immune System." Every native interaction is cryptographically signed by the **TPM (Hardware)** before execution.
+
 ---
 
-## 🏛️ 2. The Core Architecture
-
-Graft is a hybrid engine built on three pillars:
-
-### 2.1 The Native C++17 Core
-The core manages the application lifecycle, multi-window orchestration, and the plugin ecosystem. It is designed to be platform-agnostic, with a specialized Windows backend leveraging **WebView2**.
-
-### 2.2 The Binary IPC Bridge (Moat #1)
-Unlike standard frameworks that pass JSON strings back and forth (causing "stutter" with large data), Graft implements a **Raw Binary Pipe**.
--   **Native Side:** Uses `ICoreWebView2SharedBuffer` to map memory directly.
--   **Web Side:** Accesses the buffer via `sharedbufferreceived` event, converting it instantly to `Uint8Array`.
--   **Result:** Sub-millisecond transfer of 4K video frames or multi-gigabyte datasets.
-
-### 2.3 The Polyglot Plugin System (Moat #2)
-Graft uses a **Universal C-ABI**. This allows developers to write native logic in:
--   **C/C++** (High performance)
--   **Zig** (Safety and simplicity)
--   **Go** (Concurrency)
--   **Odin** (Data-oriented design)
-Native DLLs are loaded dynamically, allowing for **Live Hot-Reloading** of native code while the app is running.
-
----
+## 🛡️ 3. The Trust Shield & Security Model
 
 ## 🛡️ 3. The Trust Shield & Security Model
 
