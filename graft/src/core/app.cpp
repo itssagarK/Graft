@@ -28,8 +28,7 @@
 #include <iostream>
 #include <thread>
 #include <sstream>
-#include <fstream>
-#include <atomic>
+#include <psapi.h>
 
 namespace graft {
 
@@ -238,7 +237,7 @@ void App::create_window(const std::string& id, const std::string& title, int wid
             WindowManager::instance().setPosition(id, x, y);
         }
 
-        // Handle state persistence
+        // Handle state persistence and Ghost Mode
         WindowManager::instance().setEventHandler(id, [this, id](WindowEvent event, const std::string& data) {
             Settings settings;
             if (settings.load(this->app_path_ + "/graft.config.json")) {
@@ -247,6 +246,13 @@ void App::create_window(const std::string& id, const std::string& title, int wid
                         this->save_window_state(id);
                     }
                 }
+            }
+
+            // Ghost Mode Trigger: Save battery/CPU when minimized
+            if (event == WindowEvent::Minimize) {
+                this->set_efficiency_mode(true);
+            } else if (event == WindowEvent::Restore) {
+                this->set_efficiency_mode(false);
             }
         });
 
@@ -257,6 +263,8 @@ void App::create_window(const std::string& id, const std::string& title, int wid
 
 void App::set_efficiency_mode(bool enabled) {
 #ifdef _WIN32
+    GLOG_INFO("Toggling efficiency mode: " + std::string(enabled ? "ON" : "OFF"));
+    
     PROCESS_POWER_THROTTLING_STATE power_throttling = { 0 };
     power_throttling.Version = PROCESS_POWER_THROTTLING_CURRENT_VERSION;
 
@@ -269,6 +277,22 @@ void App::set_efficiency_mode(bool enabled) {
     }
 
     SetProcessInformation(GetCurrentProcess(), ProcessPowerThrottling, &power_throttling, sizeof(power_throttling));
+
+    // Reduce Memory Priority
+    MEMORY_PRIORITY_INFORMATION mem_priority = { 0 };
+    mem_priority.MemoryPriority = enabled ? MEMORY_PRIORITY_LOWEST : MEMORY_PRIORITY_NORMAL;
+    SetProcessInformation(GetCurrentProcess(), ProcessMemoryPriority, &mem_priority, sizeof(mem_priority));
+
+    // WebView Suspension
+    for (auto& window : windows_) {
+        if (enabled) window->suspend();
+        else window->resume();
+    }
+
+    // Working Set Trimming (Push memory to page file when entering Ghost Mode)
+    if (enabled) {
+        EmptyWorkingSet(GetCurrentProcess());
+    }
 #endif
 }
 

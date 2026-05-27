@@ -39,6 +39,12 @@ public:
     /// Send a response back to the frontend (handles shared memory)
     virtual void send_response(const ipc::Response& resp) = 0;
 
+    /// Suspend the webview to save resources
+    virtual void suspend() = 0;
+
+    /// Resume the webview from suspension
+    virtual void resume() = 0;
+
     /// Set handler for messages received from the frontend
     virtual void set_message_handler(MessageHandler handler) = 0;
 

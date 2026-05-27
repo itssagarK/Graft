@@ -44,6 +44,12 @@ public:
     /// Send a response back to the frontend (handles shared memory)
     void send_response(const ipc::Response& resp) override;
 
+    /// Suspend the webview to save resources
+    void suspend() override;
+
+    /// Resume the webview from suspension
+    void resume() override;
+
     /// Set callback for when WebView2 is ready
     void set_webview_created_callback(std::function<void(ICoreWebView2*)> callback);
 

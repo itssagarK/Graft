@@ -422,17 +422,6 @@ void WebViewWin::send_response(const ipc::Response& resp) {
                     BYTE* data = nullptr;
                     shared_buffer->get_Buffer(&data);
                     
-                    // We need to find the actual data to copy. 
-                    // This is a bit tricky because 'resp.data' is JSON.
-                    // If 'resp.data' contains the binary as a string, we copy it.
-                    // However, ideally, the plugin should have written to a buffer already.
-                    // For this V1 of the bridge, we'll assume the plugin provides data in 'resp.data' 
-                    // if it's not empty, or we expect the buffer to be pre-filled (not possible yet).
-                    
-                    // Optimization: If the plugin wrote to our SharedMemory class, 
-                    // we could theoretically share that. But WebView2 wants its own.
-                    
-                    // For demonstration, let's assume if there's data, it's the binary payload
                     if (!resp.data.empty()) {
                         memcpy(data, resp.data.c_str(), (std::min)((uint32_t)resp.data.size(), buffer_info.size));
                     }
@@ -450,6 +439,27 @@ void WebViewWin::send_response(const ipc::Response& resp) {
             std::wstring wjs = helpers::utf8_to_wide(js);
             webview_->ExecuteScript(wjs.c_str(), nullptr);
         }
+    }
+}
+
+void WebViewWin::suspend() {
+    if (!webview_) return;
+    ComPtr<ICoreWebView2_3> webview3;
+    if (SUCCEEDED(webview_->QueryInterface(IID_PPV_ARGS(&webview3)))) {
+        webview3->TrySuspend(Callback<ICoreWebView2TrySuspendCompletedHandler>(
+            [](HRESULT result, BOOL isSuccessful) -> HRESULT {
+                if (isSuccessful) GLOG_INFO("WebView suspended successfully");
+                return S_OK;
+            }).Get());
+    }
+}
+
+void WebViewWin::resume() {
+    if (!webview_) return;
+    ComPtr<ICoreWebView2_3> webview3;
+    if (SUCCEEDED(webview_->QueryInterface(IID_PPV_ARGS(&webview3)))) {
+        webview3->Resume();
+        GLOG_INFO("WebView resumed");
     }
 }
 
