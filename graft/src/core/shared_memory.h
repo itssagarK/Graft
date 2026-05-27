@@ -32,7 +32,15 @@ public:
 
     static std::string generate_name();
 
+    struct Stats {
+        uint32_t active_count;
+        uint64_t total_size;
+    };
+    static Stats get_stats();
+
 private:
+    static std::atomic<uint32_t> g_active_count;
+    static std::atomic<uint64_t> g_total_size;
     std::string name_;
     uint32_t size_;
     void* data_ = nullptr;

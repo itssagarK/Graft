@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Graft System Monitor</title>
+    <style>
+        :root {
+            --bg: #0f172a;
+            --card: #1e293b;
+            --accent: #38bdf8;
+            --text: #f1f5f9;
+            --text-dim: #94a3b8;
+            --success: #10b981;
+            --error: #ef4444;
+            --border: rgba(255, 255, 255, 0.1);
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            margin: 0;
+            padding: 20px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        h2, h3 { margin-top: 0; color: var(--accent); }
+
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+
+        .full-width { grid-column: span 2; }
+
+        .stat-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+        }
+
+        .stat-item {
+            background: rgba(0, 0, 0, 0.2);
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .stat-value { font-size: 1.5rem; font-weight: bold; color: var(--accent); }
+        .stat-label { font-size: 0.8rem; color: var(--text-dim); text-transform: uppercase; margin-top: 5px; }
+
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.9rem; }
+        th, td { text-align: left; padding: 12px; border-bottom: 1px solid var(--border); }
+        th { color: var(--text-dim); font-weight: 600; text-transform: uppercase; font-size: 0.75rem; }
+
+        .badge {
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .status-allowed { color: var(--success); }
+        .status-denied { color: var(--error); }
+
+        .signature { font-family: monospace; font-size: 10px; color: var(--text-dim); max-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+        .refresh-tag {
+            position: fixed;
+            bottom: 10px;
+            right: 10px;
+            font-size: 10px;
+            color: var(--text-dim);
+        }
+    </style>
+</head>
+<body>
+    <div class="card full-width">
+        <h2>🛡️ Graft Core Diagnostics</h2>
+        <div class="stat-grid">
+            <div class="stat-item">
+                <div class="stat-value" id="totalRequests">0</div>
+                <div class="stat-label">IPC Requests</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="ipcTraffic">0 KB</div>
+                <div class="stat-label">IPC Traffic</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="shmActive">0</div>
+                <div class="stat-label">Active SHM Buffers</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="memUsage">0 MB</div>
+                <div class="stat-label">Private Memory</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card full-width">
+        <h3>Native Activity Ledger (Hardware Signed)</h3>
+        <table id="ledgerTable">
+            <thead>
+                <tr>
+                    <th>Time</th>
+                    <th>Plugin</th>
+                    <th>Method</th>
+                    <th>Status</th>
+                    <th>Hardware Signature</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+    </div>
+
+    <div class="refresh-tag" id="lastUpdate">Last Update: Never</div>
+
+    <script>
+        const callNative = (method, args = {}) => {
+            return new Promise((resolve, reject) => {
+                const id = Math.floor(Math.random() * 1000000);
+                const timeout = setTimeout(() => {
+                    window.__GRAFT_PENDING__.delete(id);
+                    reject(new Error('Timeout'));
+                }, 5000);
+
+                window.__GRAFT_PENDING__.set(id, { resolve, reject, timeout });
+                window.chrome.webview.postMessage(JSON.stringify({
+                    id,
+                    method,
+                    args: JSON.stringify(args),
+                    token: window.__GRAFT_TOKEN__
+                }));
+            });
+        };
+
+        window.__GRAFT_PENDING__ = new Map();
+        window.__GRAFT_IPC_RESPONSE__ = (res) => {
+            const pending = window.__GRAFT_PENDING__.get(res.id);
+            if (pending) {
+                clearTimeout(pending.timeout);
+                window.__GRAFT_PENDING__.delete(res.id);
+                if (res.ok) pending.resolve(res.data);
+                else pending.reject(new Error(res.error));
+            }
+        };
+
+        function formatBytes(bytes) {
+            if (bytes === 0) return '0 B';
+            const k = 1024;
+            const sizes = ['B', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+
+        async function updateStats() {
+            try {
+                const ipc = await callNative('app.getIpcStats');
+                const shm = await callNative('app.getSharedMemoryStats');
+                const sys = await callNative('app.getSystemResources');
+                const ledger = await callNative('app.getSecurityLedger');
+
+                document.getElementById('totalRequests').textContent = ipc.totalRequests;
+                document.getElementById('ipcTraffic').textContent = formatBytes(ipc.totalBytesSent + ipc.totalBytesReceived);
+                document.getElementById('shmActive').textContent = shm.activeCount;
+                document.getElementById('memUsage').textContent = (sys.memory.privateUsage / 1024 / 1024).toFixed(1) + ' MB';
+
+                const tbody = document.querySelector('#ledgerTable tbody');
+                tbody.innerHTML = '';
+                ledger.slice(0, 10).forEach(e => {
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td>${e.timestamp}</td>
+                        <td><span class="badge">${e.plugin}</span></td>
+                        <td style="font-family:monospace">${e.method}</td>
+                        <td class="status-${e.status.toLowerCase()}">${e.status}</td>
+                        <td class="signature">${e.signature}</td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+
+                document.getElementById('lastUpdate').textContent = 'Last Update: ' + new Date().toLocaleTimeString();
+            } catch (e) {
+                console.error('Update failed', e);
+            }
+        }
+
+        setInterval(updateStats, 2000);
+        updateStats();
+    </script>
+</body>
+</html>

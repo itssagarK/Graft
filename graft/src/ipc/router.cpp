@@ -30,12 +30,17 @@ void Router::set_token(const std::string& token) {
 }
 
 std::string Router::handle_request(const std::string& json_request, const std::string& origin_window_id) {
+    stats_.total_requests++;
+    stats_.total_bytes_received += json_request.size();
+    
     try {
         Message req = Message::parse(json_request);
 
         // Validate token
         if (req.token != token_) {
-            return GraftError::make_json(ErrorCode::GE_RT_INVTOKN, "Invalid authentication token");
+            std::string err = GraftError::make_json(ErrorCode::GE_RT_INVTOKN, "Invalid authentication token");
+            stats_.total_bytes_sent += err.size();
+            return err;
         }
 
         // Use origin_window_id if provided and not present in request
@@ -49,18 +54,26 @@ std::string Router::handle_request(const std::string& json_request, const std::s
         auth::SecurityLedger::instance().log(plugin_name, req.method, allowed, req.args);
 
         if (!allowed) {
-            return GraftError::make_json(ErrorCode::GE_RT_NOPERM,
+            std::string err = GraftError::make_json(ErrorCode::GE_RT_NOPERM,
                 "Permission denied for method: " + req.method);
+            stats_.total_bytes_sent += err.size();
+            return err;
         }
 
         std::string result = route(target_window_id, req.method, req.args);
         Response resp{req.id, true, result, ""};
-        return resp.to_json();
+        std::string json_resp = resp.to_json();
+        stats_.total_bytes_sent += json_resp.size();
+        return json_resp;
     } catch (const nlohmann::json::exception& e) {
-        return GraftError::make_json(ErrorCode::GE_RT_JSONERR,
+        std::string err = GraftError::make_json(ErrorCode::GE_RT_JSONERR,
             std::string("JSON parse error: ") + e.what());
+        stats_.total_bytes_sent += err.size();
+        return err;
     } catch (const std::exception& e) {
-        return GraftError::make_json(ErrorCode::GE_RT_UNKNOWN, e.what());
+        std::string err = GraftError::make_json(ErrorCode::GE_RT_UNKNOWN, e.what());
+        stats_.total_bytes_sent += err.size();
+        return err;
     }
 }
 

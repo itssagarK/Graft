@@ -28,7 +28,7 @@
 #include <iostream>
 #include <thread>
 #include <sstream>
-#include "plugins_system/hot_reload.h"
+#include "shared_memory.h"
 
 namespace graft {
 
@@ -707,6 +707,44 @@ void App::setup_handlers() {
             this->set_efficiency_mode(enabled);
             return "{\"ok\":true}";
         } catch (...) { return "{\"ok\":false}"; }
+    });
+
+    // Diagnostic Handlers
+    router_->register_handler("app.getIpcStats", [this](const std::string& window_id, const std::string& args) -> std::string {
+        const auto& stats = router_->get_stats();
+        nlohmann::json j = {
+            {"totalRequests", stats.total_requests.load()},
+            {"totalBytesSent", stats.total_bytes_sent.load()},
+            {"totalBytesReceived", stats.total_bytes_received.load()}
+        };
+        return j.dump();
+    });
+
+    router_->register_handler("app.getSharedMemoryStats", [](const std::string& window_id, const std::string& args) -> std::string {
+        auto stats = SharedMemory::get_stats();
+        nlohmann::json j = {
+            {"activeCount", stats.active_count},
+            {"totalSize", stats.total_size}
+        };
+        return j.dump();
+    });
+
+    router_->register_handler("app.getSystemResources", [](const std::string& window_id, const std::string& args) -> std::string {
+        PROCESS_MEMORY_COUNTERS_EX pmc;
+        GetProcessMemoryInfo(GetCurrentProcess(), (PROCESS_MEMORY_COUNTERS*)&pmc, sizeof(pmc));
+        
+        FILETIME ft_creation, ft_exit, ft_kernel, ft_user;
+        GetProcessTimes(GetCurrentProcess(), &ft_creation, &ft_exit, &ft_kernel, &ft_user);
+
+        nlohmann::json j = {
+            {"memory", {
+                {"workingSet", pmc.WorkingSetSize},
+                {"privateUsage", pmc.PrivateUsage},
+                {"peakWorkingSet", pmc.PeakWorkingSetSize}
+            }},
+            {"threads", GetCurrentThreadId()} // Placeholder for more thread info
+        };
+        return j.dump();
     });
 }
 

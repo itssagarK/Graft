@@ -55,9 +55,21 @@
       this.has_bridge = typeof window !== 'undefined' &&
         window.chrome && window.chrome.webview &&
         window.chrome.webview.postMessage !== undefined;
+      this.debug_enabled = false;
 
       this.setup_bridge();
       this.setup_native_events();
+    }
+
+    debug(enabled) {
+      this.debug_enabled = enabled;
+      console.log(`%c[Graft] Debug mode ${enabled ? 'enabled' : 'disabled'}`, 'color: #38bdf8; font-weight: bold');
+    }
+
+    log(...args) {
+      if (this.debug_enabled) {
+        console.log('%c[Graft Native]', 'color: #38bdf8; font-weight: bold', ...args);
+      }
     }
 
     setup_bridge() {
@@ -68,6 +80,7 @@
         if (pending) {
           clearTimeout(pending.timeout);
           this.pending.delete(resp.id);
+          this.log(`Response: ${resp.id}`, resp.ok ? 'OK' : 'ERROR', resp.data || resp.error);
           if (resp.ok) {
             pending.resolve(resp.data);
           } else {
@@ -116,6 +129,7 @@
     async request(method, args = {}) {
       const id = ++this.id;
       const REQUEST_TIMEOUT = 30000;
+      this.log(`Call: ${method}`, args);
 
       return new Promise((resolve, reject) => {
         const timeout = setTimeout(() => {

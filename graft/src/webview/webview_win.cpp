@@ -214,40 +214,13 @@ bool WebViewWin::initialize() {
 
                             if (helpers::starts_with(uri, "graft://")) {
                                 std::string path = uri.substr(8);
-                                std::string content;
-                                std::string mime = "text/html";
-
-                                if (path == "security") {
-                                    content = R"(
-<!DOCTYPE html>
-<html>
-<head>
-    <title>Graft Trust Shield</title>
-    <style>
-        body { background: #0a0a0a; color: #eee; font-family: 'Segoe UI', sans-serif; padding: 30px; }
-        .card { background: #161616; border: 1px solid #333; border-radius: 8px; padding: 20px; margin-bottom: 20px; }
-        .status { display: flex; align-items: center; gap: 10px; font-weight: bold; }
-        .online { color: #f44; } .offline { color: #4f4; }
-        table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
-        th, td { text-align: left; padding: 10px; border-bottom: 1px solid #222; }
-        th { color: #888; font-weight: normal; }
-        .allowed { color: #4f4; } .denied { color: #f44; }
-        .badge { padding: 2px 6px; border-radius: 4px; font-size: 11px; background: #333; }
-    </style>
-</head>
-<body>
-    <h2 style="margin-top:0">🛡️ Graft Trust Shield</h2>
-    <div class="card">
-        <div class="status">Network Status: <span class="offline">● INTERNAL ONLY (SECURE)</span></div>
-        <p style="color:#888; font-size: 13px; margin: 5px 0 0 0">All traffic is served via graft:// protocol. No local HTTP ports are open.</p>
-    </div>
-
-    <h3>Native Activity Ledger</h3>
-    <div class="card" style="padding:0">
-        <table id="ledgerTable">
-            <thead>
-                <tr>
-                    <th>Time</th>
+                                if (path == "security") path = "monitor.html"; // Redirect to monitor asset
+                                
+                                std::string content = Resources::instance().read("assets/app/" + path);
+                                if (content.empty()) {
+                                    content = "<h1>404 Not Found (Graft VFS)</h1><p>Path: " + path + "</p>";
+                                }
+                                std::string mime = helpers::get_content_type(helpers::get_extension(path));
                     <th>Plugin</th>
                     <th>Action</th>
                     <th>Status</th>

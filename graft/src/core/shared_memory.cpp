@@ -2,6 +2,7 @@
 #include <random>
 #include <sstream>
 #include <iomanip>
+#include <atomic>
 
 #ifndef _WIN32
 #include <sys/mman.h>
@@ -12,11 +13,23 @@
 
 namespace graft {
 
+std::atomic<uint32_t> SharedMemory::g_active_count{0};
+std::atomic<uint64_t> SharedMemory::g_total_size{0};
+
 SharedMemory::SharedMemory(const std::string& name, uint32_t size)
-    : name_(name), size_(size) {}
+    : name_(name), size_(size) {
+    g_active_count++;
+    g_total_size += size_;
+}
 
 SharedMemory::~SharedMemory() {
     close();
+    g_active_count--;
+    g_total_size -= size_;
+}
+
+SharedMemory::Stats SharedMemory::get_stats() {
+    return { g_active_count.load(), g_total_size.load() };
 }
 
 bool SharedMemory::create() {
