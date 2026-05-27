@@ -75,6 +75,32 @@
           }
         }
       };
+
+      if (this.has_bridge) {
+        window.chrome.webview.addEventListener('sharedbufferreceived', (e) => {
+          try {
+            const resp = e.additionalData; // In recent versions, this is already an object
+            const data = typeof resp === 'string' ? JSON.parse(resp) : resp;
+            const buffer = e.getBuffer();
+            const pending = this.pending.get(data.id);
+            if (pending) {
+              clearTimeout(pending.timeout);
+              this.pending.delete(data.id);
+              if (data.ok) {
+                // Return both the original data and the binary buffer
+                pending.resolve({
+                  ...data.data,
+                  buffer: new Uint8Array(buffer)
+                });
+              } else {
+                pending.reject(new Error(data.error || 'Unknown error'));
+              }
+            }
+          } catch (err) {
+            console.error('Error processing shared buffer:', err);
+          }
+        });
+      }
     }
 
     setup_native_events() {

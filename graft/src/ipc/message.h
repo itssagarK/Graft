@@ -30,6 +30,7 @@ struct Response {
     bool ok;
     std::string data;
     std::string error;
+    std::vector<SharedBuffer> buffers; // References to shared memory buffers for response
 
     std::string to_json() const;
 };

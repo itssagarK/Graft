@@ -4,6 +4,7 @@
 #include <string>
 #include <memory>
 #include <functional>
+#include "ipc/message.h"
 
 namespace graft {
 
@@ -34,6 +35,9 @@ public:
 
     /// Execute arbitrary JavaScript in the webview
     virtual void execute_script(const std::string& js) = 0;
+
+    /// Send a response back to the frontend (handles shared memory)
+    virtual void send_response(const ipc::Response& resp) = 0;
 
     /// Set handler for messages received from the frontend
     virtual void set_message_handler(MessageHandler handler) = 0;

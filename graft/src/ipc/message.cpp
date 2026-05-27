@@ -55,6 +55,14 @@ std::string Response::to_json() const {
         } else {
             j["data"] = nullptr;
         }
+
+        if (!buffers.empty()) {
+            json b_array = json::array();
+            for (const auto& b : buffers) {
+                b_array.push_back({{"name", b.name}, {"size", b.size}});
+            }
+            j["buffers"] = b_array;
+        }
     } else {
         j["error"] = error;
     }

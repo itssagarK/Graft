@@ -21,8 +21,14 @@ public:
     void close();
 
     void* data() { return data_; }
+    const void* data() const { return data_; }
     uint32_t size() const { return size_; }
     const std::string& name() const { return name_; }
+
+    void write(const void* src, uint32_t length, uint32_t offset = 0) {
+        if (!data_ || offset + length > size_) return;
+        memcpy(static_cast<uint8_t*>(data_) + offset, src, length);
+    }
 
     static std::string generate_name();
 

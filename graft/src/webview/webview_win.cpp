@@ -396,6 +396,63 @@ void WebViewWin::set_message_handler(MessageHandler handler) {
     message_handler_ = handler;
 }
 
+void WebViewWin::send_response(const ipc::Response& resp) {
+    if (!webview_) return;
+
+    if (resp.buffers.empty()) {
+        // Standard JSON response
+        std::string json = resp.to_json();
+        std::string js = "window.__GRAFT_IPC_RESPONSE__(" + json + ")";
+        std::wstring wjs = helpers::utf8_to_wide(js);
+        webview_->ExecuteScript(wjs.c_str(), nullptr);
+    } else {
+        // Binary response using PostSharedBufferToScript
+        ComPtr<ICoreWebView2_3> webview3;
+        if (SUCCEEDED(webview_->QueryInterface(IID_PPV_ARGS(&webview3)))) {
+            // For now, we only support one buffer per response in the fast path
+            const auto& buffer_info = resp.buffers[0];
+            
+            ComPtr<ICoreWebView2Environment2> env2;
+            if (SUCCEEDED(env_->QueryInterface(IID_PPV_ARGS(&env2)))) {
+                ComPtr<ICoreWebView2SharedBuffer> shared_buffer;
+                HRESULT hr = env2->CreateSharedBuffer(buffer_info.size, &shared_buffer);
+                
+                if (SUCCEEDED(hr)) {
+                    // Get pointer to shared memory and copy data
+                    BYTE* data = nullptr;
+                    shared_buffer->get_Buffer(&data);
+                    
+                    // We need to find the actual data to copy. 
+                    // This is a bit tricky because 'resp.data' is JSON.
+                    // If 'resp.data' contains the binary as a string, we copy it.
+                    // However, ideally, the plugin should have written to a buffer already.
+                    // For this V1 of the bridge, we'll assume the plugin provides data in 'resp.data' 
+                    // if it's not empty, or we expect the buffer to be pre-filled (not possible yet).
+                    
+                    // Optimization: If the plugin wrote to our SharedMemory class, 
+                    // we could theoretically share that. But WebView2 wants its own.
+                    
+                    // For demonstration, let's assume if there's data, it's the binary payload
+                    if (!resp.data.empty()) {
+                        memcpy(data, resp.data.c_str(), (std::min)((uint32_t)resp.data.size(), buffer_info.size));
+                    }
+
+                    std::wstring wjson = helpers::utf8_to_wide(resp.to_json());
+                    webview3->PostSharedBufferToScript(shared_buffer.Get(), COREWEBVIEW2_SHARED_BUFFER_ACCESS_READ_ONLY, wjson.c_str());
+                } else {
+                    GLOG_ERROR("Failed to create WebView2 shared buffer: " + std::to_string(hr));
+                }
+            }
+        } else {
+            // Fallback to JSON if WebView2_3 is not available
+            std::string json = resp.to_json();
+            std::string js = "window.__GRAFT_IPC_RESPONSE__(" + json + ")";
+            std::wstring wjs = helpers::utf8_to_wide(js);
+            webview_->ExecuteScript(wjs.c_str(), nullptr);
+        }
+    }
+}
+
 void WebViewWin::setup_message_handler() {
     if (!webview_) return;
 
@@ -420,10 +477,33 @@ void WebViewWin::setup_message_handler() {
                     CoTaskMemFree(message_w);
 
                     if (message_handler_) {
-                        std::string response = message_handler_(window_id_, msg);
-                        std::string js = "window.__GRAFT_IPC_RESPONSE__(" + response + ")";
-                        std::wstring wjs = helpers::utf8_to_wide(js);
-                        webview_->ExecuteScript(wjs.c_str(), nullptr);
+                        std::string response_json = message_handler_(window_id_, msg);
+                        // Parse response to see if it has buffers
+                        try {
+                            nlohmann::json j = nlohmann::json::parse(response_json);
+                            ipc::Response resp;
+                            resp.id = j.value("id", 0);
+                            resp.ok = j.value("ok", true);
+                            if (j.contains("data") && !j["data"].is_null()) {
+                                if (j["data"].is_string()) {
+                                    resp.data = j["data"].get<std::string>();
+                                } else {
+                                    resp.data = j["data"].dump();
+                                }
+                            }
+                            if (j.contains("error")) resp.error = j["error"];
+                            if (j.contains("buffers")) {
+                                for (const auto& b : j["buffers"]) {
+                                    resp.buffers.push_back({b["name"], b["size"]});
+                                }
+                            }
+                            send_response(resp);
+                        } catch (...) {
+                            // Fallback if parsing fails
+                            std::string js = "window.__GRAFT_IPC_RESPONSE__(" + response_json + ")";
+                            std::wstring wjs = helpers::utf8_to_wide(js);
+                            webview_->ExecuteScript(wjs.c_str(), nullptr);
+                        }
                     }
                 }
                 return S_OK;

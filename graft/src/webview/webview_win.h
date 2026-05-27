@@ -41,6 +41,9 @@ public:
     /// Execute arbitrary JavaScript in the webview
     void execute_script(const std::string& js) override;
 
+    /// Send a response back to the frontend (handles shared memory)
+    void send_response(const ipc::Response& resp) override;
+
     /// Set callback for when WebView2 is ready
     void set_webview_created_callback(std::function<void(ICoreWebView2*)> callback);
 
