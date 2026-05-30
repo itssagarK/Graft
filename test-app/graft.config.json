@@ -1,0 +1,12 @@
+{
+  "applicationId": "com.graft.myapp",
+  "version": "1.0.0",
+  "window": {
+    "title": "Graft App",
+    "width": 1200,
+    "height": 800,
+    "vibrancy": true,
+    "vibrancyType": "mica"
+  },
+  "startUrl": "index.html"
+}

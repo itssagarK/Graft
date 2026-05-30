@@ -1,0 +1,1651 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Graft - Lightweight Desktop Framework</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌿</text></svg>">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e1b4b;
+            --bg-card: rgba(30, 41, 59, 0.7);
+            --bg-card-hover: rgba(30, 41, 59, 0.9);
+            --border: rgba(56, 189, 248, 0.2);
+            --border-hover: rgba(56, 189, 248, 0.4);
+            --text: #f8fafc;
+            --text-muted: #94a3b8;
+            --text-dim: #64748b;
+            --accent: #38bdf8;
+            --accent-hover: #7dd3fc;
+            --accent-glow: rgba(56, 189, 248, 0.3);
+            --success: #10b981;
+            --warning: #f59e0b;
+            --error: #ef4444;
+            --gradient-start: #0f172a;
+            --gradient-end: #1e1b4b;
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: linear-gradient(135deg, var(--gradient-start) 0%, var(--bg-secondary) 50%, var(--gradient-start) 100%);
+            background-attachment: fixed;
+            color: var(--text);
+            line-height: 1.6;
+            min-height: 100vh;
+        }
+
+        /* Navigation */
+        nav {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 1000;
+            background: rgba(15, 23, 42, 0.8);
+            backdrop-filter: blur(20px);
+            border-bottom: 1px solid var(--border);
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .nav-logo {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--accent);
+            text-decoration: none;
+        }
+
+        .nav-logo span {
+            background: linear-gradient(135deg, var(--accent), #a78bfa);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .nav-links {
+            display: flex;
+            gap: 2rem;
+            list-style: none;
+        }
+
+        .nav-links a {
+            color: var(--text-muted);
+            text-decoration: none;
+            font-size: 0.9rem;
+            transition: color 0.3s;
+        }
+
+        .nav-links a:hover {
+            color: var(--accent);
+        }
+
+        .nav-cta {
+            background: var(--accent);
+            color: var(--bg-primary);
+            padding: 0.5rem 1.25rem;
+            border-radius: 8px;
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.9rem;
+            transition: all 0.3s;
+        }
+
+        .nav-cta:hover {
+            background: var(--accent-hover);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 20px var(--accent-glow);
+        }
+
+        /* Hero Section */
+        .hero {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            padding: 8rem 2rem 4rem;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .hero::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 800px;
+            height: 800px;
+            background: radial-gradient(circle, var(--accent-glow) 0%, transparent 70%);
+            opacity: 0.5;
+            animation: pulse 4s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: translate(-50%, -50%) scale(1); opacity: 0.5; }
+            50% { transform: translate(-50%, -50%) scale(1.2); opacity: 0.3; }
+        }
+
+        .hero-content {
+            position: relative;
+            z-index: 1;
+            max-width: 900px;
+        }
+
+        .hero-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            padding: 0.5rem 1rem;
+            border-radius: 50px;
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            margin-bottom: 2rem;
+        }
+
+        .hero-badge .dot {
+            width: 8px;
+            height: 8px;
+            background: var(--success);
+            border-radius: 50%;
+            animation: blink 2s ease-in-out infinite;
+        }
+
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+
+        .hero h1 {
+            font-size: 4rem;
+            font-weight: 800;
+            line-height: 1.1;
+            margin-bottom: 1.5rem;
+            background: linear-gradient(135deg, var(--text) 0%, var(--accent) 50%, #a78bfa 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .hero p {
+            font-size: 1.25rem;
+            color: var(--text-muted);
+            max-width: 700px;
+            margin: 0 auto 2.5rem;
+        }
+
+        .hero-buttons {
+            display: flex;
+            gap: 1rem;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 1rem 2rem;
+            border-radius: 12px;
+            font-weight: 600;
+            font-size: 1rem;
+            text-decoration: none;
+            transition: all 0.3s;
+            cursor: pointer;
+            border: none;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--accent), #a78bfa);
+            color: var(--bg-primary);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 40px var(--accent-glow);
+        }
+
+        .btn-secondary {
+            background: var(--bg-card);
+            color: var(--text);
+            border: 1px solid var(--border);
+        }
+
+        .btn-secondary:hover {
+            background: var(--bg-card-hover);
+            border-color: var(--accent);
+        }
+
+        /* Stats */
+        .stats {
+            display: flex;
+            gap: 3rem;
+            justify-content: center;
+            margin-top: 4rem;
+            flex-wrap: wrap;
+        }
+
+        .stat {
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 2.5rem;
+            font-weight: 700;
+            color: var(--accent);
+        }
+
+        .stat-label {
+            font-size: 0.9rem;
+            color: var(--text-dim);
+        }
+
+        /* Sections */
+        section {
+            padding: 6rem 2rem;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .section-header {
+            text-align: center;
+            margin-bottom: 4rem;
+        }
+
+        .section-header h2 {
+            font-size: 2.5rem;
+            margin-bottom: 1rem;
+        }
+
+        .section-header p {
+            color: var(--text-muted);
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        /* Features */
+        .features-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 1.5rem;
+        }
+
+        .feature-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 2rem;
+            transition: all 0.3s;
+        }
+
+        .feature-card:hover {
+            background: var(--bg-card-hover);
+            border-color: var(--border-hover);
+            transform: translateY(-4px);
+        }
+
+        .feature-icon {
+            width: 48px;
+            height: 48px;
+            background: linear-gradient(135deg, var(--accent-glow), transparent);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .feature-card h3 {
+            font-size: 1.25rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .feature-card p {
+            color: var(--text-muted);
+            font-size: 0.95rem;
+        }
+
+        /* Architecture */
+        .architecture {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 3rem;
+            margin-top: 2rem;
+        }
+
+        .arch-diagram {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 1.5rem;
+            margin-top: 2rem;
+        }
+
+        .arch-layer {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            width: 100%;
+            max-width: 800px;
+        }
+
+        .arch-box {
+            background: var(--bg-primary);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1rem 1.5rem;
+            text-align: center;
+            flex: 1;
+            transition: all 0.3s;
+        }
+
+        .arch-box:hover {
+            border-color: var(--accent);
+            box-shadow: 0 0 20px var(--accent-glow);
+        }
+
+        .arch-box.highlight {
+            background: linear-gradient(135deg, var(--accent-glow), transparent);
+            border-color: var(--accent);
+        }
+
+        .arch-arrow {
+            color: var(--accent);
+            font-size: 1.5rem;
+        }
+
+        /* Use Cases */
+        .use-cases-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 1.5rem;
+        }
+
+        .use-case-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 2rem;
+            transition: all 0.3s;
+        }
+
+        .use-case-card:hover {
+            border-color: var(--border-hover);
+        }
+
+        .use-case-card h3 {
+            font-size: 1.25rem;
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .use-case-card ul {
+            list-style: none;
+            color: var(--text-muted);
+        }
+
+        .use-case-card li {
+            padding: 0.5rem 0;
+            padding-left: 1.5rem;
+            position: relative;
+        }
+
+        .use-case-card li::before {
+            content: '>';
+            position: absolute;
+            left: 0;
+            color: var(--accent);
+        }
+
+        /* User Guide */
+        .guide-container {
+            display: grid;
+            grid-template-columns: 250px 1fr;
+            gap: 2rem;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            overflow: hidden;
+        }
+
+        .guide-nav {
+            background: var(--bg-primary);
+            padding: 2rem 0;
+            border-right: 1px solid var(--border);
+        }
+
+        .guide-nav ul {
+            list-style: none;
+        }
+
+        .guide-nav li {
+            padding: 0.75rem 2rem;
+            cursor: pointer;
+            transition: all 0.3s;
+            color: var(--text-muted);
+        }
+
+        .guide-nav li:hover,
+        .guide-nav li.active {
+            background: var(--bg-card);
+            color: var(--accent);
+            border-left: 3px solid var(--accent);
+        }
+
+        .guide-content {
+            padding: 2rem;
+            overflow-y: auto;
+            max-height: 600px;
+        }
+
+        .guide-section {
+            display: none;
+        }
+
+        .guide-section.active {
+            display: block;
+        }
+
+        .guide-section h3 {
+            font-size: 1.5rem;
+            margin-bottom: 1rem;
+            color: var(--accent);
+        }
+
+        .code-block {
+            background: #0d1117;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin: 1rem 0;
+            overflow-x: auto;
+            position: relative;
+        }
+
+        .code-block pre {
+            font-family: 'Fira Code', 'Cascadia Code', monospace;
+            font-size: 0.9rem;
+            line-height: 1.6;
+            color: #e6edf3;
+        }
+
+        .code-block .keyword { color: #ff7b72; }
+        .code-block .string { color: #a5d6ff; }
+        .code-block .comment { color: #8b949e; }
+        .code-block .function { color: #d2a8ff; }
+        .code-block .property { color: #79c0ff; }
+
+        .copy-btn {
+            position: absolute;
+            top: 1rem;
+            right: 1rem;
+            background: var(--border);
+            border: none;
+            color: var(--text-muted);
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.8rem;
+            transition: all 0.3s;
+        }
+
+        .copy-btn:hover {
+            background: var(--accent);
+            color: var(--bg-primary);
+        }
+
+        /* Setup Wizard */
+        .wizard-container {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 3rem;
+            max-width: 700px;
+            margin: 0 auto;
+        }
+
+        .wizard-steps {
+            display: flex;
+            justify-content: center;
+            gap: 1rem;
+            margin-bottom: 3rem;
+        }
+
+        .wizard-step {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            color: var(--text-dim);
+        }
+
+        .wizard-step.active {
+            color: var(--accent);
+        }
+
+        .wizard-step.completed {
+            color: var(--success);
+        }
+
+        .step-number {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            border: 2px solid currentColor;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 600;
+        }
+
+        .wizard-step.active .step-number {
+            background: var(--accent);
+            color: var(--bg-primary);
+            border-color: var(--accent);
+        }
+
+        .wizard-step.completed .step-number {
+            background: var(--success);
+            color: white;
+            border-color: var(--success);
+        }
+
+        .wizard-content {
+            min-height: 200px;
+        }
+
+        .wizard-form {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .form-group label {
+            font-weight: 500;
+            color: var(--text-muted);
+        }
+
+        .form-group input,
+        .form-group select {
+            background: var(--bg-primary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 1rem;
+            color: var(--text);
+            font-size: 1rem;
+        }
+
+        .form-group input:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: var(--accent);
+        }
+
+        .template-options {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 1rem;
+        }
+
+        .template-option {
+            background: var(--bg-primary);
+            border: 2px solid var(--border);
+            border-radius: 12px;
+            padding: 1.5rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .template-option:hover {
+            border-color: var(--border-hover);
+        }
+
+        .template-option.selected {
+            border-color: var(--accent);
+            background: var(--accent-glow);
+        }
+
+        .template-option .icon {
+            font-size: 2rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .checkbox-group {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 1rem;
+        }
+
+        .checkbox-item {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            padding: 1rem;
+            background: var(--bg-primary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .checkbox-item:hover {
+            border-color: var(--border-hover);
+        }
+
+        .checkbox-item input {
+            width: 20px;
+            height: 20px;
+            accent-color: var(--accent);
+        }
+
+        .wizard-buttons {
+            display: flex;
+            gap: 1rem;
+            justify-content: flex-end;
+            margin-top: 2rem;
+        }
+
+        .wizard-result {
+            text-align: center;
+            padding: 2rem;
+        }
+
+        .wizard-result.success {
+            color: var(--success);
+        }
+
+        .wizard-result.error {
+            color: var(--error);
+        }
+
+        .wizard-result .icon {
+            font-size: 4rem;
+            margin-bottom: 1rem;
+        }
+
+        .cli-status {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            padding: 1.5rem;
+            background: var(--bg-primary);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            margin-bottom: 2rem;
+        }
+
+        .cli-status.detected {
+            border-color: var(--success);
+        }
+
+        .cli-status.not-detected {
+            border-color: var(--warning);
+        }
+
+        .cli-status-icon {
+            font-size: 2rem;
+        }
+
+        /* Footer */
+        footer {
+            background: var(--bg-primary);
+            border-top: 1px solid var(--border);
+            padding: 4rem 2rem 2rem;
+            margin-top: 4rem;
+        }
+
+        .footer-content {
+            max-width: 1200px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 3rem;
+        }
+
+        .footer-section h4 {
+            color: var(--text);
+            margin-bottom: 1.5rem;
+        }
+
+        .footer-section ul {
+            list-style: none;
+        }
+
+        .footer-section li {
+            margin-bottom: 0.75rem;
+        }
+
+        .footer-section a {
+            color: var(--text-muted);
+            text-decoration: none;
+            transition: color 0.3s;
+        }
+
+        .footer-section a:hover {
+            color: var(--accent);
+        }
+
+        .footer-bottom {
+            max-width: 1200px;
+            margin: 3rem auto 0;
+            padding-top: 2rem;
+            border-top: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        .footer-bottom p {
+            color: var(--text-dim);
+            font-size: 0.9rem;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .nav-links {
+                display: none;
+            }
+
+            .hero h1 {
+                font-size: 2.5rem;
+            }
+
+            .hero p {
+                font-size: 1rem;
+            }
+
+            .stats {
+                gap: 2rem;
+            }
+
+            .guide-container {
+                grid-template-columns: 1fr;
+            }
+
+            .guide-nav {
+                border-right: none;
+                border-bottom: 1px solid var(--border);
+            }
+
+            .guide-nav ul {
+                display: flex;
+                overflow-x: auto;
+                padding: 0 1rem;
+            }
+
+            .guide-nav li {
+                padding: 0.75rem 1rem;
+                white-space: nowrap;
+            }
+
+            .arch-layer {
+                flex-direction: column;
+            }
+
+            .arch-arrow {
+                transform: rotate(90deg);
+            }
+        }
+
+        /* Toast */
+        #toast {
+            position: fixed;
+            bottom: 2rem;
+            right: 2rem;
+            background: var(--success);
+            color: white;
+            padding: 1rem 1.5rem;
+            border-radius: 12px;
+            display: none;
+            z-index: 2000;
+            animation: slideUp 0.3s ease-out;
+        }
+
+        @keyframes slideUp {
+            from { transform: translateY(100%); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+    <!-- Navigation -->
+    <nav>
+        <a href="#" class="nav-logo">
+            <span>Graft</span>
+        </a>
+        <ul class="nav-links">
+            <li><a href="#features">Features</a></li>
+            <li><a href="#architecture">How It Works</a></li>
+            <li><a href="#usecases">Use Cases</a></li>
+            <li><a href="#guide">Guide</a></li>
+            <li><a href="#setup">Setup</a></li>
+        </ul>
+        <a href="#setup" class="nav-cta">Get Started</a>
+    </nav>
+
+    <!-- Hero Section -->
+    <section class="hero">
+        <div class="hero-content">
+            <div class="hero-badge">
+                <span class="dot"></span>
+                Open Source Framework
+            </div>
+            <h1>Build Desktop Apps<br>with Web Technologies</h1>
+            <p>Graft is a lightweight, high-performance desktop application framework that bridges modern web technologies with native C++ power. Create beautiful desktop apps using React, Vue, Svelte, or Vanilla JS.</p>
+            <div class="hero-buttons">
+                <a href="#setup" class="btn btn-primary">
+                    Start Building
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+                </a>
+                <a href="#architecture" class="btn btn-secondary">Learn More</a>
+            </div>
+            <div class="stats">
+                <div class="stat">
+                    <div class="stat-value">&lt;3MB</div>
+                    <div class="stat-label">Binary Size</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-value">~80ms</div>
+                    <div class="stat-label">Startup Time</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-value">Any Lang</div>
+                    <div class="stat-label">Plugin SDK</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Features Section -->
+    <section id="features">
+        <div class="section-header">
+            <h2>Powerful Features</h2>
+            <p>Everything you need to build professional desktop applications with native capabilities</p>
+        </div>
+        <div class="features-grid">
+            <div class="feature-card">
+                <div class="feature-icon">🚀</div>
+                <h3>Lightning Fast</h3>
+                <p>Under 3MB binary size and ~80ms startup time. No bloated Chrome bundles like Electron.</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">🔌</div>
+                <h3>Plugin Architecture</h3>
+                <p>Extend functionality with C-compatible DLLs using our simple SDK. Any language with C ABI support.</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">⚡</div>
+                <h3>Hot Reload</h3>
+                <p>Native plugins support hot-reloading during development. See changes instantly without restarting.</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">🔒</div>
+                <h3>Security First</h3>
+                <p>Token-based IPC authentication and granular permission system for secure native access.</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">🌉</div>
+                <h3>Dual-Mode IPC</h3>
+                <p>High-speed postMessage bridge for production and HTTP/REST fallback for debugging.</p>
+            </div>
+            <div class="feature-card">
+                <div class="feature-icon">🖼️</div>
+                <h3>Window Control</h3>
+                <p>Full control over window state, size, positioning, and system integration.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Architecture Section -->
+    <section id="architecture">
+        <div class="section-header">
+            <h2>How It Works</h2>
+            <p>Understanding the Graft architecture helps you build better applications</p>
+        </div>
+        <div class="architecture">
+            <div class="arch-diagram">
+                <div class="arch-layer">
+                    <div class="arch-box highlight">
+                        <strong>Your Web App</strong>
+                        <div style="color: var(--text-muted); font-size: 0.85rem;">React / Vue / Svelte / Vanilla JS</div>
+                    </div>
+                </div>
+                <div class="arch-arrow">↓ postMessage / JSON-RPC</div>
+                <div class="arch-layer">
+                    <div class="arch-box">
+                        <strong>Graft Bridge</strong>
+                        <div style="color: var(--text-muted); font-size: 0.85rem;">JavaScript Client</div>
+                    </div>
+                </div>
+                <div class="arch-arrow">↓ Token Auth</div>
+                <div class="arch-layer">
+                    <div class="arch-box highlight">
+                        <strong>Graft Core</strong>
+                        <div style="color: var(--text-muted); font-size: 0.85rem;">C++ Engine</div>
+                    </div>
+                </div>
+                <div class="arch-arrow">↓</div>
+                <div class="arch-layer">
+                    <div class="arch-box">Built-in Plugins<br><small>FS, OS, Dialog, Clipboard</small></div>
+                    <div class="arch-box">Custom Plugins<br><small>Your C++ DLLs</small></div>
+                </div>
+                <div class="arch-arrow">↓</div>
+                <div class="arch-layer">
+                    <div class="arch-box highlight">
+                        <strong>Windows APIs</strong>
+                        <div style="color: var(--text-muted); font-size: 0.85rem;">File System, Registry, Network, etc.</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Use Cases Section -->
+    <section id="usecases">
+        <div class="section-header">
+            <h2>Use Cases</h2>
+            <p>Discover what you can build with Graft</p>
+        </div>
+        <div class="use-cases-grid">
+            <div class="use-case-card">
+                <h3>🛠️ Developer Tools</h3>
+                <ul>
+                    <li>API clients and testing tools</li>
+                    <li>Database management GUIs</li>
+                    <li>Code editors and IDEs</li>
+                    <li>Build system dashboards</li>
+                    <li>Terminal emulators</li>
+                </ul>
+            </div>
+            <div class="use-case-card">
+                <h3>📊 Data Applications</h3>
+                <ul>
+                    <li>Visualization dashboards</li>
+                    <li>Spreadsheet alternatives</li>
+                    <li>Report generators</li>
+                    <li>Analytics platforms</li>
+                    <li>Data conversion tools</li>
+                </ul>
+            </div>
+            <div class="use-case-card">
+                <h3>🎨 Media Tools</h3>
+                <ul>
+                    <li>Image editors</li>
+                    <li>Video converters</li>
+                    <li>Audio players</li>
+                    <li>Document viewers</li>
+                    <li>Media organizers</li>
+                </ul>
+            </div>
+            <div class="use-case-card">
+                <h3>📁 Productivity Apps</h3>
+                <ul>
+                    <li>Note-taking applications</li>
+                    <li>Task managers</li>
+                    <li>Calendar apps</li>
+                    <li>Password managers</li>
+                    <li>Clipboard managers</li>
+                </ul>
+            </div>
+        </div>
+    </section>
+
+    <!-- User Guide Section -->
+    <section id="guide">
+        <div class="section-header">
+            <h2>User Guide</h2>
+            <p>Learn how to use Graft to build your applications</p>
+        </div>
+        <div class="guide-container">
+            <nav class="guide-nav">
+                <ul>
+                    <li class="active" data-section="installation">Installation</li>
+                    <li data-section="configuration">Configuration</li>
+                    <li data-section="javascript-api">JavaScript API</li>
+                    <li data-section="custom-plugins">Custom Plugins</li>
+                    <li data-section="security">Security</li>
+                    <li data-section="debugging">Debugging</li>
+                </ul>
+            </nav>
+            <div class="guide-content">
+                <!-- Installation -->
+                <div class="guide-section active" data-section="installation">
+                    <h3>Installation</h3>
+                    <p>Get started with Graft in minutes. The framework requires Windows 10/11 with WebView2 runtime.</p>
+
+                    <h4 style="margin-top: 1.5rem; color: var(--accent);">Prerequisites</h4>
+                    <ul style="color: var(--text-muted); margin-left: 1.5rem; margin-top: 0.5rem;">
+                        <li>Windows 10/11 (64-bit)</li>
+                        <li>Visual Studio 2022 with C++ workload</li>
+                        <li>CMake 3.20+</li>
+                        <li>WebView2 Runtime (usually pre-installed)</li>
+                    </ul>
+
+                    <h4 style="margin-top: 1.5rem; color: var(--accent);">Building from Source</h4>
+                    <div class="code-block">
+                        <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                        <pre><span class="comment"># Clone the repository</span>
+git clone https://github.com/graft-framework/graft.git
+<span class="comment"># Navigate to graft directory</span>
+cd graft/graft
+<span class="comment"># Create build directory</span>
+mkdir build <span class="keyword">&&</span> cd build
+<span class="comment"># Configure with CMake</span>
+cmake .. -G <span class="string">"Visual Studio 17 2022"</span> -A x64
+<span class="comment"># Build</span>
+cmake --build . --config Release</pre>
+                    </div>
+                </div>
+
+                <!-- Configuration -->
+                <div class="guide-section" data-section="configuration">
+                    <h3>Configuration</h3>
+                    <p>Graft uses a simple JSON configuration file to control application behavior.</p>
+
+                    <h4 style="margin-top: 1.5rem; color: var(--accent);">graft.config.json</h4>
+                    <div class="code-block">
+                        <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                        <pre>{
+  <span class="property">"applicationId"</span>: <span class="string">"com.mycompany.myapp"</span>,
+  <span class="property">"version"</span>: <span class="string">"1.0.0"</span>,
+  <span class="property">"startUrl"</span>: <span class="string">"app/index.html"</span>,
+  <span class="property">"window"</span>: {
+    <span class="property">"title"</span>: <span class="string">"My Graft App"</span>,
+    <span class="property">"width"</span>: <span class="string">1200</span>,
+    <span class="property">"height"</span>: <span class="string">800</span>,
+    <span class="property">"minWidth"</span>: <span class="string">400</span>,
+    <span class="property">"minHeight"</span>: <span class="string">300</span>,
+    <span class="property">"resizable"</span>: <span class="string">true</span>,
+    <span class="property">"center"</span>: <span class="string">true</span>
+  },
+  <span class="property">"permissions"</span>: {
+    <span class="property">"fs"</span>: [<span class="string">"read"</span>, <span class="string">"write"</span>],
+    <span class="property">"os"</span>: [<span class="string">"read"</span>],
+    <span class="property">"clipboard"</span>: [<span class="string">"*"</span>],
+    <span class="property">"dialog"</span>: [<span class="string">"*"</span>]
+  }
+}</pre>
+                    </div>
+                </div>
+
+                <!-- JavaScript API -->
+                <div class="guide-section" data-section="javascript-api">
+                    <h3>JavaScript API</h3>
+                    <p>The global <code style="color: var(--accent);">graft</code> object provides access to all native capabilities.</p>
+
+                    <h4 style="margin-top: 1.5rem; color: var(--accent);">File System</h4>
+                    <div class="code-block">
+                        <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                        <pre><span class="comment">// Read a file</span>
+<span class="keyword">const</span> content = <span class="keyword">await</span> graft.fs.readFile(<span class="string">'data.json'</span>);
+<span class="comment">// Write a file</span>
+<span class="keyword">await</span> graft.fs.writeFile(<span class="string">'output.txt'</span>, <span class="string">'Hello World!'</span>);
+<span class="comment">// Check if file exists</span>
+<span class="keyword">const</span> exists = <span class="keyword">await</span> graft.fs.exists(<span class="string">'file.txt'</span>);
+<span class="comment">// List directory</span>
+<span class="keyword">const</span> dir = <span class="keyword">await</span> graft.fs.readDir(<span class="string">'./my-folder'</span>);</pre>
+                    </div>
+
+                    <h4 style="margin-top: 1.5rem; color: var(--accent);">Operating System</h4>
+                    <div class="code-block">
+                        <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                        <pre><span class="keyword">const</span> platform = <span class="keyword">await</span> graft.os.getPlatform();    <span class="comment">// "windows"</span>
+<span class="keyword">const</span> arch = <span class="keyword">await</span> graft.os.getArch();             <span class="comment">// "x64"</span>
+<span class="keyword">const</span> home = <span class="keyword">await</span> graft.os.getHomeDir();         <span class="comment">// "C:\\Users\\..."</span>
+<span class="keyword">const</span> hostname = <span class="keyword">await</span> graft.os.getHostname();</pre>
+                    </div>
+
+                    <h4 style="margin-top: 1.5rem; color: var(--accent);">Dialogs</h4>
+                    <div class="code-block">
+                        <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                        <pre><span class="comment">// Open file dialog</span>
+<span class="keyword">const</span> file = <span class="keyword">await</span> graft.dialog.openFile({
+    <span class="property">title</span>: <span class="string">'Select a file'</span>,
+    <span class="property">filters</span>: [
+        { <span class="property">name</span>: <span class="string">'Text Files'</span>, <span class="property">extensions</span>: [<span class="string">'txt'</span>, <span class="string">'md'</span>] }
+    ]
+});
+<span class="comment">// Show message box</span>
+<span class="keyword">const</span> result = <span class="keyword">await</span> graft.dialog.showMessage({
+    <span class="property">title</span>: <span class="string">'Confirm'</span>,
+    <span class="property">message</span>: <span class="string">'Are you sure?'</span>,
+    <span class="property">type</span>: <span class="string">'question'</span>
+});</pre>
+                    </div>
+
+                    <h4 style="margin-top: 1.5rem; color: var(--accent);">Window Control</h4>
+                    <div class="code-block">
+                        <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                        <pre><span class="keyword">await</span> graft.window.setTitle(<span class="string">'My Window'</span>);
+<span class="keyword">await</span> graft.window.setSize(<span class="string">1024</span>, <span class="string">768</span>);
+<span class="keyword">await</span> graft.window.setPosition(<span class="string">100</span>, <span class="string">100</span>);
+<span class="keyword">await</span> graft.window.setFullscreen(<span class="keyword">true</span>);
+<span class="keyword">await</span> graft.window.setAlwaysOnTop(<span class="keyword">true</span>);
+<span class="keyword">await</span> graft.window.minimize();
+<span class="keyword">await</span> graft.window.maximize();
+<span class="keyword">await</span> graft.window.close();</pre>
+                    </div>
+                </div>
+
+                <!-- Custom Plugins -->
+                <div class="guide-section" data-section="custom-plugins">
+                    <h3>Creating Custom Plugins</h3>
+                    <p>Extend Graft with your own native plugins using any language with C ABI support.</p>
+
+                    <h4 style="margin-top: 1.5rem; color: var(--accent);">Plugin ABI</h4>
+                    <div class="code-block">
+                        <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                    <pre><span class="comment">// graft_plugin.h - The Plugin SDK</span>
+<span class="keyword">typedef</span> <span class="keyword">struct</span> GraftValue {
+    <span class="keyword">const</span> <span class="keyword">char</span>* json;
+} GraftValue;
+
+<span class="keyword">typedef</span> <span class="keyword">struct</span> GraftContext {
+    <span class="keyword">int</span> abi_version;
+    <span class="keyword">void</span> (*emit_event)(<span class="keyword">const</span> <span class="keyword">char</span>* event, <span class="keyword">const</span> <span class="keyword">char</span>* json);
+    <span class="keyword">void</span> (*log)(<span class="keyword">int</span> level, <span class="keyword">const</span> <span class="keyword">char</span>* message);
+} GraftContext;
+
+<span class="comment">// Export these functions:</span>
+<span class="keyword">void</span> graft_plugin_init(GraftContext* ctx);
+GraftValue graft_plugin_call(<span class="keyword">const</span> <span class="keyword">char</span>* method, <span class="keyword">const</span> <span class="keyword">char</span>* json_args);
+<span class="keyword">void</span> graft_plugin_shutdown(<span class="keyword">void</span>);</pre>
+                    </div>
+
+                    <h4 style="margin-top: 1.5rem; color: var(--accent);">Example: C++ Plugin</h4>
+                    <div class="code-block">
+                        <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                        <pre><span class="comment">// my_plugin.cpp</span>
+<span class="preprocessor">#include "sdk/graft_plugin.h"</span>
+<span class="preprocessor">#include &lt;nlohmann/json.hpp&gt;</span>
+
+<span class="keyword">using</span> json = nlohmann::json;
+
+<span class="keyword">extern</span> <span class="string">"C"</span> {
+    <span class="keyword">void</span> graft_plugin_init(GraftContext* ctx) {
+        ctx->log(GRAFT_LOG_INFO, <span class="string">"my_plugin loaded!"</span>);
+    }
+
+    GraftValue graft_plugin_call(<span class="keyword">const</span> <span class="keyword">char</span>* method, <span class="keyword">const</span> <span class="keyword">char</span>* json_args) {
+        <span class="keyword">if</span> (std::string(method) == <span class="string">"myPlugin.greet"</span>) {
+            json args = json::parse(json_args);
+            <span class="keyword">return</span> make_result({{<span class="string">"message"</span>, <span class="string">"Hello, "</span> + args[<span class="string">"name"</span>] + <span class="string">"!"</span>}});
+        }
+        <span class="keyword">return</span> make_result({{<span class="string">"error"</span>, <span class="string">"Unknown method"</span>}});
+    }
+}</pre>
+                    </div>
+                </div>
+
+                <!-- Security -->
+                <div class="guide-section" data-section="security">
+                    <h3>Security</h3>
+                    <p>Graft is designed with security as a core principle.</p>
+
+                    <h4 style="margin-top: 1.5rem; color: var(--accent);">Token-Based IPC</h4>
+                    <p style="color: var(--text-muted);">Every IPC request must include a cryptographically secure token generated at startup.</p>
+
+                    <h4 style="margin-top: 1.5rem; color: var(--accent);">Local Only</h4>
+                    <p style="color: var(--text-muted);">The built-in HTTP server binds exclusively to 127.0.0.1 - no remote connections.</p>
+
+                    <h4 style="margin-top: 1.5rem; color: var(--accent);">Permission System</h4>
+                    <p style="color: var(--text-muted);">Each plugin method checks permissions before execution. Configure in graft.config.json:</p>
+
+                    <div class="code-block">
+                        <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                        <pre>{
+  <span class="property">"permissions"</span>: {
+    <span class="property">"fs"</span>: [<span class="string">"read"</span>],        <span class="comment">// Only read access</span>
+    <span class="property">"os"</span>: [<span class="string">"read"</span>],         <span class="comment">// No execute permission</span>
+    <span class="property">"clipboard"</span>: [<span class="string">"*"</span>],    <span class="comment">// Full access</span>
+    <span class="property">"dialog"</span>: [<span class="string">"*"</span>]       <span class="comment">// Full access</span>
+  }
+}</pre>
+                    </div>
+                </div>
+
+                <!-- Debugging -->
+                <div class="guide-section" data-section="debugging">
+                    <h3>Debugging</h3>
+                    <p>Graft provides several debugging options to help you develop your applications.</p>
+
+                    <h4 style="margin-top: 1.5rem; color: var(--accent);">Remote Debugging</h4>
+                    <p style="color: var(--text-muted);">Enable remote debugging in your config:</p>
+
+                    <div class="code-block">
+                        <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                        <pre>{
+  <span class="property">"security"</span>: {
+    <span class="property">"enableRemoteDebugging"</span>: <span class="keyword">true</span>
+  }
+}</pre>
+                    </div>
+                    <p style="color: var(--text-muted); margin-top: 1rem;">Then access <code style="color: var(--accent);">http://127.0.0.1:&lt;port&gt;/devtools</code> in your browser.</p>
+
+                    <h4 style="margin-top: 1.5rem; color: var(--accent);">Logging</h4>
+                    <p style="color: var(--text-muted);">Use the logging API in your plugins:</p>
+
+                    <div class="code-block">
+                        <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                        <pre>ctx->log(GRAFT_LOG_DEBUG, <span class="string">"Debug message"</span>);
+ctx->log(GRAFT_LOG_INFO,  <span class="string">"Info message"</span>);
+ctx->log(GRAFT_LOG_WARN,  <span class="string">"Warning message"</span>);
+ctx->log(GRAFT_LOG_ERROR, <span class="string">"Error message"</span>);</pre>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Setup Wizard Section -->
+    <section id="setup">
+        <div class="section-header">
+            <h2>Get Started</h2>
+            <p>Create your first Graft application in minutes</p>
+        </div>
+        <div class="wizard-container">
+            <!-- CLI Status -->
+            <div class="cli-status" id="cliStatus">
+                <div class="cli-status-icon" id="cliIcon">⏳</div>
+                <div>
+                    <div style="font-weight: 600;" id="cliTitle">Checking for Graft CLI...</div>
+                    <div style="color: var(--text-muted); font-size: 0.9rem;" id="cliDesc">Please wait</div>
+                </div>
+            </div>
+
+            <!-- Wizard Steps -->
+            <div class="wizard-steps">
+                <div class="wizard-step active" id="step1">
+                    <div class="step-number">1</div>
+                    <span>Project</span>
+                </div>
+                <div class="wizard-step" id="step2">
+                    <div class="step-number">2</div>
+                    <span>Template</span>
+                </div>
+                <div class="wizard-step" id="step3">
+                    <div class="step-number">3</div>
+                    <span>Features</span>
+                </div>
+                <div class="wizard-step" id="step4">
+                    <div class="step-number">4</div>
+                    <span>Create</span>
+                </div>
+            </div>
+
+            <!-- Wizard Content -->
+            <div class="wizard-content">
+                <!-- Step 1: Project Name -->
+                <div class="wizard-form" id="wizardStep1">
+                    <div class="form-group">
+                        <label>Project Name</label>
+                        <input type="text" id="projectName" placeholder="my-awesome-app" value="my-graft-app">
+                        <small style="color: var(--text-dim);">Use lowercase letters, numbers, and hyphens</small>
+                    </div>
+                    <div class="wizard-buttons">
+                        <button class="btn btn-primary" onclick="goToStep(2)">Continue</button>
+                    </div>
+                </div>
+
+                <!-- Step 2: Template -->
+                <div class="wizard-form" id="wizardStep2" style="display: none;">
+                    <div class="form-group">
+                        <label>Choose a Template</label>
+                        <div class="template-options">
+                            <div class="template-option selected" onclick="selectTemplate(this, 'vanilla')">
+                                <div class="icon">📄</div>
+                                <div>Vanilla JS</div>
+                                <small style="color: var(--text-dim);">Plain JavaScript</small>
+                            </div>
+                            <div class="template-option" onclick="selectTemplate(this, 'react')">
+                                <div class="icon">⚛️</div>
+                                <div>React</div>
+                                <small style="color: var(--text-dim);">React + TypeScript</small>
+                            </div>
+                            <div class="template-option" onclick="selectTemplate(this, 'vue')">
+                                <div class="icon">💚</div>
+                                <div>Vue</div>
+                                <small style="color: var(--text-dim);">Vue + TypeScript</small>
+                            </div>
+                            <div class="template-option" onclick="selectTemplate(this, 'svelte')">
+                                <div class="icon">🔥</div>
+                                <div>Svelte</div>
+                                <small style="color: var(--text-dim);">Svelte + TypeScript</small>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="wizard-buttons">
+                        <button class="btn btn-secondary" onclick="goToStep(1)">Back</button>
+                        <button class="btn btn-primary" onclick="goToStep(3)">Continue</button>
+                    </div>
+                </div>
+
+                <!-- Step 3: Features -->
+                <div class="wizard-form" id="wizardStep3" style="display: none;">
+                    <div class="form-group">
+                        <label>Select Features</label>
+                        <div class="checkbox-group">
+                            <label class="checkbox-item">
+                                <input type="checkbox" id="featureFs" checked>
+                                <span>File System</span>
+                            </label>
+                            <label class="checkbox-item">
+                                <input type="checkbox" id="featureOs" checked>
+                                <span>OS Info</span>
+                            </label>
+                            <label class="checkbox-item">
+                                <input type="checkbox" id="featureClipboard" checked>
+                                <span>Clipboard</span>
+                            </label>
+                            <label class="checkbox-item">
+                                <input type="checkbox" id="featureDialog" checked>
+                                <span>Dialogs</span>
+                            </label>
+                            <label class="checkbox-item">
+                                <input type="checkbox" id="featureWindow" checked>
+                                <span>Window</span>
+                            </label>
+                        </div>
+                    </div>
+                    <div class="wizard-buttons">
+                        <button class="btn btn-secondary" onclick="goToStep(2)">Back</button>
+                        <button class="btn btn-primary" onclick="createProject()">Create Project</button>
+                    </div>
+                </div>
+
+                <!-- Step 4: Result -->
+                <div class="wizard-form" id="wizardStep4" style="display: none;">
+                    <div class="wizard-result" id="wizardResult">
+                        <div class="icon">🎉</div>
+                        <h3>Project Created!</h3>
+                        <p>Your Graft project has been created successfully.</p>
+                    </div>
+                    <div class="wizard-buttons">
+                        <button class="btn btn-secondary" onclick="openProjectFolder()">Open Folder</button>
+                        <button class="btn btn-primary" onclick="resetWizard()">Create Another</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer>
+        <div class="footer-content">
+            <div class="footer-section">
+                <h4>Graft</h4>
+                <p style="color: var(--text-muted);">A lightweight desktop framework bridging web technologies with native C++ power.</p>
+            </div>
+            <div class="footer-section">
+                <h4>Resources</h4>
+                <ul>
+                    <li><a href="#features">Features</a></li>
+                    <li><a href="#guide">Documentation</a></li>
+                    <li><a href="#setup">Get Started</a></li>
+                    <li><a href="https://github.com/graft-framework/graft" target="_blank">GitHub</a></li>
+                </ul>
+            </div>
+            <div class="footer-section">
+                <h4>Community</h4>
+                <ul>
+                    <li><a href="https://github.com/graft-framework/graft/issues" target="_blank">Issues</a></li>
+                    <li><a href="https://github.com/graft-framework/graft/discussions" target="_blank">Discussions</a></li>
+                    <li><a href="https://github.com/graft-framework/graft/releases" target="_blank">Releases</a></li>
+                </ul>
+            </div>
+        </div>
+        <div class="footer-bottom">
+            <p>MIT License - Open Source</p>
+            <p>Built with Graft</p>
+        </div>
+    </footer>
+
+    <!-- Toast Notification -->
+    <div id="toast">Copied to clipboard!</div>
+
+    <!-- Scripts -->
+    <script src="../client/graft.js"></script>
+    <script>
+        // Guide Navigation
+        const guideNavItems = document.querySelectorAll('.guide-nav li');
+        const guideSections = document.querySelectorAll('.guide-section');
+
+        guideNavItems.forEach(item => {
+            item.addEventListener('click', () => {
+                const section = item.dataset.section;
+
+                guideNavItems.forEach(i => i.classList.remove('active'));
+                item.classList.add('active');
+
+                guideSections.forEach(s => {
+                    s.classList.remove('active');
+                    if (s.dataset.section === section) {
+                        s.classList.add('active');
+                    }
+                });
+            });
+        });
+
+        // Copy Code
+        function copyCode(btn) {
+            const code = btn.nextElementSibling.textContent;
+            navigator.clipboard.writeText(code).then(() => {
+                const originalText = btn.textContent;
+                btn.textContent = 'Copied!';
+                setTimeout(() => btn.textContent = originalText, 2000);
+            });
+        }
+
+        // Wizard State
+        let currentStep = 1;
+        let selectedTemplate = 'vanilla';
+        let cliDetected = false;
+        let projectPath = '';
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', async () => {
+            await checkCLI();
+        });
+
+        // Check CLI
+        async function checkCLI() {
+            const statusEl = document.getElementById('cliStatus');
+            const iconEl = document.getElementById('cliIcon');
+            const titleEl = document.getElementById('cliTitle');
+            const descEl = document.getElementById('cliDesc');
+
+            try {
+                // Try to run graft command
+                if (typeof graft !== 'undefined' && graft.os) {
+                    const result = await graft.os.execCommand('graft --version');
+                    if (result && result.exitCode === 0) {
+                        cliDetected = true;
+                        statusEl.classList.add('detected');
+                        statusEl.classList.remove('not-detected');
+                        iconEl.textContent = '✓';
+                        titleEl.textContent = 'Graft CLI Detected';
+                        descEl.textContent = 'You can create projects directly from this page';
+                        return;
+                    }
+                }
+            } catch (e) {
+                console.log('CLI not found');
+            }
+
+            // CLI not found
+            cliDetected = false;
+            statusEl.classList.add('not-detected');
+            statusEl.classList.remove('detected');
+            iconEl.textContent = '⚠️';
+            titleEl.textContent = 'Graft CLI Not Found';
+            descEl.textContent = 'Download and install the CLI to create projects directly';
+        }
+
+        // Wizard Navigation
+        function goToStep(step) {
+            // Validate step 1
+            if (currentStep === 1) {
+                const projectName = document.getElementById('projectName').value.trim();
+                if (!projectName) {
+                    showToast('Please enter a project name');
+                    return;
+                }
+                if (!/^[a-z0-9-]+$/.test(projectName)) {
+                    showToast('Use only lowercase letters, numbers, and hyphens');
+                    return;
+                }
+            }
+
+            currentStep = step;
+
+            // Update step indicators
+            for (let i = 1; i <= 4; i++) {
+                const stepEl = document.getElementById('step' + i);
+                stepEl.classList.remove('active', 'completed');
+                if (i < currentStep) stepEl.classList.add('completed');
+                if (i === currentStep) stepEl.classList.add('active');
+            }
+
+            // Show/hide form steps
+            for (let i = 1; i <= 4; i++) {
+                const formEl = document.getElementById('wizardStep' + i);
+                formEl.style.display = (i === currentStep) ? 'flex' : 'none';
+            }
+        }
+
+        // Select Template
+        function selectTemplate(el, template) {
+            document.querySelectorAll('.template-option').forEach(opt => opt.classList.remove('selected'));
+            el.classList.add('selected');
+            selectedTemplate = template;
+        }
+
+        // Create Project
+        async function createProject() {
+            const projectName = document.getElementById('projectName').value.trim();
+            const resultEl = document.getElementById('wizardResult');
+
+            // Get selected features
+            const features = [];
+            if (document.getElementById('featureFs').checked) features.push('fs');
+            if (document.getElementById('featureOs').checked) features.push('os');
+            if (document.getElementById('featureClipboard').checked) features.push('clipboard');
+            if (document.getElementById('featureDialog').checked) features.push('dialog');
+            if (document.getElementById('featureWindow').checked) features.push('window');
+
+            if (cliDetected) {
+                // Try to run graft new
+                try {
+                    const cmd = `graft new ${projectName} --template ${selectedTemplate}`;
+                    const result = await graft.os.execCommand(cmd);
+
+                    if (result && result.exitCode === 0) {
+                        resultEl.className = 'wizard-result success';
+                        resultEl.innerHTML = `
+                            <div class="icon">🎉</div>
+                            <h3>Project Created!</h3>
+                            <p>Your Graft project "${projectName}" is ready!</p>
+                            <p style="color: var(--text-muted); margin-top: 1rem;">Template: ${selectedTemplate}</p>
+                        `;
+                    } else {
+                        throw new Error('Command failed');
+                    }
+                } catch (e) {
+                    // CLI command failed, show manual instructions
+                    showManualInstructions(projectName);
+                }
+            } else {
+                // CLI not found, show manual instructions
+                showManualInstructions(projectName);
+            }
+
+            goToStep(4);
+        }
+
+        // Show Manual Instructions
+        function showManualInstructions(projectName) {
+            const resultEl = document.getElementById('wizardResult');
+            resultEl.className = 'wizard-result';
+            resultEl.innerHTML = `
+                <div class="icon">📋</div>
+                <h3>Manual Setup Required</h3>
+                <p>The Graft CLI wasn't detected. Here's how to create your project:</p>
+                <div class="code-block" style="text-align: left; margin-top: 1rem;">
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                    <pre><span class="comment"># Install Graft CLI</span>
+npm install -g graft-cli
+
+<span class="comment"># Create your project</span>
+graft new ${projectName} --template ${selectedTemplate}
+
+<span class="comment"># Navigate to project</span>
+cd ${projectName}
+
+<span class="comment"># Build and run</span>
+graft dev</pre>
+                </div>
+            `;
+        }
+
+        // Open Project Folder
+        async function openProjectFolder() {
+            try {
+                if (typeof graft !== 'undefined' && graft.os) {
+                    // Open the current directory
+                    await graft.os.execCommand('explorer .');
+                }
+            } catch (e) {
+                showToast('Could not open folder');
+            }
+        }
+
+        // Reset Wizard
+        function resetWizard() {
+            currentStep = 1;
+            goToStep(1);
+        }
+
+        // Show Toast
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.style.display = 'block';
+            setTimeout(() => {
+                toast.style.display = 'none';
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
