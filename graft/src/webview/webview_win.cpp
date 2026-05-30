@@ -62,46 +62,59 @@ bool WebViewWin::initialize() {
         class_registered = true;
     }
 
+    // STABILITY: Create window HIDDEN first to avoid white flash
     window_ = CreateWindowExW(0, L"GraftWindow", helpers::utf8_to_wide(title_).c_str(), WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, width_, height_, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
     if (!window_) return false;
     g_window_map[window_] = this;
     WindowManager::instance().registerWindow(window_id_, window_);
 
+    // STABILITY: Use a dedicated UDF in LocalAppData to avoid permission errors
     wchar_t local_app_data[MAX_PATH];
     SHGetFolderPathW(NULL, CSIDL_LOCAL_APPDATA, NULL, 0, local_app_data);
-    std::wstring udf_path = std::wstring(local_app_data) + L"\\Graft\\" + helpers::utf8_to_wide(window_id_);
+    std::wstring udf_path = std::wstring(local_app_data) + L"\\GraftRuntimeCache\\" + helpers::utf8_to_wide(window_id_);
+    CreateDirectoryW((std::wstring(local_app_data) + L"\\GraftRuntimeCache").c_str(), NULL);
 
     HRESULT hr = CreateCoreWebView2EnvironmentWithOptions(nullptr, udf_path.c_str(), nullptr,
         Callback<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler>([this](HRESULT result, ICoreWebView2Environment* env) -> HRESULT {
-            if (FAILED(result)) return result;
+            if (FAILED(result)) {
+                MessageBoxW(NULL, (L"Graft Engine Error: WebView2 Environment failed to initialize. Code: " + std::to_wstring(result)).c_str(), L"Fatal Error", MB_OK | MB_ICONERROR);
+                return result;
+            }
             env_ = env; env_->AddRef();
             env->CreateCoreWebView2Controller(window_, Callback<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler>([this](HRESULT result, ICoreWebView2Controller* controller) -> HRESULT {
-                if (FAILED(result)) return result;
+                if (FAILED(result)) {
+                    MessageBoxW(NULL, (L"Graft Engine Error: WebView2 Controller failed. Code: " + std::to_wstring(result)).c_str(), L"Fatal Error", MB_OK | MB_ICONERROR);
+                    return result;
+                }
                 controller_ = controller;
                 controller->get_CoreWebView2(&webview_);
                 
                 setup_message_handler();
                 resize_webview();
 
-                // Restore Transparency
+                // STABILITY: Dark background by default to match futuristic theme
                 ComPtr<ICoreWebView2Controller2> controller2;
                 if (SUCCEEDED(controller_->QueryInterface(IID_PPV_ARGS(&controller2)))) {
-                    COREWEBVIEW2_COLOR transparent = {0, 0, 0, 0};
-                    controller2->put_DefaultBackgroundColor(transparent);
+                    COREWEBVIEW2_COLOR dark = {255, 15, 23, 42}; // Match our emerald theme
+                    controller2->put_DefaultBackgroundColor(dark);
                 }
 
-                // Restore Protocol
+                // --- SMART VFS PROTOCOL ---
                 webview_->AddWebResourceRequestedFilter(L"*", COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL);
                 webview_->add_WebResourceRequested(Callback<ICoreWebView2WebResourceRequestedEventHandler>([this](ICoreWebView2* sender, ICoreWebView2WebResourceRequestedEventArgs* args) -> HRESULT {
+                    LPWSTR uri_w;
                     ICoreWebView2WebResourceRequest* request = nullptr;
                     args->get_Request(&request);
-                    LPWSTR uri_w;
                     request->get_Uri(&uri_w);
                     std::string uri = helpers::wide_to_utf8(uri_w);
                     CoTaskMemFree(uri_w);
 
                     if (helpers::starts_with(uri, "graft://")) {
                         std::string path = uri.substr(8);
+                        // SMART MAPPING: Handle slashes and redirects
+                        if (path == "security" || path == "/security") path = "app/monitor.html";
+                        if (helpers::starts_with(path, "/")) path = path.substr(1);
+
                         std::string content = Resources::instance().read(path);
                         if (!content.empty()) {
                             std::string mime = helpers::get_content_type(helpers::get_extension(path));
@@ -119,7 +132,9 @@ bool WebViewWin::initialize() {
                 pending_scripts_.clear();
                 if (!pending_url_.empty()) webview_->Navigate(helpers::utf8_to_wide(pending_url_).c_str());
                 
-                WindowManager::instance().show(window_id_);
+                // STABILITY: Only show window when renderer is finally ready
+                ShowWindow(window_, SW_SHOWNORMAL);
+                UpdateWindow(window_);
                 return S_OK;
             }).Get());
             return S_OK;
