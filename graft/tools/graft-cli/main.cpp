@@ -66,7 +66,71 @@ void print_usage() {
     std::cout << "  create <name>   Create a new project\n";
     std::cout << "  dev             Launch the app in development mode\n";
     std::cout << "  bundle          Package the app into a single executable\n";
+    std::cout << "  doctor          Check the health of your development environment\n";
     std::cout << "  version         Show version info\n";
+}
+
+bool check_command(const std::string& cmd) {
+    std::string check = cmd + " --version > nul 2>&1";
+    if (cmd == "cl") check = "cl > nul 2>&1"; // cl doesn't have --version in a standard way
+    return system(check.c_str()) == 0;
+}
+
+bool is_webview2_installed() {
+    HKEY hKey;
+    LPCWSTR subkeys[] = {
+        L"SOFTWARE\\Microsoft\\EdgeUpdate\\Clients\\{F0E125D7-9591-43A3-B274-6759057947E3}",
+        L"SOFTWARE\\WOW6432Node\\Microsoft\\EdgeUpdate\\Clients\\{F0E125D7-9591-43A3-B274-6759057947E3}",
+        L"Software\\Microsoft\\EdgeUpdate\\Clients\\{F0E125D7-9591-43A3-B274-6759057947E3}" // HKCU usually uses lowercase 'Software'
+    };
+
+    // Check HKLM first (System-wide)
+    for (int i = 0; i < 2; ++i) {
+        if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, subkeys[i], 0, KEY_READ, &hKey) == ERROR_SUCCESS) {
+            RegCloseKey(hKey);
+            return true;
+        }
+    }
+
+    // Check HKCU (User-level)
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, subkeys[2], 0, KEY_READ, &hKey) == ERROR_SUCCESS) {
+        RegCloseKey(hKey);
+        return true;
+    }
+
+    return false;
+}
+
+void run_doctor() {
+    std::cout << "🏥 Running Graft Doctor...\n\n";
+
+    // 1. Core Runtime
+    std::cout << "[Core Runtime]\n";
+    bool wv2 = is_webview2_installed();
+    std::cout << (wv2 ? "  ✅" : "  ❌") << " WebView2 Runtime: " << (wv2 ? "Installed" : "NOT FOUND") << "\n";
+    if (!wv2) std::cout << "     Suggestion: Download from https://developer.microsoft.com/en-us/microsoft-edge/webview2/\n";
+
+    // 2. Build Toolchain
+    std::cout << "\n[Build Toolchain]\n";
+    bool cmake = check_command("cmake");
+    std::cout << (cmake ? "  ✅" : "  ❌") << " CMake: " << (cmake ? "Available" : "NOT FOUND") << "\n";
+
+    bool msvc = check_command("cl");
+    std::cout << (msvc ? "  ✅" : "  ❌") << " MSVC (cl.exe): " << (msvc ? "Available" : "NOT FOUND") << "\n";
+    if (!msvc) std::cout << "     Note: Ensure you are running from a 'Developer PowerShell' or 'Developer Command Prompt'.\n";
+
+    // 3. Polyglot SDKs (Optional)
+    std::cout << "\n[Polyglot SDKs (Optional)]\n";
+    bool zig = check_command("zig version");
+    std::cout << (zig ? "  ✅" : "  ⚪") << " Zig: " << (zig ? "Available" : "Not installed") << "\n";
+
+    bool go = check_command("go version");
+    std::cout << (go ? "  ✅" : "  ⚪") << " Go: " << (go ? "Available" : "Not installed") << "\n";
+
+    bool odin = check_command("odin version");
+    std::cout << (odin ? "  ✅" : "  ⚪") << " Odin: " << (odin ? "Available" : "Not installed") << "\n";
+
+    std::cout << "\n🏁 Diagnostic complete.\n";
 }
 
 void create_project(const std::string& name) {
@@ -125,6 +189,9 @@ void launch_dev() {
 }
 
 int main(int argc, char* argv[]) {
+    // Set console output to UTF-8 for icons
+    SetConsoleOutputCP(65001);
+
     if (argc < 2) {
         print_usage();
         return 1;
@@ -142,6 +209,8 @@ int main(int argc, char* argv[]) {
         launch_dev();
     } else if (cmd == "bundle") {
         launch_bundle();
+    } else if (cmd == "doctor") {
+        run_doctor();
     } else if (cmd == "version") {
         std::cout << "Graft CLI v1.0.0 (C++ Edition)\n";
     } else {

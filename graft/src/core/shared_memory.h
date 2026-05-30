@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 #include <cstdint>
+#include <atomic>
 
 #ifdef _WIN32
 #include <windows.h>

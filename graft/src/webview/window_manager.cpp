@@ -11,6 +11,7 @@ using json = nlohmann::json;
 #include <dwmapi.h>
 #include <shellscalingapi.h>
 #include <uxtheme.h>
+#include <windowsx.h>
 #pragma comment(lib, "dwmapi.lib")
 #pragma comment(lib, "uxtheme.lib")
 #ifndef DWMWA_USE_IMMERSIVE_DARK_MODE
@@ -20,7 +21,7 @@ using json = nlohmann::json;
 
 namespace graft {
 
-static std::mutex g_wm_mutex;
+static std::mutex g_win_mutex;
 
 WindowManager& WindowManager::instance() {
     static WindowManager inst;
@@ -28,7 +29,7 @@ WindowManager& WindowManager::instance() {
 }
 
 void WindowManager::registerWindow(const std::string& id, NativeHandle handle) {
-    std::lock_guard<std::mutex> lock(g_wm_mutex);
+    std::lock_guard<std::mutex> lock(g_win_mutex);
     windows_[id] = handle;
     handleToId_[handle] = id;
     states_[id] = {};
@@ -70,7 +71,7 @@ void WindowManager::setEventHandler(const std::string& id, WindowEventHandler ha
 void WindowManager::dispatchEvent(const std::string& id, WindowEvent event, const std::string& jsonData) {
     WindowEventHandler handler;
     {
-        std::lock_guard<std::mutex> lock(g_wm_mutex);
+        std::lock_guard<std::mutex> lock(g_win_mutex);
         auto it = eventHandlers_.find(id);
         if (it != eventHandlers_.end()) {
             handler = it->second;
@@ -82,7 +83,7 @@ void WindowManager::dispatchEvent(const std::string& id, WindowEvent event, cons
 void WindowManager::broadcastEvent(WindowEvent event, const std::string& jsonData) {
     std::vector<WindowEventHandler> handlers;
     {
-        std::lock_guard<std::mutex> lock(g_wm_mutex);
+        std::lock_guard<std::mutex> lock(g_win_mutex);
         for (const auto& [id, handler] : eventHandlers_) {
             if (handler) handlers.push_back(handler);
         }
@@ -496,7 +497,7 @@ LRESULT WindowManager::handleMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM 
                 POINT pt = { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
                 ScreenToClient(hwnd, &pt);
 
-                std::lock_guard<std::mutex> lock(g_wm_mutex);
+                std::lock_guard<std::mutex> lock(g_win_mutex);
                 if (dragRegions_.count(id)) {
                     for (const auto& rect : dragRegions_[id]) {
                         if (PtInRect(&rect, pt)) {

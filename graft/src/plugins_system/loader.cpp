@@ -273,10 +273,20 @@ bool PluginLoader::unload_plugin(const std::string& name) {
 bool PluginLoader::reload_plugin(const std::string& name) {
     auto plugin = get_plugin(name);
     if (!plugin) return false;
+    
     std::string path = plugin->path;
     bool sandbox = plugin->sandboxed;
+
+    // Signal start of reload to pause IPC (IPC Queuing)
+    Registry::instance().set_plugin_reloading(name);
+
     unload_plugin(name);
-    return load_plugin(name, path, sandbox) != nullptr;
+    bool success = load_plugin(name, path, sandbox) != nullptr;
+
+    // Signal completion of reload to resume IPC
+    Registry::instance().clear_plugin_reloading(name);
+    
+    return success;
 }
 
 std::shared_ptr<PluginInfo> PluginLoader::get_plugin(const std::string& name) {

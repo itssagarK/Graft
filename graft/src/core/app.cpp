@@ -17,6 +17,7 @@
 #include "resources.h"
 #include "auth/token.h"
 #include "plugins_system/loader.h"
+#include "plugins_system/hot_reload.h"
 #include "webview/window_manager.h"
 #include "auth/security_ledger.h"
 #include "ipc/message.h"
@@ -29,6 +30,10 @@
 #include <thread>
 #include <sstream>
 #include "shared_memory.h"
+
+#ifdef _WIN32
+#include <psapi.h>
+#endif
 
 namespace graft {
 
@@ -77,7 +82,7 @@ bool App::initialize(int argc, char* argv[]) {
     setup_plugins();
     
     // Start Polyglot Hot-Reload Engine
-    HotReload::instance().start_watching(app_path_ + "/plugins");
+    plugins::HotReload::instance().start_watching(app_path_ + "/plugins");
 
     setup_handlers();
     setup_ipc();
@@ -287,16 +292,20 @@ void App::set_efficiency_mode(bool enabled) {
     mem_priority.MemoryPriority = enabled ? MEMORY_PRIORITY_LOWEST : MEMORY_PRIORITY_NORMAL;
     SetProcessInformation(GetCurrentProcess(), ProcessMemoryPriority, &mem_priority, sizeof(mem_priority));
 
-    // WebView Suspension
+    // WebView Suspension (Temporarily disabled to fix white screen)
+    /*
     for (auto& window : windows_) {
         if (enabled) window->suspend();
         else window->resume();
     }
+    */
 
-    // Working Set Trimming (Push memory to page file when entering Ghost Mode)
+    // Working Set Trimming (Temporarily disabled to fix white screen)
+    /*
     if (enabled) {
         EmptyWorkingSet(GetCurrentProcess());
     }
+    */
 #endif
 }
 
@@ -673,6 +682,9 @@ void App::setup_handlers() {
             // 2. Apply bsdiff against current binary
             // 3. Restart via sidecar
             return "{\"ok\":true, \"message\":\"Delta patch applied successfully\"}";
+        } catch (...) { return "{\"ok\":false}"; }
+    });
+
     // Config Handlers
     router_->register_handler("app.config.get", [this](const std::string& window_id, const std::string& args) -> std::string {
         try {

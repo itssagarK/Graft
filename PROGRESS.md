@@ -41,6 +41,10 @@
 - [x] **Unified Architecture:** Platform-agnostic `App` class and `IPCServer`.
 - [x] **Native Extras:** Global Shortcuts, OS Notifications, and Shell Integration.
 - [x] **Developer Experience:** Graft Studio Playground and CLI enhancements.
+- [x] **Strategic Planning:** Completed Production Audit and 5-Phase Battle Plan.
+- [x] **CLI Diagnostics:** Implemented `graft doctor` for environment health checks.
+- [x] **Core Stability:** Repaired structural corruption in `app.cpp`, `webview_win.cpp`, and core plugins.
+- [x] **Native HMR:** Implemented IPC Queuing logic in the `Registry` and `PluginLoader`.
 - [x] **Visual Parity:** Window Transparency / Background Vibrancy across all platforms.
 - [x] **Distribution:** Finalized cross-platform auto-updater and installer bundling logic.
 
