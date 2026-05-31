@@ -79,8 +79,8 @@ bool WebViewWin::initialize() {
     GLOG_INFO("Final Handshake: Initializing WebView2 for " + window_id_);
 
     auto options = Make<CoreWebView2EnvironmentOptions>();
-    // Disable Tracking Prevention and SmartScreen to stop console spam
-    options->put_AdditionalBrowserArguments(L"--disable-features=TrackingPrevention,SmartScreen --no-sandbox");
+    // Disable Tracking Prevention, SmartScreen and security blocks for local dev
+    options->put_AdditionalBrowserArguments(L"--disable-features=TrackingPrevention,SmartScreen --no-sandbox --disable-web-security --allow-insecure-localhost");
 
     HRESULT hr = CreateCoreWebView2EnvironmentWithOptions(nullptr, udf_path.c_str(), options.Get(),
         Callback<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler>([this](HRESULT result, ICoreWebView2Environment* env) -> HRESULT {
