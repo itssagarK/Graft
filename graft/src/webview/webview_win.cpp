@@ -75,8 +75,6 @@ bool WebViewWin::initialize() {
     std::wstring udf_path = std::wstring(local_app_data) + L"\\GraftRuntimeCache";
     CreateDirectoryW(udf_path.c_str(), NULL);
 
-    GLOG_INFO("Virtual Host Initialization: Mapping http://graft.app for " + window_id_);
-
     auto options = Make<CoreWebView2EnvironmentOptions>();
     options->put_AdditionalBrowserArguments(L"--disable-features=TrackingPrevention,SmartScreen --no-sandbox");
 
@@ -91,20 +89,11 @@ bool WebViewWin::initialize() {
                 controller_->get_CoreWebView2(&webview_);
                 if (webview_) webview_->AddRef();
 
-                // 1. Set VISIBILITY and SIZE
                 controller_->put_IsVisible(TRUE);
                 RECT bounds; GetClientRect(window_, &bounds);
                 controller_->put_Bounds(bounds);
 
-                // 2. VIRTUAL HOST MAPPING (The Neutralino-Killer)
-                // This maps http://graft.app/ directly to our VFS handler
-                ComPtr<ICoreWebView2_3> webview3;
-                if (SUCCEEDED(webview_->QueryInterface(IID_PPV_ARGS(&webview3)))) {
-                    // We map the domain to a dummy local path, then intercept it
-                    webview3->SetVirtualHostNameToFolderMapping(L"graft.app", L"assets", COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND_ALLOW);
-                }
-
-                // 3. PROTOCOL INTERCEPTION
+                // --- UNIVERSAL VFS INTERCEPTOR ---
                 webview_->AddWebResourceRequestedFilter(L"*", COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL);
                 webview_->add_WebResourceRequested(Callback<ICoreWebView2WebResourceRequestedEventHandler>([this](ICoreWebView2* sender, ICoreWebView2WebResourceRequestedEventArgs* args) -> HRESULT {
                     LPWSTR uri_w;
@@ -114,26 +103,26 @@ bool WebViewWin::initialize() {
                     std::string uri = helpers::wide_to_utf8(uri_w);
                     CoTaskMemFree(uri_w);
 
-                    // Support both http://graft.app/ and http://127.0.0.1:9876/
-                    if (uri.find("graft.app") != std::string::npos || uri.find("127.0.0.1:9876") != std::string::npos) {
-                        // Extract path: http://graft.app/path/to/file -> path/to/file
-                        std::string path;
+                    std::string path;
+                    if (helpers::starts_with(uri, "graft://")) {
+                        path = uri.substr(8);
+                        if (path == "security" || path == "/security") path = "app/monitor.html";
+                    } else if (uri.find("graft.app") != std::string::npos) {
                         size_t domain_pos = uri.find("graft.app");
-                        if (domain_pos != std::string::npos) {
-                            path = uri.substr(domain_pos + 9); // length of graft.app
-                        } else {
-                            size_t port_pos = uri.find(":9876");
-                            path = uri.substr(port_pos + 5);
-                        }
+                        path = uri.substr(domain_pos + 9);
+                    } else if (uri.find("127.0.0.1:9876") != std::string::npos) {
+                        size_t port_pos = uri.find(":9876");
+                        path = uri.substr(port_pos + 5);
+                    }
 
-                        if (path.empty() || path == "/") path = "app/index.html";
+                    if (!path.empty()) {
                         if (path[0] == '/') path = path.substr(1);
+                        if (path.empty() || path == "index.html") path = "app/index.html";
 
                         GLOG_INFO("VFS Request: " + path);
                         std::string content = Resources::instance().read(path);
-                        
                         if (!content.empty()) {
-                            GLOG_INFO("VFS Success: " + path + " (" + std::to_string(content.size()) + " bytes)");
+                            GLOG_INFO("VFS Success: " + path);
                             std::string mime = helpers::get_content_type(helpers::get_extension(path));
                             IStream* stream = SHCreateMemStream(reinterpret_cast<const BYTE*>(content.data()), static_cast<UINT>(content.size()));
                             ComPtr<ICoreWebView2WebResourceResponse> response;
@@ -149,10 +138,9 @@ bool WebViewWin::initialize() {
 
                 setup_message_handler();
 
-                // 4. NAVIGATION to the Virtual Host
+                // FORCE INITIAL NAVIGATION
                 webview_->Navigate(L"http://graft.app/app/pulse.html");
-                GLOG_INFO("WebView Navigate called: http://graft.app/app/pulse.html");
-
+                
                 ShowWindow(window_, SW_SHOWNORMAL);
                 UpdateWindow(window_);
 
