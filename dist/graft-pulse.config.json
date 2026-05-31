@@ -1,0 +1,33 @@
+{
+  "applicationId": "com.graft.demo",
+  "version": "1.0.0",
+  "startUrl": "http://graft.app/app/pulse.html",
+  "httpPort": 0,
+  "devMode": true,
+  "window": {
+    "title": "GRAFT Demo",
+    "width": 1200,
+    "height": 800,
+    "minWidth": 400,
+    "minHeight": 300,
+    "resizable": true,
+    "fullScreen": false,
+    "center": true,
+    "alwaysOnTop": false,
+    "persistState": true,
+    "vibrancy": true,
+    "borderless": false
+  },
+  "plugins": [],
+  "permissions": {
+    "fs": ["read", "write"],
+    "os": ["read", "execute"],
+    "clipboard": ["*"],
+    "dialog": ["*"],
+    "window": ["*"]
+  },
+  "security": {
+    "allowedOrigins": ["http://127.0.0.1"],
+    "enableRemoteDebugging": false
+  }
+}

@@ -145,8 +145,13 @@ bool WebViewWin::initialize() {
                 }
                 pending_scripts_.clear();
 
-                // FORCE INITIAL NAVIGATION
-                webview_->Navigate(L"http://graft.app/app/pulse.html");
+                // DYNAMIC NAVIGATION
+                std::wstring target_url = helpers::utf8_to_wide(pending_url_);
+                if (target_url.empty()) target_url = L"http://graft.app/app/index.html";
+                
+                webview_->Navigate(target_url.c_str());
+                GLOG_INFO("WebView Navigate called: " + helpers::wide_to_utf8(target_url));
+                pending_url_.clear();
                 
                 ShowWindow(window_, SW_SHOWNORMAL);
                 UpdateWindow(window_);

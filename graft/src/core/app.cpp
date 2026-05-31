@@ -43,6 +43,14 @@ App& App::instance() {
 }
 
 bool App::initialize(int argc, char* argv[]) {
+    // Parse --config argument
+    std::string config_name = "graft.config.json";
+    for (int i = 1; i < argc - 1; ++i) {
+        if (std::string(argv[i]) == "--config") {
+            config_name = argv[i+1];
+        }
+    }
+
 #ifdef _WIN32
     wchar_t local_app_data[MAX_PATH];
     SHGetFolderPathW(NULL, CSIDL_LOCAL_APPDATA, NULL, 0, local_app_data);
@@ -71,7 +79,7 @@ bool App::initialize(int argc, char* argv[]) {
 
     Resources::instance().init(app_path_);
 
-    if (!load_config()) return false;
+    if (!load_config(config_name)) return false;
     
     auth::TokenGenerator token_gen;
     token_ = token_gen.generate();
@@ -91,9 +99,9 @@ bool App::initialize(int argc, char* argv[]) {
     return true;
 }
 
-bool App::load_config() {
+bool App::load_config(const std::string& filename) {
     Settings settings;
-    std::string config_path = app_path_ + "/graft.config.json";
+    std::string config_path = app_path_ + "/" + filename;
     if (settings.load(config_path)) {
         const auto& config = settings.get_app_config();
         http_port_ = config.httpPort > 0 ? config.httpPort : 9876;
