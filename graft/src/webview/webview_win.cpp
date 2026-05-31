@@ -70,17 +70,15 @@ bool WebViewWin::initialize() {
     g_window_map[window_] = this;
     WindowManager::instance().registerWindow(window_id_, window_);
 
-    // UDF Path: Use a clean directory in LocalAppData
     wchar_t local_app_data[MAX_PATH];
     SHGetFolderPathW(NULL, CSIDL_LOCAL_APPDATA, NULL, 0, local_app_data);
     std::wstring udf_path = std::wstring(local_app_data) + L"\\GraftRuntimeCache";
     CreateDirectoryW(udf_path.c_str(), NULL);
 
-    GLOG_INFO("Final Handshake: Initializing WebView2 for " + window_id_);
+    GLOG_INFO("Virtual Host Initialization: Mapping http://graft.app for " + window_id_);
 
     auto options = Make<CoreWebView2EnvironmentOptions>();
-    // Disable Tracking Prevention, SmartScreen and security blocks for local dev
-    options->put_AdditionalBrowserArguments(L"--disable-features=TrackingPrevention,SmartScreen --no-sandbox --disable-web-security --allow-insecure-localhost");
+    options->put_AdditionalBrowserArguments(L"--disable-features=TrackingPrevention,SmartScreen --no-sandbox");
 
     HRESULT hr = CreateCoreWebView2EnvironmentWithOptions(nullptr, udf_path.c_str(), options.Get(),
         Callback<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler>([this](HRESULT result, ICoreWebView2Environment* env) -> HRESULT {
@@ -93,19 +91,55 @@ bool WebViewWin::initialize() {
                 controller_->get_CoreWebView2(&webview_);
                 if (webview_) webview_->AddRef();
 
-                // 1. Force VISIBILITY and SIZE immediately
+                // 1. Set VISIBILITY and SIZE
                 controller_->put_IsVisible(TRUE);
                 RECT bounds; GetClientRect(window_, &bounds);
                 controller_->put_Bounds(bounds);
 
-                // 2. Setup Message Handler
+                // 2. VIRTUAL HOST MAPPING (The Neutralino-Killer)
+                // This maps http://graft.app/ directly to our VFS handler
+                ComPtr<ICoreWebView2_3> webview3;
+                if (SUCCEEDED(webview_->QueryInterface(IID_PPV_ARGS(&webview3)))) {
+                    // We map the domain to a dummy local path, then intercept it
+                    webview3->SetVirtualHostNameToFolderMapping(L"graft.app", L"assets", COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND_ALLOW);
+                }
+
+                // 3. PROTOCOL INTERCEPTION
+                webview_->AddWebResourceRequestedFilter(L"*", COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL);
+                webview_->add_WebResourceRequested(Callback<ICoreWebView2WebResourceRequestedEventHandler>([this](ICoreWebView2* sender, ICoreWebView2WebResourceRequestedEventArgs* args) -> HRESULT {
+                    LPWSTR uri_w;
+                    ICoreWebView2WebResourceRequest* request = nullptr;
+                    args->get_Request(&request);
+                    request->get_Uri(&uri_w);
+                    std::string uri = helpers::wide_to_utf8(uri_w);
+                    CoTaskMemFree(uri_w);
+
+                    // Support both http://graft.app/ and http://127.0.0.1:9876/
+                    if (uri.find("graft.app") != std::string::npos || uri.find("127.0.0.1:9876") != std::string::npos) {
+                        size_t path_start = uri.find("/", 8);
+                        if (path_start != std::string::npos) {
+                            std::string path = uri.substr(path_start + 1);
+                            if (path.empty() || path == "index.html") path = "app/index.html";
+                            
+                            std::string content = Resources::instance().read(path);
+                            if (!content.empty()) {
+                                std::string mime = helpers::get_content_type(helpers::get_extension(path));
+                                IStream* stream = SHCreateMemStream(reinterpret_cast<const BYTE*>(content.data()), static_cast<UINT>(content.size()));
+                                ComPtr<ICoreWebView2WebResourceResponse> response;
+                                env_->CreateWebResourceResponse(stream, 200, L"OK", (L"Content-Type: " + helpers::utf8_to_wide(mime)).c_str(), &response);
+                                args->put_Response(response.Get());
+                                stream->Release();
+                            }
+                        }
+                    }
+                    return S_OK;
+                }).Get(), nullptr);
+
                 setup_message_handler();
 
-                // 3. FORCE NAVIGATION (Synchronous Style)
-                // We use the absolute IP address that worked in Chrome
-                std::wstring target_url = L"http://127.0.0.1:9876/pulse.html";
-                webview_->Navigate(target_url.c_str());
-                GLOG_INFO("WebView Navigate called: http://127.0.0.1:9876/pulse.html");
+                // 4. NAVIGATION to the Virtual Host
+                webview_->Navigate(L"http://graft.app/app/pulse.html");
+                GLOG_INFO("WebView Navigate called: http://graft.app/app/pulse.html");
 
                 ShowWindow(window_, SW_SHOWNORMAL);
                 UpdateWindow(window_);
@@ -118,14 +152,12 @@ bool WebViewWin::initialize() {
 
     if (FAILED(hr)) return false;
 
-    // WAIT loop to ensure everything is hooked up
     MSG msg;
     while (GetMessage(&msg, nullptr, 0, 0)) {
         if (msg.message == WM_WEBVIEW_INIT_COMPLETE) break;
         TranslateMessage(&msg);
         DispatchMessage(&msg);
     }
-
     return true;
 }
 
