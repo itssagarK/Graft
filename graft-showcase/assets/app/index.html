@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Graft Showcase — Framework Capability Dashboard</title>
+    <style>
+        :root {
+            --bg: #0f172a;
+            --surface: #1e293b;
+            --emerald: #00ff88;
+            --cyan: #00e0ff;
+            --text: #f8fafc;
+            --text-dim: #94a3b8;
+            --border: rgba(255,255,255,0.06);
+            --green-glow: 0 0 20px rgba(0,255,136,0.15);
+        }
+        * { box-sizing: border-box; }
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+        }
+        .header {
+            padding: 20px 30px;
+            background: rgba(15, 23, 42, 0.8);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .logo {
+            font-size: 1.2rem;
+            font-weight: 800;
+            background: linear-gradient(90deg, var(--emerald), var(--cyan));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: 1px;
+        }
+        .bridge-status {
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--emerald);
+            padding: 4px 12px;
+            background: rgba(0,255,136,0.05);
+            border-radius: 20px;
+            border: 1px solid rgba(0,255,136,0.1);
+        }
+        .tabs-bar {
+            display: flex;
+            padding: 0 30px;
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            gap: 20px;
+        }
+        .tab {
+            padding: 15px 10px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: var(--text-dim);
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            transition: all 0.2s;
+        }
+        .tab.active {
+            color: var(--emerald);
+            border-bottom-color: var(--emerald);
+        }
+        .main {
+            flex-grow: 1;
+            padding: 30px;
+            overflow-y: auto;
+        }
+        .panel { display: none; }
+        .panel.active { display: block; animation: fadeIn 0.3s ease; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+        
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+            gap: 20px;
+        }
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
+        }
+        .card-title {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-dim);
+            margin-bottom: 15px;
+        }
+        .api-tag {
+            font-family: monospace;
+            font-size: 0.7rem;
+            background: rgba(0,224,255,0.05);
+            color: var(--cyan);
+            padding: 4px 8px;
+            border-radius: 4px;
+            margin-bottom: 15px;
+            display: inline-block;
+        }
+        .value-big { font-size: 2rem; font-weight: 200; font-family: monospace; }
+        .stat-row { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 0.85rem; }
+        .stat-label { color: var(--text-dim); }
+        
+        .btn {
+            background: var(--emerald);
+            color: var(--bg);
+            border: none;
+            padding: 8px 16px;
+            border-radius: 6px;
+            font-weight: 700;
+            cursor: pointer;
+            font-size: 0.8rem;
+            transition: opacity 0.2s;
+        }
+        .btn:hover { opacity: 0.9; }
+        .btn-outline {
+            background: transparent;
+            color: var(--text);
+            border: 1px solid var(--border);
+        }
+
+        pre {
+            background: rgba(0,0,0,0.2);
+            padding: 15px;
+            border-radius: 8px;
+            font-family: monospace;
+            font-size: 0.8rem;
+            color: var(--cyan);
+            overflow-x: auto;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="logo">🌿 GRAFT_SHOWCASE v1.0</div>
+        <div id="bridge-status" class="bridge-status">Bridge: Initializing...</div>
+    </div>
+
+    <div class="tabs-bar">
+        <div class="tab active" data-tab="system" onclick="switchTab('system', this)">Hardware & Stats</div>
+        <div class="tab" data-tab="fs" onclick="switchTab('fs', this)">File System</div>
+        <div class="tab" data-tab="os" onclick="switchTab('os', this)">OS & Env</div>
+        <div class="tab" data-tab="dialogs" onclick="switchTab('dialogs', this)">Native Dialogs</div>
+    </div>
+
+    <div class="main">
+        <!-- SYSTEM PANEL -->
+        <div class="panel active" id="panel-system">
+            <div class="grid">
+                <div class="card">
+                    <div class="card-title">Memory Allocation</div>
+                    <span class="api-tag">app.getSystemResources()</span>
+                    <div class="value-big"><span id="mem-usage">0.0</span> MB</div>
+                    <div class="stat-row" style="margin-top:10px;">
+                        <span class="stat-label">Private Usage:</span>
+                        <span id="mem-private">0.0 MB</span>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-title">Process Threads</div>
+                    <span class="api-tag">Win32 Toolhelp32</span>
+                    <div class="value-big"><span id="thread-count">0</span> Active</div>
+                </div>
+                <div class="card">
+                    <div class="card-title">IPC Latency</div>
+                    <span class="api-tag">Master Bridge Ping</span>
+                    <div class="value-big"><span id="ping-time">0.1</span> ms</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- FS PANEL -->
+        <div class="panel" id="panel-fs">
+            <div class="card" style="width: 100%;">
+                <div class="card-title">Directory Inspection</div>
+                <span class="api-tag">fs.readDir(".")</span>
+                <div style="display:flex; gap:10px; margin-bottom:20px;">
+                    <button class="btn" onclick="runReadDir()">List Root Directory</button>
+                </div>
+                <pre id="fs-output">// Click button to read files...</pre>
+            </div>
+        </div>
+
+        <!-- OS PANEL -->
+        <div class="panel" id="panel-os">
+            <div class="grid">
+                <div class="card">
+                    <div class="card-title">Environment Information</div>
+                    <span class="api-tag">os.getPlatform()</span>
+                    <div id="os-details" class="c-body">
+                        <div class="stat-row"><span class="stat-label">Platform:</span> <span id="os-plat">...</span></div>
+                    </div>
+                    <button class="btn btn-outline" onclick="loadOSInfo()" style="margin-top:15px;">Refresh Details</button>
+                </div>
+                <div class="card">
+                    <div class="card-title">System Paths</div>
+                    <span class="api-tag">os.getHomeDir()</span>
+                    <div id="os-paths" style="font-size:0.8rem; color:var(--cyan); font-family:monospace;">
+                        ...
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- DIALOGS PANEL -->
+        <div class="panel" id="panel-dialogs">
+            <div class="grid">
+                <div class="card">
+                    <div class="card-title">Visual Feedback</div>
+                    <span class="api-tag">dialog.showMessage()</span>
+                    <button class="btn" onclick="testMsg()">Show Message Box</button>
+                </div>
+                <div class="card">
+                    <div class="card-title">Native File Pickers</div>
+                    <span class="api-tag">dialog.openFile()</span>
+                    <button class="btn btn-outline" onclick="testFilePicker()">Open File Picker</button>
+                    <div id="picker-res" style="margin-top:10px; font-size:0.7rem; color:var(--text-dim);">No file selected</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const pending = new Map();
+        window.__GRAFT_IPC_RESPONSE__ = (res) => {
+            if (pending.has(res.id)) {
+                const { resolve, reject } = pending.get(res.id);
+                pending.delete(res.id);
+                if (res.ok) {
+                    try { resolve(JSON.parse(res.result)); } 
+                    catch(e) { resolve(res.result); }
+                } else {
+                    reject(res.error);
+                }
+            }
+        };
+
+        async function callNative(method, args = {}) {
+            return new Promise((resolve, reject) => {
+                const id = Math.floor(Math.random() * 1000000);
+                pending.set(id, { resolve, reject });
+                window.chrome.webview.postMessage(JSON.stringify({
+                    id, method, args: JSON.stringify(args), token: window.__GRAFT_TOKEN__
+                }));
+            });
+        }
+
+        async function init() {
+            const status = document.getElementById('bridge-status');
+            if (!window.__GRAFT_TOKEN__) {
+                try {
+                    const response = await fetch('/token');
+                    const data = await response.json();
+                    window.__GRAFT_TOKEN__ = data.token;
+                } catch (e) {
+                    setTimeout(init, 500);
+                    return;
+                }
+            }
+            status.innerText = 'Bridge: Connected';
+            startLiveStats();
+        }
+
+        function switchTab(id, el) {
+            document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.getElementById('panel-' + id).classList.add('active');
+            el.classList.add('active');
+        }
+
+        async function startLiveStats() {
+            setInterval(async () => {
+                const start = performance.now();
+                const info = await callNative('app.getSystemResources');
+                const end = performance.now();
+                
+                document.getElementById('mem-usage').innerText = (info.memory.workingSet / 1024 / 1024).toFixed(1);
+                document.getElementById('mem-private').innerText = (info.memory.privateUsage / 1024 / 1024).toFixed(1) + ' MB';
+                document.getElementById('thread-count').innerText = info.threads;
+                document.getElementById('ping-time').innerText = (end - start).toFixed(2);
+            }, 1000);
+        }
+
+        async function runReadDir() {
+            const output = document.getElementById('fs-output');
+            output.innerText = 'Loading native filesystem...';
+            const data = await callNative('fs.readDir', { path: '.' });
+            output.innerText = JSON.stringify(data, null, 2);
+        }
+
+        async function loadOSInfo() {
+            const plat = await callNative('os.getPlatform');
+            const home = await callNative('os.getHomeDir');
+            document.getElementById('os-plat').innerText = plat;
+            document.getElementById('os-paths').innerText = "Home: " + home;
+        }
+
+        async function testMsg() {
+            await callNative('dialog.showMessage', { title: 'Graft Showcase', message: 'This is a 100% native Windows MessageBox triggered from JavaScript!' });
+        }
+
+        async function testFilePicker() {
+            const path = await callNative('dialog.openFile', { title: 'Select any file' });
+            document.getElementById('picker-res').innerText = path || 'Cancelled';
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
