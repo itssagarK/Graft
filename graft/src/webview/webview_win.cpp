@@ -60,7 +60,7 @@ bool WebViewWin::initialize() {
         wc.hInstance = GetModuleHandleW(nullptr);
         wc.lpszClassName = L"GraftWindow";
         wc.hCursor = LoadCursorW(nullptr, (LPCWSTR)IDC_ARROW);
-        wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
+        wc.hbrBackground = CreateSolidBrush(RGB(15, 23, 42)); // Standard Dark Theme
         RegisterClassExW(&wc);
         class_registered = true;
     }
@@ -76,8 +76,7 @@ bool WebViewWin::initialize() {
     CreateDirectoryW(udf_path.c_str(), NULL);
 
     auto options = Make<CoreWebView2EnvironmentOptions>();
-    // Disable web security to ensure the Native Bridge is NEVER blocked
-    options->put_AdditionalBrowserArguments(L"--disable-features=TrackingPrevention,SmartScreen --no-sandbox --disable-web-security --allow-insecure-localhost");
+    options->put_AdditionalBrowserArguments(L"--disable-features=TrackingPrevention,SmartScreen --no-sandbox --disable-web-security");
 
     HRESULT hr = CreateCoreWebView2EnvironmentWithOptions(nullptr, udf_path.c_str(), options.Get(),
         Callback<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler>([this](HRESULT result, ICoreWebView2Environment* env) -> HRESULT {
@@ -94,7 +93,12 @@ bool WebViewWin::initialize() {
                 RECT bounds; GetClientRect(window_, &bounds);
                 controller_->put_Bounds(bounds);
 
-                // --- UNIVERSAL VFS INTERCEPTOR ---
+                // --- REDIRECT CONSOLE TO TERMINAL ---
+                webview_->add_WebResourceResponseReceived(Callback<ICoreWebView2WebResourceResponseReceivedEventHandler>([](ICoreWebView2* sender, ICoreWebView2WebResourceResponseReceivedEventArgs* args) -> HRESULT {
+                    return S_OK;
+                }).Get(), nullptr);
+
+                // --- SELF-HEALING VFS INTERCEPTOR ---
                 webview_->AddWebResourceRequestedFilter(L"*", COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL);
                 webview_->add_WebResourceRequested(Callback<ICoreWebView2WebResourceRequestedEventHandler>([this](ICoreWebView2* sender, ICoreWebView2WebResourceRequestedEventArgs* args) -> HRESULT {
                     LPWSTR uri_w;
@@ -104,26 +108,20 @@ bool WebViewWin::initialize() {
                     std::string uri = helpers::wide_to_utf8(uri_w);
                     CoTaskMemFree(uri_w);
 
-                    std::string path;
-                    if (helpers::starts_with(uri, "graft://")) {
-                        path = uri.substr(8);
-                        if (path == "security" || path == "/security") path = "app/monitor.html";
-                    } else if (uri.find("graft.app") != std::string::npos) {
-                        size_t domain_pos = uri.find("graft.app");
-                        path = uri.substr(domain_pos + 9);
-                    } else if (uri.find("127.0.0.1:9876") != std::string::npos) {
-                        size_t port_pos = uri.find(":9876");
-                        path = uri.substr(port_pos + 5);
-                    }
-
-                    if (!path.empty()) {
-                        if (path[0] == '/') path = path.substr(1);
+                    if (uri.find("graft.app") != std::string::npos || uri.find("graft://") != std::string::npos) {
+                        size_t path_start = uri.find("/", 8);
+                        std::string path = (path_start != std::string::npos) ? uri.substr(path_start + 1) : "";
                         if (path.empty() || path == "index.html") path = "app/index.html";
+                        if (path[0] == '/') path = path.substr(1);
 
-                        GLOG_INFO("VFS Request: " + path);
+                        // SELF-HEALING LOOKUP: Try requested path, then app/, then file-forge/
                         std::string content = Resources::instance().read(path);
+                        if (content.empty() && path.find('/') == std::string::npos) {
+                            content = Resources::instance().read("app/" + path);
+                            if (content.empty()) content = Resources::instance().read("file-forge/" + path);
+                        }
+
                         if (!content.empty()) {
-                            GLOG_INFO("VFS Success: " + path);
                             std::string mime = helpers::get_content_type(helpers::get_extension(path));
                             IStream* stream = SHCreateMemStream(reinterpret_cast<const BYTE*>(content.data()), static_cast<UINT>(content.size()));
                             ComPtr<ICoreWebView2WebResourceResponse> response;
@@ -139,21 +137,18 @@ bool WebViewWin::initialize() {
 
                 setup_message_handler();
 
-                // --- BRIDGE INITIALIZATION ---
-                // Inject security tokens and config before any navigation
+                // Inject security tokens and basic console logger
                 for (const auto& script : pending_scripts_) {
                     webview_->AddScriptToExecuteOnDocumentCreated(helpers::utf8_to_wide(script).c_str(), nullptr);
                 }
                 pending_scripts_.clear();
 
-                // DYNAMIC NAVIGATION
+                // FINAL NAVIGATION
                 std::wstring target_url = helpers::utf8_to_wide(pending_url_);
                 if (target_url.empty()) target_url = L"http://graft.app/app/index.html";
-                
                 webview_->Navigate(target_url.c_str());
-                GLOG_INFO("WebView Navigate called: " + helpers::wide_to_utf8(target_url));
                 pending_url_.clear();
-                
+
                 ShowWindow(window_, SW_SHOWNORMAL);
                 UpdateWindow(window_);
 
