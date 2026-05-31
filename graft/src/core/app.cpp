@@ -192,7 +192,9 @@ void App::start_http_server() {
                         }
                     } else if (method == "GET") {
                         std::string decoded = helpers::url_decode(path.substr(1));
-                        if (decoded.empty() || decoded == "index.html") decoded = start_url_;
+                        if (decoded.empty() || decoded == "index.html") decoded = "app/index.html";
+                        
+                        // Try VFS for ALL get requests
                         std::string content = Resources::instance().read(decoded);
                         if (!content.empty()) {
                             std::string mime = helpers::get_content_type(helpers::get_extension(decoded));
@@ -200,6 +202,7 @@ void App::start_http_server() {
                             oss << "HTTP/1.1 200 OK\r\nContent-Type: " << mime << "\r\nContent-Length: " << content.size() << "\r\nConnection: close\r\n\r\n" << content;
                             response = oss.str();
                         } else {
+                            GLOG_WARN("Server 404: " + decoded);
                             response = "HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n";
                         }
                     }

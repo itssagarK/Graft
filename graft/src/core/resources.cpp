@@ -31,6 +31,10 @@ void Resources::init(const std::string& app_path, const std::string& bundle_path
 }
 
 std::string Resources::read(const std::string& relative_path) const {
+    // 1. Try RAW VFS lookup first (to preserve forward slashes)
+    std::string vfs_content = read_from_vfs(relative_path);
+    if (!vfs_content.empty()) return vfs_content;
+
     std::string normalized = helpers::normalize_path(relative_path);
 
     if (normalized.find("..") != std::string::npos) {
@@ -38,8 +42,8 @@ std::string Resources::read(const std::string& relative_path) const {
         return "";
     }
 
-    // 1. Try VFS (Memory-mapped arrays)
-    std::string vfs_content = read_from_vfs(normalized);
+    // 2. Try VFS again with normalized path
+    vfs_content = read_from_vfs(normalized);
     if (!vfs_content.empty()) return vfs_content;
 
     // 2. Try external bundle

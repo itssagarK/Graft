@@ -31,21 +31,9 @@ LRESULT CALLBACK WebViewWin::wnd_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM
         if (handled) return res;
 
         switch (msg) {
-            case WM_SIZE:
-                webview->resize_webview();
-                return 0;
-            case WM_PAINT: {
-                PAINTSTRUCT ps;
-                BeginPaint(hwnd, &ps);
-                EndPaint(hwnd, &ps);
-                return 0;
-            }
-            case WM_DESTROY:
-                g_window_map.erase(hwnd);
-                if (g_window_map.empty()) {
-                    PostQuitMessage(0);
-                }
-                return 0;
+            case WM_SIZE: webview->resize_webview(); return 0;
+            case WM_PAINT: { PAINTSTRUCT ps; BeginPaint(hwnd, &ps); EndPaint(hwnd, &ps); return 0; }
+            case WM_DESTROY: g_window_map.erase(hwnd); if (g_window_map.empty()) PostQuitMessage(0); return 0;
         }
     }
     return DefWindowProcW(hwnd, msg, wparam, lparam);
@@ -53,14 +41,10 @@ LRESULT CALLBACK WebViewWin::wnd_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM
 
 WebViewWin::WebViewWin(const std::string& window_id, const std::string& title, int width, int height)
     : window_id_(window_id), title_(title), width_(width), height_(height),
-      window_(nullptr), webview_(nullptr), controller_(nullptr), env_(nullptr) {
-}
+      window_(nullptr), webview_(nullptr), controller_(nullptr), env_(nullptr) {}
 
 WebViewWin::~WebViewWin() {
-    if (window_) {
-        g_window_map.erase(window_);
-        WindowManager::instance().unregisterWindow(window_id_);
-    }
+    if (window_) { g_window_map.erase(window_); WindowManager::instance().unregisterWindow(window_id_); }
     if (webview_) { webview_->Release(); webview_ = nullptr; }
     if (controller_) { controller_->Release(); controller_ = nullptr; }
     if (env_) { env_->Release(); env_ = nullptr; }
@@ -76,57 +60,38 @@ bool WebViewWin::initialize() {
         wc.hInstance = GetModuleHandleW(nullptr);
         wc.lpszClassName = L"GraftWindow";
         wc.hCursor = LoadCursorW(nullptr, (LPCWSTR)IDC_ARROW);
-        wc.hbrBackground = CreateSolidBrush(RGB(15, 23, 42)); // Match futuristic theme
+        wc.hbrBackground = CreateSolidBrush(RGB(15, 23, 42)); // Match Theme
         RegisterClassExW(&wc);
         class_registered = true;
     }
 
-    // Create Window
-    window_ = CreateWindowExW(
-        0, L"GraftWindow", helpers::utf8_to_wide(title_).c_str(),
-        WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT,
-        width_, height_, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr
-    );
-
+    window_ = CreateWindowExW(0, L"GraftWindow", helpers::utf8_to_wide(title_).c_str(), WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, width_, height_, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
     if (!window_) return false;
     g_window_map[window_] = this;
     WindowManager::instance().registerWindow(window_id_, window_);
 
-    // UDF Path
     wchar_t local_app_data[MAX_PATH];
     SHGetFolderPathW(NULL, CSIDL_LOCAL_APPDATA, NULL, 0, local_app_data);
     std::wstring udf_path = std::wstring(local_app_data) + L"\\GraftCache";
     CreateDirectoryW(udf_path.c_str(), NULL);
 
-    GLOG_INFO("Attempting WebView2 Environment creation...");
-
     auto options = Make<CoreWebView2EnvironmentOptions>();
-    
     HRESULT hr = CreateCoreWebView2EnvironmentWithOptions(nullptr, udf_path.c_str(), options.Get(),
         Callback<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler>([this](HRESULT result, ICoreWebView2Environment* env) -> HRESULT {
-            if (FAILED(result)) {
-                PostMessageW(window_, WM_WEBVIEW_INIT_COMPLETE, 0, result);
-                return result;
-            }
+            if (FAILED(result)) { PostMessageW(window_, WM_WEBVIEW_INIT_COMPLETE, 0, result); return result; }
             env_ = env; env_->AddRef();
-
             env->CreateCoreWebView2Controller(window_, Callback<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler>([this](HRESULT result, ICoreWebView2Controller* controller) -> HRESULT {
-                if (FAILED(result)) {
-                    PostMessageW(window_, WM_WEBVIEW_INIT_COMPLETE, 0, result);
-                    return result;
-                }
+                if (FAILED(result)) { PostMessageW(window_, WM_WEBVIEW_INIT_COMPLETE, 0, result); return result; }
                 controller_ = controller;
                 controller_->AddRef();
                 controller_->get_CoreWebView2(&webview_);
                 if (webview_) webview_->AddRef();
 
-                // 1. SET SIZE
-                RECT bounds;
-                GetClientRect(window_, &bounds);
+                RECT bounds; GetClientRect(window_, &bounds);
                 controller_->put_Bounds(bounds);
                 controller_->put_IsVisible(TRUE);
 
-                // 2. RESTORE VFS HANDSHAKE
+                // HIGH-SIGNAL VFS INTERCEPTION
                 webview_->AddWebResourceRequestedFilter(L"*", COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL);
                 webview_->add_WebResourceRequested(Callback<ICoreWebView2WebResourceRequestedEventHandler>([this](ICoreWebView2* sender, ICoreWebView2WebResourceRequestedEventArgs* args) -> HRESULT {
                     LPWSTR uri_w;
@@ -138,17 +103,21 @@ bool WebViewWin::initialize() {
 
                     if (helpers::starts_with(uri, "graft://")) {
                         std::string path = uri.substr(8);
-                        if (path == "security") path = "app/monitor.html";
+                        if (path == "security" || path == "/security") path = "app/monitor.html";
                         if (helpers::starts_with(path, "/")) path = path.substr(1);
 
+                        GLOG_INFO("VFS Request: " + path);
                         std::string content = Resources::instance().read(path);
                         if (!content.empty()) {
+                            GLOG_INFO("VFS Success: " + path + " (" + std::to_string(content.size()) + " bytes)");
                             std::string mime = helpers::get_content_type(helpers::get_extension(path));
                             IStream* stream = SHCreateMemStream(reinterpret_cast<const BYTE*>(content.data()), static_cast<UINT>(content.size()));
                             ComPtr<ICoreWebView2WebResourceResponse> response;
                             env_->CreateWebResourceResponse(stream, 200, L"OK", (L"Content-Type: " + helpers::utf8_to_wide(mime)).c_str(), &response);
                             args->put_Response(response.Get());
                             stream->Release();
+                        } else {
+                            GLOG_ERROR("VFS 404: " + path);
                         }
                     }
                     return S_OK;
@@ -156,12 +125,11 @@ bool WebViewWin::initialize() {
 
                 setup_message_handler();
 
-                // 3. SHOW WINDOW
                 ShowWindow(window_, SW_SHOWNORMAL);
                 UpdateWindow(window_);
 
-                // 4. NAVIGATE
                 if (!pending_url_.empty()) {
+                    GLOG_INFO("Navigating to: " + pending_url_);
                     webview_->Navigate(helpers::utf8_to_wide(pending_url_).c_str());
                     pending_url_.clear();
                 } else {
@@ -176,7 +144,6 @@ bool WebViewWin::initialize() {
 
     if (FAILED(hr)) return false;
 
-    // Wait for init
     MSG msg;
     while (GetMessage(&msg, nullptr, 0, 0)) {
         if (msg.message == WM_WEBVIEW_INIT_COMPLETE) {
@@ -240,19 +207,12 @@ void WebViewWin::setup_message_handler() {
 }
 
 void WebViewWin::resize_webview() {
-    if (controller_ && window_) { 
-        RECT bounds; 
-        GetClientRect(window_, &bounds); 
-        controller_->put_Bounds(bounds); 
-    }
+    if (controller_ && window_) { RECT bounds; GetClientRect(window_, &bounds); controller_->put_Bounds(bounds); }
 }
 
 int WebViewWin::run() {
     MSG msg;
-    while (GetMessage(&msg, nullptr, 0, 0)) {
-        TranslateMessage(&msg);
-        DispatchMessage(&msg);
-    }
+    while (GetMessage(&msg, nullptr, 0, 0)) { TranslateMessage(&msg); DispatchMessage(&msg); }
     return (int)msg.wParam;
 }
 
