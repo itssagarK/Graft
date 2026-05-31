@@ -103,9 +103,9 @@ bool WebViewWin::initialize() {
 
                 // 3. FORCE NAVIGATION (Synchronous Style)
                 // We use the absolute IP address that worked in Chrome
-                std::wstring target_url = L"http://127.0.0.1:9876/index.html";
+                std::wstring target_url = L"http://127.0.0.1:9876/pulse.html";
                 webview_->Navigate(target_url.c_str());
-                GLOG_INFO("WebView Navigate called: http://127.0.0.1:9876/index.html");
+                GLOG_INFO("WebView Navigate called: http://127.0.0.1:9876/pulse.html");
 
                 ShowWindow(window_, SW_SHOWNORMAL);
                 UpdateWindow(window_);
