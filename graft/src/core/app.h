@@ -36,6 +36,8 @@ public:
     const std::string& get_app_path() const { return app_path_; }
     const std::string& get_token() const { return token_; }
     const std::string& get_pipe_name() const { return pipe_name_; }
+    const std::string& get_start_url() const { return start_url_; }
+    int get_http_port() const { return http_port_; }
     std::shared_ptr<ipc::Router> get_router() const { return router_; }
 
 private:
@@ -43,7 +45,7 @@ private:
     App(const App&) = delete;
     App& operator=(const App&) = delete;
 
-    bool load_config();
+    bool load_config(const std::string& filename);
     void setup_ipc();
     void setup_plugins();
     void setup_handlers();
