@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Graft - Native Notepad</title>
+    <style>
+        body { 
+            background: #0f172a; 
+            color: #f8fafc; 
+            font-family: 'Segoe UI', system-ui, sans-serif; 
+            margin: 0; 
+            display: flex; 
+            flex-direction: column; 
+            height: 100vh;
+        }
+        .header {
+            padding: 15px 25px;
+            background: rgba(30, 41, 59, 0.5);
+            border-bottom: 1px solid rgba(0, 255, 136, 0.2);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .logo { font-weight: bold; color: #00ff88; letter-spacing: 1px; }
+        .main {
+            flex-grow: 1;
+            padding: 30px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        textarea {
+            flex-grow: 1;
+            background: #1e293b;
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 12px;
+            color: #f8fafc;
+            padding: 20px;
+            font-size: 16px;
+            resize: none;
+            outline: none;
+            transition: border 0.3s;
+        }
+        textarea:focus { border-color: #00ff88; }
+        .toolbar {
+            display: flex;
+            gap: 15px;
+        }
+        button {
+            background: #00ff88;
+            color: #0f172a;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.1s, opacity 0.2s;
+        }
+        button:hover { opacity: 0.9; }
+        button:active { transform: scale(0.98); }
+        button.secondary {
+            background: rgba(255,255,255,0.05);
+            color: #f8fafc;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        .status { font-size: 0.75rem; color: #94a3b8; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="logo">🌿 GRAFT_NOTEPAD</div>
+        <div id="status" class="status">Bridge: Initializing...</div>
+    </div>
+
+    <div class="main">
+        <textarea id="note-input" placeholder="Type something native here..."></textarea>
+        
+        <div class="toolbar">
+            <button id="save-btn">💾 Save to Disk</button>
+            <button id="info-btn" class="secondary">🖥️ System Info</button>
+        </div>
+    </div>
+
+    <script>
+        // --- GRAFT MASTER BRIDGE ---
+        const pending = new Map();
+        window.__GRAFT_IPC_RESPONSE__ = (res) => {
+            if (pending.has(res.id)) {
+                const { resolve, reject } = pending.get(res.id);
+                pending.delete(res.id);
+                if (res.ok) {
+                    try { resolve(JSON.parse(res.result)); } 
+                    catch(e) { resolve(res.result); }
+                } else {
+                    reject(res.error);
+                }
+            }
+        };
+
+        async function callNative(method, args = {}) {
+            return new Promise((resolve, reject) => {
+                const id = Math.floor(Math.random() * 1000000);
+                pending.set(id, { resolve, reject });
+                window.chrome.webview.postMessage(JSON.stringify({
+                    id, method, args: JSON.stringify(args), token: window.__GRAFT_TOKEN__
+                }));
+            });
+        }
+
+        async function init() {
+            const status = document.getElementById('status');
+            if (!window.__GRAFT_TOKEN__) {
+                status.innerText = 'Bridge: Waiting...';
+                setTimeout(init, 500);
+                return;
+            }
+            status.innerText = 'Bridge: Connected';
+            
+            // --- Sample Logic ---
+
+            // 1. SAVE FUNCTION
+            document.getElementById('save-btn').onclick = async () => {
+                const content = document.getElementById('note-input').value;
+                try {
+                    // Show a native Save Dialog
+                    const path = await callNative('dialog.saveFile', { title: 'Save your Native Note' });
+                    
+                    if (path) {
+                        // Write file using native C++ FS plugin
+                        await callNative('fs.writeFile', { path, content });
+                        await callNative('dialog.showMessage', { 
+                            title: 'Success', 
+                            message: 'File saved successfully to: ' + path 
+                        });
+                    }
+                } catch (e) {
+                    console.error(e);
+                }
+            };
+
+            // 2. SYSTEM INFO FUNCTION
+            document.getElementById('info-btn').onclick = async () => {
+                const info = await callNative('app.getSystemResources');
+                await callNative('dialog.showMessage', {
+                    title: 'Native Performance',
+                    message: `RAM Usage: ${(info.memory.workingSet / 1024 / 1024).toFixed(1)} MB\nNative Threads: ${info.threads}`
+                });
+            };
+        }
+        init();
+    </script>
+</body>
+</html>

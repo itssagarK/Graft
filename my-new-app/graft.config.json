@@ -1,0 +1,16 @@
+{
+  "applicationId": "com.graft.sample",
+  "version": "1.0.0",
+  "startUrl": "http://127.0.0.1:9876/index.html",
+  "window": {
+    "title": "My New Graft App",
+    "width": 1000,
+    "height": 700,
+    "resizable": true
+  },
+  "permissions": {
+    "fs": ["*"],
+    "os": ["*"],
+    "dialog": ["*"]
+  }
+}

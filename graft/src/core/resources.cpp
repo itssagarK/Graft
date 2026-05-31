@@ -31,10 +31,6 @@ void Resources::init(const std::string& app_path, const std::string& bundle_path
 }
 
 std::string Resources::read(const std::string& relative_path) const {
-    // 1. Try RAW VFS lookup first (to preserve forward slashes)
-    std::string vfs_content = read_from_vfs(relative_path);
-    if (!vfs_content.empty()) return vfs_content;
-
     std::string normalized = helpers::normalize_path(relative_path);
 
     if (normalized.find("..") != std::string::npos) {
@@ -42,28 +38,29 @@ std::string Resources::read(const std::string& relative_path) const {
         return "";
     }
 
-    // 2. Try VFS again with normalized path
+    // 1. Try Local File System FIRST (for Developer Experience)
+    std::string full_path = helpers::join_path(app_path_, normalized);
+    if (helpers::is_path_within(full_path, app_path_)) {
+        std::string disk_content = read_from_disk(full_path);
+        if (!disk_content.empty()) return disk_content;
+    }
+
+    // 2. Try RAW VFS lookup as fallback
+    std::string vfs_content = read_from_vfs(relative_path);
+    if (!vfs_content.empty()) return vfs_content;
+
+    // 3. Try VFS with normalized path
     vfs_content = read_from_vfs(normalized);
     if (!vfs_content.empty()) return vfs_content;
 
-    // 2. Try external bundle
+    // 4. Try external bundle
     if (bundled_) {
         std::string content = read_from_bundle(normalized);
         if (!content.empty()) return content;
     }
 
-    // 3. Fall back to filesystem (Dev mode)
-    std::string full_path = helpers::join_path(app_path_, normalized);
-    if (!helpers::is_path_within(full_path, app_path_)) {
-        GLOG_ERROR("Path traversal attempt blocked: " + full_path);
-        return "";
-    }
-
-    std::string content = read_from_disk(full_path);
-    if (content.empty()) {
-        GLOG_WARN("Resource not found: " + normalized + " (Full path: " + full_path + ")");
-    }
-    return content;
+    GLOG_WARN("Resource not found: " + normalized + " (Full path: " + full_path + ")");
+    return "";
 }
 
 bool Resources::exists(const std::string& relative_path) const {
