@@ -5,6 +5,7 @@
 #include <vector>
 #include <string>
 #include <psapi.h>
+#include <thread>
 
 #pragma comment(lib, "pdh.lib")
 
@@ -17,7 +18,14 @@ public:
         
         // Initialize PDH Query
         if (PdhOpenQuery(NULL, NULL, &cpu_query_) == ERROR_SUCCESS) {
-            PdhAddCounterW(cpu_query_, L"\\Processor(_Total)\\% Processor Time", NULL, &cpu_counter_);
+            // Use Index-based counter for universal support (238 is Processor, 6 is % Processor Time)
+            // But we'll try the named one first as a fallback
+            if (PdhAddCounterW(cpu_query_, L"\\Processor(_Total)\\% Processor Time", NULL, &cpu_counter_) != ERROR_SUCCESS) {
+                // Try localized index if string fails
+                PdhAddCounterW(cpu_query_, L"\\238(_Total)\\6", NULL, &cpu_counter_);
+            }
+            
+            // First collect to initialize the interval
             PdhCollectQueryData(cpu_query_);
         }
         
@@ -26,11 +34,16 @@ public:
 
     ::GraftValue on_call(const std::string& method, const json& args) override {
         if (method == "pulse.getRealtimeMetrics") {
-            // 1. CPU Usage (via PDH)
-            PDH_FMT_COUNTERVALUE counterVal;
-            PdhCollectQueryData(cpu_query_);
-            PdhGetFormattedCounterValue(cpu_counter_, PDH_FMT_DOUBLE, NULL, &counterVal);
-            double cpu_total = counterVal.doubleValue;
+            // 1. CPU Usage
+            double cpu_total = 0.0;
+            if (cpu_query_ && cpu_counter_) {
+                PDH_FMT_COUNTERVALUE counterVal;
+                PdhCollectQueryData(cpu_query_);
+                HRESULT hr = PdhGetFormattedCounterValue(cpu_counter_, PDH_FMT_DOUBLE, NULL, &counterVal);
+                if (SUCCEEDED(hr) && (counterVal.CStatus == PDH_CSTATUS_VALID_DATA || counterVal.CStatus == PDH_CSTATUS_NEW_DATA)) {
+                    cpu_total = counterVal.doubleValue;
+                }
+            }
 
             // 2. RAM Usage
             MEMORYSTATUSEX memInfo;
@@ -43,27 +56,19 @@ public:
 
             json stats = {
                 {"cpu", {
-                    {"total", cpu_total},
+                    {"total", (std::max)(0.0, cpu_total)},
                     {"threads", std::thread::hardware_concurrency()}
                 }},
                 {"memory", {
                     {"total", memInfo.ullTotalPhys},
                     {"available", memInfo.ullAvailPhys},
-                    {"usedPercent", memInfo.dwMemoryLoad},
+                    {"usedPercent", (int)memInfo.dwMemoryLoad},
                     {"appPrivateUsage", pmc.PrivateUsage}
                 }},
                 {"timestamp", GetTickCount64()}
             };
 
-            // LOG METRICS FOR DEBUGGING
-            // ctx_->log_info("Pulse: CPU " + std::to_string(cpu_total) + "%, RAM " + std::to_string(memInfo.dwMemoryLoad) + "%");
-
             return graft::PluginResult::from_value(stats);
-        }
-
-        if (method == "pulse.getNetworkStats") {
-            // Placeholder for deep packet inspection or IO tracking
-            return graft::PluginResult::from_value({{"status", "active"}, {"speed", "high-speed-bridge"}});
         }
 
         return graft::PluginResult::error("Unknown pulse method");
