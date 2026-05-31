@@ -189,7 +189,12 @@ void App::start_http_server() {
                     }
 
                     std::string response;
-                    if (method == "POST" && path == "/api") {
+                    if (method == "GET" && path == "/token") {
+                        std::ostringstream oss;
+                        oss << "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n";
+                        oss << "{\"token\":\"" << token_ << "\"}";
+                        response = oss.str();
+                    } else if (method == "POST" && path == "/api") {
                         size_t body_start = request.find("\r\n\r\n");
                         if (body_start != std::string::npos) {
                             std::string body = request.substr(body_start + 4);

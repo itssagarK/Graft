@@ -108,12 +108,25 @@
 
         async function init() {
             const status = document.getElementById('status');
+
+            // --- UNIVERSAL TOKEN HANDSHAKE ---
             if (!window.__GRAFT_TOKEN__) {
-                status.innerText = 'Bridge: Waiting...';
-                setTimeout(init, 500);
-                return;
+                status.innerText = 'Bridge: Fetching Token...';
+                try {
+                    const response = await fetch('/token');
+                    const data = await response.json();
+                    window.__GRAFT_TOKEN__ = data.token;
+                    console.log("Bridge: Token acquired via API");
+                } catch (e) {
+                    console.error("Bridge: Handshake failed", e);
+                    setTimeout(init, 1000);
+                    return;
+                }
             }
+
             status.innerText = 'Bridge: Connected';
+            status.style.color = '#00ff88';
+
             
             // --- Sample Logic ---
 
