@@ -17,7 +17,7 @@ public:
         
         // Initialize PDH Query
         if (PdhOpenQuery(NULL, NULL, &cpu_query_) == ERROR_SUCCESS) {
-            PdhAddCounter(cpu_query_, L"\\Processor(_Total)\\% Processor Time", NULL, &cpu_counter_);
+            PdhAddCounterW(cpu_query_, L"\\Processor(_Total)\\% Processor Time", NULL, &cpu_counter_);
             PdhCollectQueryData(cpu_query_);
         }
         
