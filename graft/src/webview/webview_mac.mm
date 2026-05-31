@@ -61,13 +61,25 @@ bool WebViewMac::initialize() {
     [impl_->window setContentView:impl_->webview];
 
     [impl_->window makeKeyAndOrderFront:nil];
+
+    if (!pending_url_.empty()) {
+        NSString* nsUrl = [NSString stringWithUTF8String:pending_url_.c_str()];
+        NSURLRequest* request = [NSURLRequest requestWithURL:[NSURL URLWithString:nsUrl]];
+        [impl_->webview loadRequest:request];
+        pending_url_.clear();
+    }
+
     return true;
 }
 
 void WebViewMac::navigate(const std::string& url) {
-    NSString* nsUrl = [NSString stringWithUTF8String:url.c_str()];
-    NSURLRequest* request = [NSURLRequest requestWithURL:[NSURL URLWithString:nsUrl]];
-    [impl_->webview loadRequest:request];
+    if (impl_->webview) {
+        NSString* nsUrl = [NSString stringWithUTF8String:url.c_str()];
+        NSURLRequest* request = [NSURLRequest requestWithURL:[NSURL URLWithString:nsUrl]];
+        [impl_->webview loadRequest:request];
+    } else {
+        pending_url_ = url;
+    }
 }
 
 void WebViewMac::execute_script(const std::string& script) {

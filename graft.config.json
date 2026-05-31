@@ -1,11 +1,11 @@
 {
   "applicationId": "com.graft.demo",
   "version": "1.0.0",
-  "startUrl": "https://www.google.com",
+  "startUrl": "graft://app/index.html",
   "httpPort": 0,
   "devMode": true,
   "window": {
-    "title": "GRAFT Debug Test",
+    "title": "GRAFT Demo",
     "width": 1200,
     "height": 800,
     "minWidth": 400,
@@ -15,7 +15,7 @@
     "center": true,
     "alwaysOnTop": false,
     "persistState": true,
-    "vibrancy": false,
+    "vibrancy": true,
     "borderless": false
   },
   "plugins": [],

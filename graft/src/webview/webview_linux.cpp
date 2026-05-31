@@ -67,12 +67,20 @@ bool WebViewLinux::initialize() {
     }), this);
 
     gtk_widget_show_all(impl_->window);
+
+    if (!pending_url_.empty()) {
+        webkit_web_view_load_uri(WEBKIT_WEB_VIEW(impl_->webview), pending_url_.c_str());
+        pending_url_.clear();
+    }
+
     return true;
 }
 
 void WebViewLinux::navigate(const std::string& url) {
     if (impl_->webview) {
         webkit_web_view_load_uri(WEBKIT_WEB_VIEW(impl_->webview), url.c_str());
+    } else {
+        pending_url_ = url;
     }
 }
 

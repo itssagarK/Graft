@@ -238,6 +238,9 @@ void App::create_window(const std::string& id, const std::string& title, int wid
                        "window.__GRAFT_PORT__=" + std::to_string(http_port_) + ";";
     window->inject_script(init);
 
+    // Call navigate before initialize so that the WebView knows its starting URL during initialization
+    window->navigate(url);
+
     if (window->initialize()) {
         if (borderless) WindowManager::instance().setBorderless(id, true);
         if (vibrancy) WindowManager::instance().setVibrancy(id, true, vibrancyType);
@@ -265,7 +268,6 @@ void App::create_window(const std::string& id, const std::string& title, int wid
             }
         });
 
-        window->navigate(url);
         windows_.push_back(std::move(window));
     }
 }

@@ -27,11 +27,23 @@ LRESULT CALLBACK WebViewWin::wnd_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM
         bool handled = false;
         LRESULT res = WindowManager::instance().handleMessage(hwnd, msg, wparam, lparam, handled);
         if (handled) return res;
-        if (msg == WM_SIZE) webview->resize_webview();
-        else if (msg == WM_DESTROY) {
-            g_window_map.erase(hwnd);
-            if (g_window_map.empty()) PostQuitMessage(0);
-            return 0;
+
+        switch (msg) {
+            case WM_SIZE:
+                webview->resize_webview();
+                return 0;
+            case WM_PAINT: {
+                PAINTSTRUCT ps;
+                BeginPaint(hwnd, &ps);
+                EndPaint(hwnd, &ps);
+                return 0;
+            }
+            case WM_DESTROY:
+                g_window_map.erase(hwnd);
+                if (g_window_map.empty()) {
+                    PostQuitMessage(0);
+                }
+                return 0;
         }
     }
     return DefWindowProcW(hwnd, msg, wparam, lparam);
@@ -39,17 +51,19 @@ LRESULT CALLBACK WebViewWin::wnd_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM
 
 WebViewWin::WebViewWin(const std::string& window_id, const std::string& title, int width, int height)
     : window_id_(window_id), title_(title), width_(width), height_(height),
-      window_(nullptr), webview_(nullptr), controller_(nullptr), env_(nullptr) {}
+      window_(nullptr), webview_(nullptr), controller_(nullptr), env_(nullptr) {
+}
 
 WebViewWin::~WebViewWin() {
-    if (window_) { g_window_map.erase(window_); WindowManager::instance().unregisterWindow(window_id_); }
+    if (window_) {
+        g_window_map.erase(window_);
+        WindowManager::instance().unregisterWindow(window_id_);
+    }
     if (webview_) { webview_->Release(); webview_ = nullptr; }
     if (controller_) { controller_->Release(); controller_ = nullptr; }
     if (env_) { env_->Release(); env_ = nullptr; }
     if (window_) { DestroyWindow(window_); window_ = nullptr; }
 }
-
-#define WM_WEBVIEW_INIT_COMPLETE (WM_APP + 1)
 
 bool WebViewWin::initialize() {
     static bool class_registered = false;
@@ -60,113 +74,162 @@ bool WebViewWin::initialize() {
         wc.hInstance = GetModuleHandleW(nullptr);
         wc.lpszClassName = L"GraftWindow";
         wc.hCursor = LoadCursorW(nullptr, (LPCWSTR)IDC_ARROW);
+        wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1); // Standard window background
         RegisterClassExW(&wc);
         class_registered = true;
     }
 
-    // Create Window
-    window_ = CreateWindowExW(0, L"GraftWindow", helpers::utf8_to_wide(title_).c_str(), WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, width_, height_, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+    // Create Window (Hidden initially)
+    window_ = CreateWindowExW(
+        0, L"GraftWindow", helpers::utf8_to_wide(title_).c_str(),
+        WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT,
+        width_, height_, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr
+    );
+
     if (!window_) return false;
     g_window_map[window_] = this;
     WindowManager::instance().registerWindow(window_id_, window_);
 
-    // UDF Setup
-    std::wstring udf_path = L"C:\\GraftCache";
-    CreateDirectoryW(L"C:\\GraftCache", NULL);
+    // UDF Path
+    wchar_t local_app_data[MAX_PATH];
+    SHGetFolderPathW(NULL, CSIDL_LOCAL_APPDATA, NULL, 0, local_app_data);
+    std::wstring udf_path = std::wstring(local_app_data) + L"\\GraftCache";
+    CreateDirectoryW(udf_path.c_str(), NULL);
 
-    // Options
+    // NEUTRALINO PATTERN: Explicit options and background initialization
     auto options = Make<CoreWebView2EnvironmentOptions>();
-    options->put_AdditionalBrowserArguments(L"--no-sandbox --disable-gpu");
-
-    GLOG_INFO("Attempting WebView2 Environment creation...");
-
+    
     HRESULT hr = CreateCoreWebView2EnvironmentWithOptions(nullptr, udf_path.c_str(), options.Get(),
         Callback<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler>([this](HRESULT result, ICoreWebView2Environment* env) -> HRESULT {
-            
-            if (FAILED(result)) {
-                GLOG_ERROR("Environment Callback Failed!");
-                PostMessageW(window_, WM_WEBVIEW_INIT_COMPLETE, 0, 0); // Signal failure
-                return result;
-            }
-            
+            if (FAILED(result)) return result;
             env_ = env; env_->AddRef();
-            GLOG_INFO("Environment created, attempting Controller creation...");
 
             env->CreateCoreWebView2Controller(window_, Callback<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler>([this](HRESULT result, ICoreWebView2Controller* controller) -> HRESULT {
-                
-                if (FAILED(result)) {
-                    GLOG_ERROR("Controller Callback Failed!");
-                    PostMessageW(window_, WM_WEBVIEW_INIT_COMPLETE, 0, 0); // Signal failure
-                    return result;
-                }
-
+                if (FAILED(result)) return result;
                 controller_ = controller;
-                controller->get_CoreWebView2(&webview_);
-                
-                // Force Visible Size
-                RECT bounds = { 0, 0, width_, height_ };
+                controller_->AddRef();
+                controller_->get_CoreWebView2(&webview_);
+                if (webview_) webview_->AddRef();
+
+                // 1. SET SIZE IMMEDIATELY (Prevent 0x0 Rendering)
+                RECT bounds;
+                GetClientRect(window_, &bounds);
                 controller_->put_Bounds(bounds);
                 controller_->put_IsVisible(TRUE);
 
-                // Render Handshake
-                const wchar_t* html = L"<html><body style='background:#1e1e2e; color:#00ff88; font-family:sans-serif; display:flex; flex-direction:column; align-items:center; justify-content:center; height:100vh; margin:0; border:5px solid #00ff88; box-sizing:border-box;'><h1>🌿 GRAFT BOOTSTRAP SUCCESS</h1><p>The native engine has successfully handed off to the renderer.</p></body></html>";
-                webview_->NavigateToString(html);
+                // 2. SETUP PROTOCOLS
+                webview_->AddWebResourceRequestedFilter(L"*", COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL);
+                webview_->add_WebResourceRequested(Callback<ICoreWebView2WebResourceRequestedEventHandler>([this](ICoreWebView2* sender, ICoreWebView2WebResourceRequestedEventArgs* args) -> HRESULT {
+                    LPWSTR uri_w;
+                    ICoreWebView2WebResourceRequest* request = nullptr;
+                    args->get_Request(&request);
+                    request->get_Uri(&uri_w);
+                    std::string uri = helpers::wide_to_utf8(uri_w);
+                    CoTaskMemFree(uri_w);
 
+                    if (helpers::starts_with(uri, "graft://")) {
+                        std::string path = uri.substr(8);
+                        if (path == "security") path = "app/monitor.html";
+                        if (helpers::starts_with(path, "/")) path = path.substr(1);
+
+                        std::string content = Resources::instance().read(path);
+                        if (!content.empty()) {
+                            std::string mime = helpers::get_content_type(helpers::get_extension(path));
+                            IStream* stream = SHCreateMemStream(reinterpret_cast<const BYTE*>(content.data()), static_cast<UINT>(content.size()));
+                            ComPtr<ICoreWebView2WebResourceResponse> response;
+                            env_->CreateWebResourceResponse(stream, 200, L"OK", (L"Content-Type: " + helpers::utf8_to_wide(mime)).c_str(), &response);
+                            args->put_Response(response.Get());
+                            stream->Release();
+                        }
+                    }
+                    return S_OK;
+                }).Get(), nullptr);
+
+                setup_message_handler();
+
+                // 3. SHOW WINDOW
                 ShowWindow(window_, SW_SHOWNORMAL);
                 UpdateWindow(window_);
-                
-                GLOG_INFO("WebView2 initialization complete.");
-                
-                // SIGNAL SUCCESS TO THE MAIN THREAD
-                PostMessageW(window_, WM_WEBVIEW_INIT_COMPLETE, 1, 0);
+
+                // 4. NAVIGATE
+                if (!pending_url_.empty()) {
+                    webview_->Navigate(helpers::utf8_to_wide(pending_url_).c_str());
+                    pending_url_.clear();
+                } else {
+                    webview_->Navigate(L"about:blank");
+                }
 
                 return S_OK;
             }).Get());
             return S_OK;
         }).Get());
 
-    if (FAILED(hr)) {
-        GLOG_ERROR("Synchronous Create Failed!");
-        return false;
-    }
-
-    // THE ROOT CAUSE FIX: The Localized Message Pump
-    // We must wait here until the asynchronous callbacks above actually finish.
-    MSG msg;
-    while (GetMessage(&msg, nullptr, 0, 0)) {
-        if (msg.message == WM_WEBVIEW_INIT_COMPLETE) {
-            // Initialization is done (either success or failure)
-            if (msg.wParam == 0) {
-                 MessageBoxW(NULL, L"FATAL: WebView2 Asynchronous Initialization Failed.", L"Graft Error", MB_OK | MB_ICONERROR);
-                 return false; 
-            }
-            break; // Exit the loop on success
-        }
-        TranslateMessage(&msg);
-        DispatchMessage(&msg);
-    }
-
-    return true; // We successfully waited for the browser to start
+    return SUCCEEDED(hr);
 }
 
-void WebViewWin::navigate(const std::string& url) {}
-void WebViewWin::inject_script(const std::string& script) {}
-void WebViewWin::emit_event(const std::string& name, const std::string& json) {}
-void WebViewWin::execute_script(const std::string& js) {}
-void WebViewWin::set_webview_created_callback(std::function<void(ICoreWebView2*)> callback) {}
-void WebViewWin::set_message_handler(MessageHandler handler) {}
-void WebViewWin::send_response(const ipc::Response& resp) {}
+void WebViewWin::navigate(const std::string& url) {
+    if (webview_) webview_->Navigate(helpers::utf8_to_wide(url).c_str());
+    else pending_url_ = url;
+}
+
+void WebViewWin::inject_script(const std::string& script) {
+    if (webview_) webview_->AddScriptToExecuteOnDocumentCreated(helpers::utf8_to_wide(script).c_str(), nullptr);
+    else pending_scripts_.push_back(script);
+}
+
+void WebViewWin::emit_event(const std::string& name, const std::string& json) {
+    if (webview_) {
+        std::string js = "window.dispatchEvent(new CustomEvent('graft-event', { detail: { name: '" + name + "', data: " + json + " } }));";
+        webview_->ExecuteScript(helpers::utf8_to_wide(js).c_str(), nullptr);
+    }
+}
+
+void WebViewWin::execute_script(const std::string& js) {
+    if (webview_) webview_->ExecuteScript(helpers::utf8_to_wide(js).c_str(), nullptr);
+}
+
+void WebViewWin::set_webview_created_callback(std::function<void(ICoreWebView2*)> callback) { webview_created_callback_ = callback; }
+void WebViewWin::set_message_handler(MessageHandler handler) { message_handler_ = handler; }
+void WebViewWin::send_response(const ipc::Response& resp) {
+    if (!webview_) return;
+    std::string js = "window.__GRAFT_IPC_RESPONSE__(" + resp.to_json() + ")";
+    webview_->ExecuteScript(helpers::utf8_to_wide(js).c_str(), nullptr);
+}
+
 void WebViewWin::suspend() {}
 void WebViewWin::resume() {}
-void WebViewWin::setup_message_handler() {}
+
+void WebViewWin::setup_message_handler() {
+    if (!webview_) return;
+    webview_->add_WebMessageReceived(Callback<ICoreWebView2WebMessageReceivedEventHandler>([this](ICoreWebView2* sender, ICoreWebView2WebMessageReceivedEventArgs* args) -> HRESULT {
+        LPWSTR msg_w;
+        args->TryGetWebMessageAsString(&msg_w);
+        if (msg_w) {
+            std::string msg = helpers::wide_to_utf8(msg_w);
+            CoTaskMemFree(msg_w);
+            if (message_handler_) {
+                std::string response = message_handler_(window_id_, msg);
+                webview_->ExecuteScript((L"window.__GRAFT_IPC_RESPONSE__(" + helpers::utf8_to_wide(response) + L")").c_str(), nullptr);
+            }
+        }
+        return S_OK;
+    }).Get(), nullptr);
+}
 
 void WebViewWin::resize_webview() {
-    if (controller_ && window_) { RECT bounds; GetClientRect(window_, &bounds); controller_->put_Bounds(bounds); }
+    if (controller_ && window_) { 
+        RECT bounds; 
+        GetClientRect(window_, &bounds); 
+        controller_->put_Bounds(bounds); 
+    }
 }
 
 int WebViewWin::run() {
     MSG msg;
-    while (GetMessage(&msg, nullptr, 0, 0)) { TranslateMessage(&msg); DispatchMessage(&msg); }
+    while (GetMessage(&msg, nullptr, 0, 0)) {
+        TranslateMessage(&msg);
+        DispatchMessage(&msg);
+    }
     return (int)msg.wParam;
 }
 

@@ -1,5 +1,11 @@
 ## Recent Activity
 
+### May 30, 2026
+- **White Screen Fix:** [DONE] Resolved the rendering failure by adding `WS_CLIPCHILDREN` to parent windows, removing aggressive rendering flags, and registering the `graft` scheme properly with the WebView2 Environment options.
+- **UDF Optimization:** [DONE] Moved the WebView2 User Data Folder path back to user-writeable `%LocalAppData%\GraftRuntimeCache` to bypass system directory permissions barriers.
+- **Stability Handshake:** [DONE] Synchronized the display sequence so WebView2 is initialized, sized, and shown only after the parent window is visible, and added process-level failure logging.
+- **Navigation Queuing:** [DONE] Implemented pending navigation queuing across Windows, Linux, and macOS to resolve WebView2 navigation race conditions (HRESULT 0x8007139F) during asynchronous initialization.
+
 ### May 23, 2026
 - **SDK Enhancement:** Improved `graft_plugin_cpp.h` with standardized Unicode helpers (`utf8_to_wide`, `wide_to_utf8`) and a cleaner `PluginResult` API.
 - **Plugin Refactoring:** Refactored all built-in plugins (FS, OS, Dialog, Clipboard) to use the new C++ SDK, eliminating significant duplicated boilerplate code.
