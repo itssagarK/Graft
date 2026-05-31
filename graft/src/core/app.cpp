@@ -194,16 +194,29 @@ void App::start_http_server() {
                         std::string decoded = helpers::url_decode(path.substr(1));
                         if (decoded.empty() || decoded == "index.html") decoded = "app/index.html";
                         
-                        // Try VFS for ALL get requests
+                        // Smart VFS Search: Try direct, then try prepending 'app/'
                         std::string content = Resources::instance().read(decoded);
+                        if (content.empty() && !helpers::starts_with(decoded, "app/") && !helpers::starts_with(decoded, "client/")) {
+                            content = Resources::instance().read("app/" + decoded);
+                        }
+
                         if (!content.empty()) {
                             std::string mime = helpers::get_content_type(helpers::get_extension(decoded));
+                            if (mime == "application/octet-stream" && decoded.find('.') == std::string::npos) {
+                                mime = "text/html; charset=utf-8"; // Default for root/SPA paths
+                            }
+                            
                             std::ostringstream oss;
-                            oss << "HTTP/1.1 200 OK\r\nContent-Type: " << mime << "\r\nContent-Length: " << content.size() << "\r\nConnection: close\r\n\r\n" << content;
+                            oss << "HTTP/1.1 200 OK\r\n";
+                            oss << "Content-Type: " << mime << "\r\n";
+                            oss << "Content-Length: " << content.size() << "\r\n";
+                            oss << "Access-Control-Allow-Origin: *\r\n";
+                            oss << "Connection: close\r\n\r\n";
+                            oss << content;
                             response = oss.str();
                         } else {
                             GLOG_WARN("Server 404: " + decoded);
-                            response = "HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n";
+                            response = "HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n<h1>404 Not Found</h1><p>Graft VFS cannot find: " + decoded + "</p>";
                         }
                     }
                     send(client, response.c_str(), static_cast<int>(response.size()), 0);

@@ -119,13 +119,23 @@ std::string Resources::read_from_bundle(const std::string& relative_path) const 
 }
 
 std::string Resources::read_from_vfs(const std::string& relative_path) const {
-    // Basic search (could be optimized with a map, but VFS count is usually < 1000)
+    // 1. Try exact match
     for (size_t i = 0; i < embedded::g_embedded_files_count; ++i) {
-        const auto& file = embedded::g_embedded_files[i];
-        if (relative_path == file.path) {
-            return std::string(reinterpret_cast<const char*>(file.data), file.size);
+        if (relative_path == embedded::g_embedded_files[i].path) {
+            return std::string(reinterpret_cast<const char*>(embedded::g_embedded_files[i].data), embedded::g_embedded_files[i].size);
         }
     }
+
+    // 2. Try prepending 'app/' if not present
+    if (!helpers::starts_with(relative_path, "app/") && !helpers::starts_with(relative_path, "client/")) {
+        std::string app_path = "app/" + relative_path;
+        for (size_t i = 0; i < embedded::g_embedded_files_count; ++i) {
+            if (app_path == embedded::g_embedded_files[i].path) {
+                return std::string(reinterpret_cast<const char*>(embedded::g_embedded_files[i].data), embedded::g_embedded_files[i].size);
+            }
+        }
+    }
+
     return "";
 }
 

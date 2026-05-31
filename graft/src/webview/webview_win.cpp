@@ -60,25 +60,29 @@ bool WebViewWin::initialize() {
         wc.hInstance = GetModuleHandleW(nullptr);
         wc.lpszClassName = L"GraftWindow";
         wc.hCursor = LoadCursorW(nullptr, (LPCWSTR)IDC_ARROW);
-        wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1); // STANDARD OPAQUE BACKGROUND
+        wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
         RegisterClassExW(&wc);
         class_registered = true;
     }
 
-    // Create a Standard, Visible Window immediately to avoid GPU "Waiting"
     window_ = CreateWindowExW(0, L"GraftWindow", helpers::utf8_to_wide(title_).c_str(), WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, width_, height_, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
     if (!window_) return false;
     g_window_map[window_] = this;
     WindowManager::instance().registerWindow(window_id_, window_);
 
+    // UDF Path: Use a clean directory in LocalAppData
     wchar_t local_app_data[MAX_PATH];
     SHGetFolderPathW(NULL, CSIDL_LOCAL_APPDATA, NULL, 0, local_app_data);
-    std::wstring udf_path = std::wstring(local_app_data) + L"\\GraftCache";
+    std::wstring udf_path = std::wstring(local_app_data) + L"\\GraftRuntimeCache";
     CreateDirectoryW(udf_path.c_str(), NULL);
 
-    GLOG_INFO("Attempting Standard WebView2 initialization...");
+    GLOG_INFO("Final Handshake: Initializing WebView2 for " + window_id_);
 
-    HRESULT hr = CreateCoreWebView2EnvironmentWithOptions(nullptr, udf_path.c_str(), nullptr,
+    auto options = Make<CoreWebView2EnvironmentOptions>();
+    // Disable Tracking Prevention and SmartScreen to stop console spam
+    options->put_AdditionalBrowserArguments(L"--disable-features=TrackingPrevention,SmartScreen --no-sandbox");
+
+    HRESULT hr = CreateCoreWebView2EnvironmentWithOptions(nullptr, udf_path.c_str(), options.Get(),
         Callback<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler>([this](HRESULT result, ICoreWebView2Environment* env) -> HRESULT {
             if (FAILED(result)) { PostMessageW(window_, WM_WEBVIEW_INIT_COMPLETE, 0, result); return result; }
             env_ = env; env_->AddRef();
@@ -89,20 +93,20 @@ bool WebViewWin::initialize() {
                 controller_->get_CoreWebView2(&webview_);
                 if (webview_) webview_->AddRef();
 
-                // Standard, Opaque Renderer
+                // 1. Force VISIBILITY and SIZE immediately
+                controller_->put_IsVisible(TRUE);
                 RECT bounds; GetClientRect(window_, &bounds);
                 controller_->put_Bounds(bounds);
-                controller_->put_IsVisible(TRUE);
 
-                // Use the Local Server we already proved works in Chrome
-                if (!pending_url_.empty()) {
-                    webview_->Navigate(helpers::utf8_to_wide(pending_url_).c_str());
-                    pending_url_.clear();
-                } else {
-                    webview_->Navigate(L"http://127.0.0.1:9876/index.html");
-                }
-
+                // 2. Setup Message Handler
                 setup_message_handler();
+
+                // 3. FORCE NAVIGATION (Synchronous Style)
+                // We use the absolute IP address that worked in Chrome
+                std::wstring target_url = L"http://127.0.0.1:9876/index.html";
+                webview_->Navigate(target_url.c_str());
+                GLOG_INFO("WebView Navigate called: http://127.0.0.1:9876/index.html");
+
                 ShowWindow(window_, SW_SHOWNORMAL);
                 UpdateWindow(window_);
 
@@ -114,7 +118,7 @@ bool WebViewWin::initialize() {
 
     if (FAILED(hr)) return false;
 
-    // WAIT for initialization before returning to main thread
+    // WAIT loop to ensure everything is hooked up
     MSG msg;
     while (GetMessage(&msg, nullptr, 0, 0)) {
         if (msg.message == WM_WEBVIEW_INIT_COMPLETE) break;
