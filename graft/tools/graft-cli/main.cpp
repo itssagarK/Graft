@@ -19,6 +19,7 @@ const char* TEMPLATE_CONFIG = R"({
     "resizable": true
   },
   "permissions": {
+    "app": ["*"],
     "fs": ["*"],
     "os": ["*"],
     "dialog": ["*"]

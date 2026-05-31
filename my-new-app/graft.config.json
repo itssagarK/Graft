@@ -9,8 +9,10 @@
     "resizable": true
   },
   "permissions": {
+    "app": ["*"],
     "fs": ["*"],
     "os": ["*"],
     "dialog": ["*"]
-  }
+  },
+
 }

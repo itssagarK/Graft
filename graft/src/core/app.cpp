@@ -777,16 +777,28 @@ void App::setup_handlers() {
         PROCESS_MEMORY_COUNTERS_EX pmc;
         GetProcessMemoryInfo(GetCurrentProcess(), (PROCESS_MEMORY_COUNTERS*)&pmc, sizeof(pmc));
         
-        FILETIME ft_creation, ft_exit, ft_kernel, ft_user;
-        GetProcessTimes(GetCurrentProcess(), &ft_creation, &ft_exit, &ft_kernel, &ft_user);
+        // Get thread count for current process
+        DWORD thread_count = 0;
+        HANDLE hSnapshot = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+        if (hSnapshot != INVALID_HANDLE_HANDLE) {
+            THREADENTRY32 te;
+            te.dwSize = sizeof(te);
+            if (Thread32First(hSnapshot, &te)) {
+                do {
+                    if (te.th32OwnerProcessID == GetCurrentProcessId()) {
+                        thread_count++;
+                    }
+                } while (Thread32Next(hSnapshot, &te));
+            }
+            CloseHandle(hSnapshot);
+        }
 
         nlohmann::json j = {
             {"memory", {
-                {"workingSet", pmc.WorkingSetSize},
-                {"privateUsage", pmc.PrivateUsage},
-                {"peakWorkingSet", pmc.PeakWorkingSetSize}
+                {"workingSet", (uint64_t)pmc.WorkingSetSize},
+                {"privateUsage", (uint64_t)pmc.PrivateUsage}
             }},
-            {"threads", GetCurrentThreadId()} // Placeholder for more thread info
+            {"threads", thread_count}
         };
         return j.dump();
     });
