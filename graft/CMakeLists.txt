@@ -161,7 +161,9 @@ add_custom_command(
     COMMAND ${CMAKE_COMMAND} -E make_directory ${ASSETS_DIR}
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/assets/app ${ASSETS_DIR}/app
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/assets/client ${ASSETS_DIR}/client
+    COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/assets/file-forge ${ASSETS_DIR}/file-forge
     COMMENT "Staging assets for bundling..."
+
 )
 
 # Run the packer on the staging area

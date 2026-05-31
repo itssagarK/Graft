@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Graft Pulse - Real-time Performance</title>
+    <style>
+        :root {
+            --bg: #0f172a;
+            --emerald: #00ff88;
+            --cyan: #00e0ff;
+            --card: rgba(30, 41, 59, 0.7);
+            --text: #f8fafc;
+        }
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            margin: 0;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+        .header {
+            padding: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+        .logo {
+            font-size: 24px;
+            font-weight: bold;
+            background: linear-gradient(90deg, var(--emerald), var(--cyan));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .refresh-rate {
+            font-family: monospace;
+            color: var(--emerald);
+            background: rgba(0,255,136,0.1);
+            padding: 4px 10px;
+            border-radius: 20px;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
+            padding: 20px;
+            flex-grow: 1;
+        }
+        .card {
+            background: var(--card);
+            backdrop-filter: blur(10px);
+            border-radius: 12px;
+            padding: 20px;
+            border: 1px solid rgba(255,255,255,0.05);
+            display: flex;
+            flex-direction: column;
+        }
+        .card-title {
+            font-size: 14px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: #94a3b8;
+            margin-bottom: 15px;
+        }
+        .value-big {
+            font-size: 48px;
+            font-weight: 300;
+            font-family: monospace;
+        }
+        .progress-container {
+            height: 8px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 4px;
+            margin-top: 10px;
+            overflow: hidden;
+        }
+        .progress-bar {
+            height: 100%;
+            background: linear-gradient(90deg, var(--emerald), var(--cyan));
+            transition: width 0.1s ease-out;
+        }
+        .graph-container {
+            flex-grow: 1;
+            margin-top: 20px;
+            position: relative;
+        }
+        canvas {
+            width: 100%;
+            height: 100%;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="logo">🌿 GRAFT_PULSE v1.0</div>
+        <div style="display: flex; gap: 15px; align-items: center;">
+            <div id="bridge-status" style="font-size: 12px; color: #94a3b8;">Bridge: Initializing...</div>
+            <div class="refresh-rate" id="fps-counter">0 Hz</div>
+        </div>
+    </div>
+
+    <div class="grid">
+        <!-- CPU Core Load -->
+        <div class="card">
+            <div class="card-title">CPU Processor Load</div>
+            <div class="value-big"><span id="cpu-value">0.0</span>%</div>
+            <div class="progress-container">
+                <div class="progress-bar" id="cpu-bar" style="width: 0%"></div>
+            </div>
+            <div class="graph-container">
+                <canvas id="cpu-chart"></canvas>
+            </div>
+        </div>
+
+        <!-- RAM Usage -->
+        <div class="card">
+            <div class="card-title">Physical Memory (RAM)</div>
+            <div class="value-big"><span id="ram-value">0</span>%</div>
+            <div id="ram-details" style="font-family: monospace; color: #94a3b8; font-size: 12px; margin-top: 5px;">
+                Used: 0.0 GB / Total: 0.0 GB
+            </div>
+            <div class="progress-container">
+                <div class="progress-bar" id="ram-bar" style="width: 0%"></div>
+            </div>
+            <div class="graph-container">
+                <canvas id="ram-chart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const historySize = 100;
+        const cpuHistory = new Array(historySize).fill(0);
+        const ramHistory = new Array(historySize).fill(0);
+
+        function updateChart(canvasId, data) {
+            const canvas = document.getElementById(canvasId);
+            const ctx = canvas.getContext('2d');
+            const width = canvas.offsetWidth;
+            const height = canvas.offsetHeight;
+            canvas.width = width;
+            canvas.height = height;
+
+            ctx.clearRect(0, 0, width, height);
+            ctx.beginPath();
+            ctx.strokeStyle = '#00ff88';
+            ctx.lineWidth = 2;
+            
+            const step = width / (historySize - 1);
+            for(let i = 0; i < historySize; i++) {
+                const x = i * step;
+                const y = height - (data[i] / 100 * height);
+                if(i === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+
+            // Gradient fill
+            ctx.lineTo(width, height);
+            ctx.lineTo(0, height);
+            const grad = ctx.createLinearGradient(0, 0, 0, height);
+            grad.addColorStop(0, 'rgba(0, 255, 136, 0.2)');
+            grad.addColorStop(1, 'rgba(0, 255, 136, 0)');
+            ctx.fillStyle = grad;
+            ctx.fill();
+        }
+
+        let lastTime = performance.now();
+        let frames = 0;
+
+        const status = document.getElementById('bridge-status');
+
+        async function tick() {
+            if (!window.__GRAFT_TOKEN__) {
+                status.innerText = 'Bridge: Waiting for Token...';
+                setTimeout(tick, 500);
+                return;
+            }
+
+            try {
+                // Call the High-Performance Native Plugin
+                window.chrome.webview.postMessage(JSON.stringify({
+                    id: Date.now(),
+                    method: 'pulse.getRealtimeMetrics',
+                    args: '{}',
+                    token: window.__GRAFT_TOKEN__
+                }));
+            } catch(e) {
+                status.innerText = 'Bridge: Error';
+                status.style.color = '#ff4444';
+            }
+        }
+
+        window.__GRAFT_IPC_RESPONSE__ = (res) => {
+            if (!res.ok) {
+                console.error('IPC Error:', res.error);
+                status.innerText = 'Bridge: Rejected';
+                status.style.color = '#ff4444';
+                return;
+            }
+
+            status.innerText = 'Bridge: Connected';
+            status.style.color = '#00ff88';
+
+            const stats = JSON.parse(res.result);
+            
+            // Update UI
+            document.getElementById('cpu-value').innerText = stats.cpu.total.toFixed(1);
+            document.getElementById('cpu-bar').style.width = stats.cpu.total + '%';
+            
+            document.getElementById('ram-value').innerText = stats.memory.usedPercent;
+            document.getElementById('ram-bar').style.width = stats.memory.usedPercent + '%';
+            
+            const totalGB = (stats.memory.total / (1024 * 1024 * 1024)).toFixed(1);
+            const availGB = (stats.memory.available / (1024 * 1024 * 1024)).toFixed(1);
+            const usedGB = (totalGB - availGB).toFixed(1);
+            document.getElementById('ram-details').innerText = `Used: ${usedGB} GB / Total: ${totalGB} GB`;
+
+            // Update Histories
+            cpuHistory.shift();
+            cpuHistory.push(stats.cpu.total);
+            ramHistory.shift();
+            ramHistory.push(stats.memory.usedPercent);
+
+            updateChart('cpu-chart', cpuHistory);
+            updateChart('ram-chart', ramHistory);
+
+            // FPS Counter
+            frames++;
+            const now = performance.now();
+            if (now - lastTime >= 1000) {
+                document.getElementById('fps-counter').innerText = frames + ' Hz';
+                frames = 0;
+                lastTime = now;
+            }
+
+            // High-Frequency Loop
+            setTimeout(tick, 16); // Target 60Hz
+        };
+
+        // Kickoff
+        tick();
+    </script>
+</body>
+</html>

@@ -817,8 +817,13 @@ int App::run() {
 
 void App::shutdown() {
     running_ = false;
+    
+    // Stop services before unloading plugins
     stop_http_server();
     stop_ipc_server();
+    
+    // Stop watcher
+    plugins::HotReload::instance().stop_watching();
     
     plugins::PluginLoader::instance().cleanup();
 #ifdef _WIN32
