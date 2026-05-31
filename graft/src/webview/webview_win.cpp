@@ -116,20 +116,32 @@ bool WebViewWin::initialize() {
 
                     // Support both http://graft.app/ and http://127.0.0.1:9876/
                     if (uri.find("graft.app") != std::string::npos || uri.find("127.0.0.1:9876") != std::string::npos) {
-                        size_t path_start = uri.find("/", 8);
-                        if (path_start != std::string::npos) {
-                            std::string path = uri.substr(path_start + 1);
-                            if (path.empty() || path == "index.html") path = "app/index.html";
-                            
-                            std::string content = Resources::instance().read(path);
-                            if (!content.empty()) {
-                                std::string mime = helpers::get_content_type(helpers::get_extension(path));
-                                IStream* stream = SHCreateMemStream(reinterpret_cast<const BYTE*>(content.data()), static_cast<UINT>(content.size()));
-                                ComPtr<ICoreWebView2WebResourceResponse> response;
-                                env_->CreateWebResourceResponse(stream, 200, L"OK", (L"Content-Type: " + helpers::utf8_to_wide(mime)).c_str(), &response);
-                                args->put_Response(response.Get());
-                                stream->Release();
-                            }
+                        // Extract path: http://graft.app/path/to/file -> path/to/file
+                        std::string path;
+                        size_t domain_pos = uri.find("graft.app");
+                        if (domain_pos != std::string::npos) {
+                            path = uri.substr(domain_pos + 9); // length of graft.app
+                        } else {
+                            size_t port_pos = uri.find(":9876");
+                            path = uri.substr(port_pos + 5);
+                        }
+
+                        if (path.empty() || path == "/") path = "app/index.html";
+                        if (path[0] == '/') path = path.substr(1);
+
+                        GLOG_INFO("VFS Request: " + path);
+                        std::string content = Resources::instance().read(path);
+                        
+                        if (!content.empty()) {
+                            GLOG_INFO("VFS Success: " + path + " (" + std::to_string(content.size()) + " bytes)");
+                            std::string mime = helpers::get_content_type(helpers::get_extension(path));
+                            IStream* stream = SHCreateMemStream(reinterpret_cast<const BYTE*>(content.data()), static_cast<UINT>(content.size()));
+                            ComPtr<ICoreWebView2WebResourceResponse> response;
+                            env_->CreateWebResourceResponse(stream, 200, L"OK", (L"Content-Type: " + helpers::utf8_to_wide(mime)).c_str(), &response);
+                            args->put_Response(response.Get());
+                            stream->Release();
+                        } else {
+                            GLOG_ERROR("VFS 404: " + path);
                         }
                     }
                     return S_OK;
