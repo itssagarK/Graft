@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Graft File-Forge - High-Performance Explorer</title>
+    <style>
+        :root {
+            --bg: #0b0f1a;
+            --sidebar: #111827;
+            --emerald: #00ff88;
+            --cyan: #00e0ff;
+            --text: #f1f5f9;
+            --border: rgba(255,255,255,0.05);
+        }
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            margin: 0;
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+        .sidebar {
+            width: 260px;
+            background: var(--sidebar);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+        }
+        .main {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+        }
+        .header {
+            padding: 20px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .logo {
+            font-size: 20px;
+            font-weight: 800;
+            background: linear-gradient(90deg, var(--emerald), var(--cyan));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: -0.5px;
+        }
+        .address-bar {
+            flex-grow: 1;
+            margin: 0 20px;
+            background: rgba(255,255,255,0.03);
+            border: 1px solid var(--border);
+            padding: 8px 15px;
+            border-radius: 8px;
+            font-family: monospace;
+            font-size: 13px;
+            color: var(--emerald);
+        }
+        .file-list {
+            padding: 20px;
+            overflow-y: auto;
+            flex-grow: 1;
+        }
+        .file-item {
+            display: grid;
+            grid-template-columns: 32px 1fr 120px 150px;
+            padding: 10px;
+            border-radius: 6px;
+            cursor: pointer;
+            align-items: center;
+            transition: background 0.2s;
+            border-bottom: 1px solid rgba(255,255,255,0.02);
+        }
+        .file-item:hover {
+            background: rgba(255,255,255,0.05);
+        }
+        .file-icon {
+            font-size: 18px;
+        }
+        .file-name {
+            font-weight: 500;
+        }
+        .file-size, .file-date {
+            font-size: 12px;
+            color: #64748b;
+            font-family: monospace;
+        }
+        .btn {
+            background: linear-gradient(90deg, var(--emerald), var(--cyan));
+            border: none;
+            color: #000;
+            padding: 8px 16px;
+            border-radius: 6px;
+            font-weight: 600;
+            cursor: pointer;
+            font-size: 13px;
+        }
+        .status-badge {
+            font-size: 11px;
+            padding: 2px 8px;
+            border-radius: 10px;
+            background: rgba(0,255,136,0.1);
+            color: var(--emerald);
+            border: 1px solid rgba(0,255,136,0.2);
+        }
+    </style>
+</head>
+<body>
+    <div class="sidebar">
+        <div class="logo" style="margin-bottom: 30px;">FILE_FORGE</div>
+        <div style="font-size: 12px; color: #64748b; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 15px;">Shortcuts</div>
+        <div style="display: flex; flex-direction: column; gap: 10px;">
+            <div class="file-item" style="grid-template-columns: 24px 1fr;" onclick="navigate('app')"><span>🏠</span> App Root</div>
+            <div class="file-item" style="grid-template-columns: 24px 1fr;" onclick="navigate('plugins')"><span>🧩</span> Plugins</div>
+            <div class="file-item" style="grid-template-columns: 24px 1fr;" onclick="navigate('dist')"><span>📦</span> Dist</div>
+        </div>
+    </div>
+    
+    <div class="main">
+        <div class="header">
+            <div class="address-bar" id="current-path">/app</div>
+            <div style="display: flex; gap: 10px; align-items: center;">
+                <span id="bridge-status" class="status-badge">Bridge: Initializing...</span>
+                <button class="btn" onclick="refresh()">Refresh</button>
+            </div>
+        </div>
+        
+        <div class="file-list" id="file-container">
+            <!-- Files loaded here -->
+        </div>
+    </div>
+
+    <script>
+        let currentPath = '.';
+
+        async function callNative(method, args = {}) {
+            return new Promise((resolve, reject) => {
+                const id = Date.now();
+                window.__GRAFT_IPC_RESPONSE__ = (res) => {
+                    if (res.id === id) {
+                        if (res.ok) resolve(JSON.parse(res.result));
+                        else reject(res.error);
+                    }
+                };
+                window.chrome.webview.postMessage(JSON.stringify({
+                    id, method, args: JSON.stringify(args), token: window.__GRAFT_TOKEN__
+                }));
+            });
+        }
+
+        async function loadDir(path) {
+            const status = document.getElementById('bridge-status');
+            try {
+                if (!window.__GRAFT_TOKEN__) {
+                    setTimeout(() => loadDir(path), 500);
+                    return;
+                }
+
+                status.innerText = 'Bridge: Loading...';
+                const data = await callNative('fs.readDir', { path });
+                
+                status.innerText = 'Bridge: Connected';
+                const container = document.getElementById('file-container');
+                container.innerHTML = '';
+                
+                document.getElementById('current-path').innerText = path;
+
+                data.entries.sort((a, b) => b.isDirectory - a.isDirectory).forEach(item => {
+                    const div = document.createElement('div');
+                    div.className = 'file-item';
+                    const icon = item.isDirectory ? '📁' : '📄';
+                    const size = item.isDirectory ? '--' : (item.size / 1024).toFixed(1) + ' KB';
+                    
+                    div.innerHTML = `
+                        <div class="file-icon">${icon}</div>
+                        <div class="file-name">${item.name}</div>
+                        <div class="file-size">${size}</div>
+                        <div class="file-date">Just now</div>
+                    `;
+                    
+                    if (item.isDirectory) {
+                        div.onclick = () => loadDir(path + '/' + item.name);
+                    }
+                    container.appendChild(div);
+                });
+            } catch(e) {
+                console.error(e);
+                status.innerText = 'Bridge: Error';
+                status.style.color = '#ff4444';
+            }
+        }
+
+        function refresh() { loadDir(currentPath); }
+        function navigate(target) { currentPath = target; loadDir(target); }
+
+        window.onload = () => { loadDir('.'); };
+    </script>
+</body>
+</html>
