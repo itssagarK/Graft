@@ -38,34 +38,34 @@ std::string Resources::read(const std::string& relative_path) const {
         return "";
     }
 
-    // 1. SMART DISK LOOKUP (Order: Raw -> assets/ -> app/)
-    std::vector<std::string> disk_tries = {
+    // 1. DISK-FIRST LOOKUP (Developer Priority)
+    // Try multiple variations: raw, assets/, app/, assets/app/
+    std::vector<std::string> tries = {
         normalized,
         "assets/" + normalized,
         "app/" + normalized,
         "assets/app/" + normalized
     };
 
-    for (const auto& try_path : disk_tries) {
-        std::string full_path = helpers::join_path(app_path_, try_path);
+    for (const auto& t : tries) {
+        std::string full_path = helpers::join_path(app_path_, t);
         if (helpers::is_path_within(full_path, app_path_)) {
-            std::string disk_content = read_from_disk(full_path);
-            if (!disk_content.empty()) {
-                // GLOG_INFO("VFS Success (Disk): " + try_path);
-                return disk_content;
+            std::string content = read_from_disk(full_path);
+            if (!content.empty()) {
+                // GLOG_INFO("Disk Load: " + t);
+                return content;
             }
         }
     }
 
-    // 2. Try RAW VFS lookup as fallback
+    // 2. VFS FALLBACK (Production Priority)
     std::string vfs_content = read_from_vfs(relative_path);
     if (!vfs_content.empty()) return vfs_content;
 
-    // 3. Try VFS with normalized path
     vfs_content = read_from_vfs(normalized);
     if (!vfs_content.empty()) return vfs_content;
 
-    // 4. Try external bundle
+    // 3. Bundle Fallback
     if (bundled_) {
         std::string content = read_from_bundle(normalized);
         if (!content.empty()) return content;
