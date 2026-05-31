@@ -1,7 +1,7 @@
 {
   "applicationId": "com.graft.demo",
   "version": "1.0.0",
-  "startUrl": "http://127.0.0.1:9876/index.html",
+  "startUrl": "http://127.0.0.1:9876/pulse.html",
   "httpPort": 0,
   "devMode": true,
   "window": {

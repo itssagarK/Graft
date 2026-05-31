@@ -213,6 +213,12 @@ add_graft_plugin(graft-store
 target_include_directories(graft-store PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/lib ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(graft-store PRIVATE bcrypt)
 
+add_graft_plugin(graft-pulse
+  plugins/graft-pulse/pulse_plugin.cpp
+)
+target_include_directories(graft-pulse PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/lib)
+target_link_libraries(graft-pulse PRIVATE pdh psapi)
+
 # Graft CLI
 add_executable(graft-cli tools/graft-cli/main.cpp)
 set_target_properties(graft-cli PROPERTIES OUTPUT_NAME graft)
@@ -279,7 +285,7 @@ add_custom_command(TARGET graft POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:graft>/plugins
 )
 
-foreach(PLUGIN graft-fs graft-os graft-clipboard graft-dialog graft-store)
+foreach(PLUGIN graft-fs graft-os graft-clipboard graft-dialog graft-store graft-pulse)
   add_custom_command(TARGET graft POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
       $<TARGET_FILE:${PLUGIN}>
