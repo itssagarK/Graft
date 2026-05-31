@@ -66,11 +66,17 @@ void Settings::update_config_from_json(const nlohmann::json& j) {
     if (j.contains("plugins") && j["plugins"].is_array()) {
         config_.plugins.clear();
         for (const auto& p : j["plugins"]) {
-            std::string name = p.value("name", "");
-            std::string path = p.value("path", "");
-            bool enabled = p.value("enabled", true);
-            if (!name.empty() && !path.empty() && enabled) {
-                config_.plugins[name] = path;
+            if (p.is_string()) {
+                // Support simple string array ["fs", "os"]
+                config_.plugins[p.get<std::string>()] = ""; 
+            } else if (p.is_object()) {
+                // Support object array [{"name": "fs", "path": "..."}]
+                std::string name = p.value("name", "");
+                std::string path = p.value("path", "");
+                bool enabled = p.value("enabled", true);
+                if (!name.empty() && enabled) {
+                    config_.plugins[name] = path;
+                }
             }
         }
     }
