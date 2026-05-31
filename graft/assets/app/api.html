@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>API Reference - Graft</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌿</text></svg>">
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css">
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar" id="navbar">
+        <div class="container nav-container">
+            <a href="index.html" class="nav-logo">
+                <span class="logo-icon">🌿</span>
+                <span class="logo-text">Graft</span>
+            </a>
+            <ul class="nav-links">
+                <li><a href="index.html">Home</a></li>
+                <li><a href="setup.html">Get Started</a></li>
+                <li><a href="docs.html">Documentation</a></li>
+                <li><a href="api.html" class="active">API Reference</a></li>
+            </ul>
+            <a href="setup.html" class="nav-cta">Get Started</a>
+        </div>
+    </nav>
+
+    <!-- Page Header -->
+    <header class="page-header">
+        <div class="container">
+            <h1>API Reference</h1>
+            <p>Complete documentation for all built-in Graft JavaScript APIs.</p>
+        </div>
+    </header>
+
+    <!-- API Content -->
+    <section class="page-body">
+        <div class="container">
+            <!-- File System API -->
+            <div class="api-section" id="fs-api">
+                <h2>📁 File System API <code>graft.fs</code></h2>
+                <p>Comprehensive access to the host file system with secure permission controls.</p>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.fs.readFile</span>(path: string): Promise&lt;{ content: string }&gt;</h4>
+                    <p>Reads the entire contents of a file as a UTF-8 string.</p>
+                    <pre><code class="language-javascript">const { content } = await graft.fs.readFile('config.json');</code></pre>
+                </div>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.fs.writeFile</span>(path: string, content: string): Promise&lt;void&gt;</h4>
+                    <p>Writes data to a file, replacing the file if it already exists.</p>
+                    <pre><code class="language-javascript">await graft.fs.writeFile('log.txt', 'Operation successful');</code></pre>
+                </div>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.fs.exists</span>(path: string): Promise&lt;boolean&gt;</h4>
+                    <p>Checks if a file or directory exists at the specified path.</p>
+                    <pre><code class="language-javascript">const exists = await graft.fs.exists('data/user.db');</code></pre>
+                </div>
+            </div>
+
+            <!-- OS API -->
+            <div class="api-section" id="os-api">
+                <h2>💻 OS API <code>graft.os</code></h2>
+                <p>Retrieve system environment information and execute native commands.</p>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.os.getPlatform</span>(): Promise&lt;string&gt;</h4>
+                    <p>Returns the operating system platform (<code>windows</code>, <code>macos</code>, or <code>linux</code>).</p>
+                    <pre><code class="language-javascript">const platform = await graft.os.getPlatform();</code></pre>
+                </div>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.os.getSystemInfo</span>(): Promise&lt;object&gt;</h4>
+                    <p>Returns detailed hardware specs (CPU cores, Architecture, RAM).</p>
+                    <pre><code class="language-javascript">const info = await graft.os.getSystemInfo();</code></pre>
+                </div>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.os.getPaths</span>(): Promise&lt;object&gt;</h4>
+                    <p>Returns standard system paths like AppData, Desktop, and Temp.</p>
+                    <pre><code class="language-javascript">const paths = await graft.os.getPaths();</code></pre>
+                </div>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.os.execCommand</span>(command: string): Promise&lt;{ output: string, exitCode: number }&gt;</h4>
+                    <p>Executes a shell command and returns its combined stdout/stderr and exit code.</p>
+                    <pre><code class="language-javascript">const { output } = await graft.os.execCommand('node --version');</code></pre>
+                </div>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.os.enableAutoStart</span>(): Promise&lt;void&gt;</h4>
+                    <p>Registers the application to launch automatically when the user logs into the OS.</p>
+                    <pre><code class="language-javascript">await graft.os.enableAutoStart();</code></pre>
+                </div>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.os.disableAutoStart</span>(): Promise&lt;void&gt;</h4>
+                    <p>Unregisters the application from the OS startup list.</p>
+                    <pre><code class="language-javascript">await graft.os.disableAutoStart();</code></pre>
+                </div>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.os.registerProtocol</span>(scheme: string): Promise&lt;void&gt;</h4>
+                    <p>Registers a custom URL scheme (e.g., <code>my-app://</code>) that will open this application when triggered from a browser or other app.</p>
+                    <pre><code class="language-javascript">await graft.os.registerProtocol('graft-demo');</code></pre>
+                    <h4><span class="method-name">graft.os.getSystemInfo</span>(): Promise&lt;object&gt;</h4>
+                    <p>Returns detailed hardware and system specifications.</p>
+                    <pre><code class="language-javascript">const info = await graft.os.getSystemInfo();
+// { architecture: "x64", coreCount: 16, totalMemory: 34359738368, freeMemory: 17179869184 }</code></pre>
+                </div>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.os.getNetworkState</span>(): Promise&lt;object&gt;</h4>
+                    <p>Returns the current network connectivity status and type.</p>
+                    <pre><code class="language-javascript">const net = await graft.os.getNetworkState();
+// { isOnline: true, type: "lan" }</code></pre>
+                </div>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.os.getPowerState</span>(): Promise&lt;object&gt;</h4>
+                    <p>Returns battery status and power management information.</p>
+                    <pre><code class="language-javascript">const power = await graft.os.getPowerState();
+// { isCharging: true, batteryPercent: 100, powerSaver: false }</code></pre>
+                    <h4><span class="method-name">graft.os.getPaths</span>(): Promise&lt;object&gt;</h4>
+                    <p>Returns an object containing standard system and application paths.</p>
+                    <pre><code class="language-javascript">const paths = await graft.os.getPaths();
+// { appData, desktop, documents, temp, app }</code></pre>
+                </div>
+            </div>
+
+            <!-- App API -->
+            <div class="api-section" id="app-api">
+                <h2>🚀 App API <code>graft.app</code></h2>
+                <p>Global application lifecycle and configuration management.</p>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.app.getConfig</span>(): Promise&lt;object&gt;</h4>
+                    <p>Returns the current <code>graft.config.json</code> as a JSON object.</p>
+                    <pre><code class="language-javascript">const config = await graft.app.getConfig();</code></pre>
+                </div>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.app.updateConfig</span>(updates: object): Promise&lt;void&gt;</h4>
+                    <p>Updates the <code>graft.config.json</code> file with the provided values (merges top-level keys).</p>
+                    <pre><code class="language-javascript">await graft.app.updateConfig({ devMode: false });</code></pre>
+                </div>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.app.exit</span>(): void</h4>
+                    <p>Immediately terminates the application.</p>
+                    <pre><code class="language-javascript">graft.app.exit();</code></pre>
+                </div>
+            </div>
+
+            <!-- Window API -->
+            <div class="api-section" id="window-api">
+                <h2>🖼️ Window API <code>graft.window</code></h2>
+                <p>Programmatic control over the application window's state and appearance.</p>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.window.setTitle</span>(title: string): Promise&lt;void&gt;</h4>
+                    <p>Updates the text displayed in the window's title bar.</p>
+                    <pre><code class="language-javascript">await graft.window.setTitle('My Project - Graft');</code></pre>
+                </div>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.window.setSize</span>(width: number, height: number): Promise&lt;void&gt;</h4>
+                    <p>Sets the window's outer width and height.</p>
+                    <pre><code class="language-javascript">await graft.window.setSize(1200, 800);</code></pre>
+                </div>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.window.center</span>(): Promise&lt;void&gt;</h4>
+                    <p>Centers the window on the current display.</p>
+                    <pre><code class="language-javascript">await graft.window.center();</code></pre>
+                </div>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.window.setVibrancy</span>(enabled: boolean, type: string): Promise&lt;void&gt;</h4>
+                    <p>Enables or disables native background effects (e.g., <code>mica</code>, <code>acrylic</code>).</p>
+                    <pre><code class="language-javascript">await graft.window.setVibrancy(true, 'mica');</code></pre>
+                </div>
+            </div>
+
+            <!-- Dialog API -->
+            <div class="api-section" id="dialog-api">
+                <h2>💬 Dialog API <code>graft.dialog</code></h2>
+                <p>Trigger native system dialogs for files, messages, and more.</p>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.dialog.showMessage</span>(options: object): Promise&lt;string&gt;</h4>
+                    <p>Shows a native message box.</p>
+                    <pre><code class="language-javascript">await graft.dialog.showMessage({ title: "Hello", message: "World" });</code></pre>
+                </div>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.dialog.pickColor</span>(): Promise&lt;string | null&gt;</h4>
+                    <p>Opens the native OS color picker and returns a hex string.</p>
+                    <pre><code class="language-javascript">const color = await graft.dialog.pickColor();</code></pre>
+                </div>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.dialog.pickFont</span>(): Promise&lt;object | null&gt;</h4>
+                    <p>Opens the native OS font selection dialog.</p>
+                    <pre><code class="language-javascript">const font = await graft.dialog.pickFont();</code></pre>
+                </div>
+            </div>
+
+            <!-- Storage API -->
+            <div class="api-section" id="storage-api">
+                <h2>💾 Storage API <code>graft.storage</code></h2>
+                <p>Persistent key-value storage for application settings and data.</p>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.storage.set</span>(key: string, value: any): Promise&lt;void&gt;</h4>
+                    <p>Saves a value under the given key.</p>
+                    <pre><code class="language-javascript">await graft.storage.set('theme', 'dark');</code></pre>
+                </div>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.storage.get</span>(key: string): Promise&lt;any&gt;</h4>
+                    <p>Retrieves the value for a given key.</p>
+                    <pre><code class="language-javascript">const theme = await graft.storage.get('theme');</code></pre>
+                </div>
+            </div>
+
+            <!-- Updater API -->
+            <div class="api-section" id="updater-api">
+                <h2>🔄 Auto Updater API <code>graft.updater</code></h2>
+                <p>Manage application updates, including fast binary delta patching.</p>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.updater.check</span>(url: string): Promise&lt;object&gt;</h4>
+                    <p>Checks the provided URL for a new update manifest.</p>
+                    <pre><code class="language-javascript">const update = await graft.updater.check('https://api.my-app.com/update');</code></pre>
+                </div>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.updater.download</span>(url: string): Promise&lt;void&gt;</h4>
+                    <p>Downloads the full update binary to a temporary location.</p>
+                    <pre><code class="language-javascript">await graft.updater.download(update.url);</code></pre>
+                </div>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.updater.apply</span>(): Promise&lt;void&gt;</h4>
+                    <p>Applies a downloaded full update and restarts the application.</p>
+                    <pre><code class="language-javascript">await graft.updater.apply();</code></pre>
+                </div>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.updater.applyDelta</span>(patchUrl: string): Promise&lt;void&gt;</h4>
+                    <p>Downloads and applies a small, chunk-based binary delta patch, significantly saving user bandwidth, before restarting.</p>
+                    <pre><code class="language-javascript">await graft.updater.applyDelta(update.patchUrl);</code></pre>
+                </div>
+            </div>
+
+            <!-- Events API -->
+            <div class="api-section" id="events-api">
+                <h2>⚡ Events API</h2>
+                <p>Listen for native lifecycle and window events.</p>
+
+                <div class="api-method">
+                    <h4><span class="method-name">graft.on</span>(event: string, callback: Function): void</h4>
+                    <p>Registers a listener for a specific native event.</p>
+                    <pre><code class="language-javascript">graft.on('windowResize', (size) => {
+    console.log(`New size: ${size.width}x${size.height}`);
+});</code></pre>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="container">
+            <div class="footer-content">
+                <div class="footer-section">
+                    <a href="index.html" class="nav-logo" style="margin-bottom: 1.5rem;">
+                        <span class="logo-icon">🌿</span>
+                        <span class="logo-text">Graft</span>
+                    </a>
+                    <p>A high-performance desktop framework bridging modern web technologies with native power.</p>
+                </div>
+                <div class="footer-section">
+                    <h4>Resources</h4>
+                    <ul>
+                        <li><a href="index.html#features">Features</a></li>
+                        <li><a href="docs.html">Documentation</a></li>
+                        <li><a href="setup.html">Get Started</a></li>
+                        <li><a href="api.html">API Reference</a></li>
+                    </ul>
+                </div>
+                <div class="footer-section">
+                    <h4>Community</h4>
+                    <ul>
+                        <li><a href="https://github.com/graft-framework/graft" target="_blank">GitHub</a></li>
+                        <li><a href="https://github.com/graft-framework/graft/issues" target="_blank">Issues</a></li>
+                        <li><a href="https://github.com/graft-framework/graft/releases" target="_blank">Releases</a></li>
+                    </ul>
+                </div>
+                <div class="footer-section">
+                    <h4>Legal</h4>
+                    <ul>
+                        <li><a href="#">Privacy Policy</a></li>
+                        <li><a href="#">Terms of Service</a></li>
+                        <li><a href="https://github.com/graft-framework/graft/blob/main/LICENSE" target="_blank">License</a></li>
+                    </ul>
+                </div>
+            </div>
+            <div class="footer-bottom">
+                <p>&copy; 2026 Graft Framework. Built by the community.</p>
+                <p>MIT License</p>
+            </div>
+        </div>
+    </footer>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js"></script>
+    <script src="main.js"></script>
+</body>
+</html>

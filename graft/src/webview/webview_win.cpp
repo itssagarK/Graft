@@ -60,11 +60,12 @@ bool WebViewWin::initialize() {
         wc.hInstance = GetModuleHandleW(nullptr);
         wc.lpszClassName = L"GraftWindow";
         wc.hCursor = LoadCursorW(nullptr, (LPCWSTR)IDC_ARROW);
-        wc.hbrBackground = CreateSolidBrush(RGB(15, 23, 42)); // Match Theme
+        wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1); // STANDARD OPAQUE BACKGROUND
         RegisterClassExW(&wc);
         class_registered = true;
     }
 
+    // Create a Standard, Visible Window immediately to avoid GPU "Waiting"
     window_ = CreateWindowExW(0, L"GraftWindow", helpers::utf8_to_wide(title_).c_str(), WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, width_, height_, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
     if (!window_) return false;
     g_window_map[window_] = this;
@@ -75,8 +76,9 @@ bool WebViewWin::initialize() {
     std::wstring udf_path = std::wstring(local_app_data) + L"\\GraftCache";
     CreateDirectoryW(udf_path.c_str(), NULL);
 
-    auto options = Make<CoreWebView2EnvironmentOptions>();
-    HRESULT hr = CreateCoreWebView2EnvironmentWithOptions(nullptr, udf_path.c_str(), options.Get(),
+    GLOG_INFO("Attempting Standard WebView2 initialization...");
+
+    HRESULT hr = CreateCoreWebView2EnvironmentWithOptions(nullptr, udf_path.c_str(), nullptr,
         Callback<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler>([this](HRESULT result, ICoreWebView2Environment* env) -> HRESULT {
             if (FAILED(result)) { PostMessageW(window_, WM_WEBVIEW_INIT_COMPLETE, 0, result); return result; }
             env_ = env; env_->AddRef();
@@ -87,54 +89,22 @@ bool WebViewWin::initialize() {
                 controller_->get_CoreWebView2(&webview_);
                 if (webview_) webview_->AddRef();
 
+                // Standard, Opaque Renderer
                 RECT bounds; GetClientRect(window_, &bounds);
                 controller_->put_Bounds(bounds);
                 controller_->put_IsVisible(TRUE);
 
-                // HIGH-SIGNAL VFS INTERCEPTION
-                webview_->AddWebResourceRequestedFilter(L"*", COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL);
-                webview_->add_WebResourceRequested(Callback<ICoreWebView2WebResourceRequestedEventHandler>([this](ICoreWebView2* sender, ICoreWebView2WebResourceRequestedEventArgs* args) -> HRESULT {
-                    LPWSTR uri_w;
-                    ICoreWebView2WebResourceRequest* request = nullptr;
-                    args->get_Request(&request);
-                    request->get_Uri(&uri_w);
-                    std::string uri = helpers::wide_to_utf8(uri_w);
-                    CoTaskMemFree(uri_w);
-
-                    if (helpers::starts_with(uri, "graft://")) {
-                        std::string path = uri.substr(8);
-                        if (path == "security" || path == "/security") path = "app/monitor.html";
-                        if (helpers::starts_with(path, "/")) path = path.substr(1);
-
-                        GLOG_INFO("VFS Request: " + path);
-                        std::string content = Resources::instance().read(path);
-                        if (!content.empty()) {
-                            GLOG_INFO("VFS Success: " + path + " (" + std::to_string(content.size()) + " bytes)");
-                            std::string mime = helpers::get_content_type(helpers::get_extension(path));
-                            IStream* stream = SHCreateMemStream(reinterpret_cast<const BYTE*>(content.data()), static_cast<UINT>(content.size()));
-                            ComPtr<ICoreWebView2WebResourceResponse> response;
-                            env_->CreateWebResourceResponse(stream, 200, L"OK", (L"Content-Type: " + helpers::utf8_to_wide(mime)).c_str(), &response);
-                            args->put_Response(response.Get());
-                            stream->Release();
-                        } else {
-                            GLOG_ERROR("VFS 404: " + path);
-                        }
-                    }
-                    return S_OK;
-                }).Get(), nullptr);
-
-                setup_message_handler();
-
-                ShowWindow(window_, SW_SHOWNORMAL);
-                UpdateWindow(window_);
-
+                // Use the Local Server we already proved works in Chrome
                 if (!pending_url_.empty()) {
-                    GLOG_INFO("Navigating to: " + pending_url_);
                     webview_->Navigate(helpers::utf8_to_wide(pending_url_).c_str());
                     pending_url_.clear();
                 } else {
-                    webview_->Navigate(L"about:blank");
+                    webview_->Navigate(L"http://127.0.0.1:9876/index.html");
                 }
+
+                setup_message_handler();
+                ShowWindow(window_, SW_SHOWNORMAL);
+                UpdateWindow(window_);
 
                 PostMessageW(window_, WM_WEBVIEW_INIT_COMPLETE, 1, 0);
                 return S_OK;
@@ -144,12 +114,10 @@ bool WebViewWin::initialize() {
 
     if (FAILED(hr)) return false;
 
+    // WAIT for initialization before returning to main thread
     MSG msg;
     while (GetMessage(&msg, nullptr, 0, 0)) {
-        if (msg.message == WM_WEBVIEW_INIT_COMPLETE) {
-            if (msg.wParam == 0) return false;
-            break;
-        }
+        if (msg.message == WM_WEBVIEW_INIT_COMPLETE) break;
         TranslateMessage(&msg);
         DispatchMessage(&msg);
     }
