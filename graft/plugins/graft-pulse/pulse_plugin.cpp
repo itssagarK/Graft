@@ -55,6 +55,9 @@ public:
                 {"timestamp", GetTickCount64()}
             };
 
+            // LOG METRICS FOR DEBUGGING
+            // ctx_->log_info("Pulse: CPU " + std::to_string(cpu_total) + "%, RAM " + std::to_string(memInfo.dwMemoryLoad) + "%");
+
             return graft::PluginResult::from_value(stats);
         }
 

@@ -138,6 +138,13 @@ bool WebViewWin::initialize() {
 
                 setup_message_handler();
 
+                // --- BRIDGE INITIALIZATION ---
+                // Inject security tokens and config before any navigation
+                for (const auto& script : pending_scripts_) {
+                    webview_->AddScriptToExecuteOnDocumentCreated(helpers::utf8_to_wide(script).c_str(), nullptr);
+                }
+                pending_scripts_.clear();
+
                 // FORCE INITIAL NAVIGATION
                 webview_->Navigate(L"http://graft.app/app/pulse.html");
                 

@@ -97,7 +97,10 @@
 <body>
     <div class="header">
         <div class="logo">🌿 GRAFT_PULSE v1.0</div>
-        <div class="refresh-rate" id="fps-counter">60 Hz</div>
+        <div style="display: flex; gap: 15px; align-items: center;">
+            <div id="bridge-status" style="font-size: 12px; color: #94a3b8;">Bridge: Initializing...</div>
+            <div class="refresh-rate" id="fps-counter">0 Hz</div>
+        </div>
     </div>
 
     <div class="grid">
@@ -169,20 +172,40 @@
         let lastTime = performance.now();
         let frames = 0;
 
+        const status = document.getElementById('bridge-status');
+
         async function tick() {
+            if (!window.__GRAFT_TOKEN__) {
+                status.innerText = 'Bridge: Waiting for Token...';
+                setTimeout(tick, 500);
+                return;
+            }
+
             try {
                 // Call the High-Performance Native Plugin
-                const res = await window.chrome.webview.postMessage(JSON.stringify({
+                window.chrome.webview.postMessage(JSON.stringify({
                     id: Date.now(),
                     method: 'pulse.getRealtimeMetrics',
                     args: '{}',
                     token: window.__GRAFT_TOKEN__
                 }));
-            } catch(e) {}
+            } catch(e) {
+                status.innerText = 'Bridge: Error';
+                status.style.color = '#ff4444';
+            }
         }
 
         window.__GRAFT_IPC_RESPONSE__ = (res) => {
-            if (!res.ok) return;
+            if (!res.ok) {
+                console.error('IPC Error:', res.error);
+                status.innerText = 'Bridge: Rejected';
+                status.style.color = '#ff4444';
+                return;
+            }
+
+            status.innerText = 'Bridge: Connected';
+            status.style.color = '#00ff88';
+
             const stats = JSON.parse(res.result);
             
             // Update UI
