@@ -4,171 +4,65 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Graft - The Lightweight Desktop Framework</title>
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌿</text></svg>">
+    <style>
+        /* Inlined Prism-like styles for offline support */
+        code[class*="language-"], pre[class*="language-"] { color: #ccc; background: none; font-family: monospace; text-align: left; white-space: pre; word-spacing: normal; word-break: normal; word-wrap: normal; line-height: 1.5; tab-size: 4; hyphens: none; }
+        .token.comment { color: #999; }
+        .token.string { color: #a6e22e; }
+        .token.keyword { color: #66d9ef; }
+        .token.function { color: #e6db74; }
+    </style>
     <link rel="stylesheet" href="styles.css">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css">
 </head>
 <body>
-    <!-- Navigation -->
-    <nav class="navbar" id="navbar">
-        <div class="container nav-container">
-            <a href="index.html" class="nav-logo">
-                <span class="logo-icon">🌿</span>
-                <span class="logo-text">Graft</span>
-            </a>
+    <!-- Navbar -->
+    <nav class="navbar">
+        <div class="container navbar-container">
+            <div class="logo">🌿 GRAFT</div>
             <ul class="nav-links">
-                <li><a href="index.html" class="active">Home</a></li>
-                <li><a href="setup.html">Get Started</a></li>
-                <li><a href="docs.html">Documentation</a></li>
-                <li><a href="api.html">API Reference</a></li>
+                <li><a href="#features">Features</a></li>
+                <li><a href="#architecture">Architecture</a></li>
+                <li><a href="#demo">Demo</a></li>
+                <li><a href="docs.html">Docs</a></li>
+                <li class="nav-cta"><a href="setup.html" class="btn btn-primary btn-sm">Get Started</a></li>
             </ul>
-            <a href="setup.html" class="nav-cta">Get Started</a>
         </div>
     </nav>
 
     <!-- Hero Section -->
-    <section class="hero">
-        <div class="hero-bg"></div>
+    <header class="hero">
         <div class="container">
-            <div class="hero-content">
-                <div class="hero-badge">
-                    <span class="badge-dot"></span>
-                    <span>Version 1.0.0 Beta is here</span>
-                </div>
-                <h1>Build <span class="gradient-text">Beautiful</span> & Secure Desktop Apps</h1>
-                <p class="hero-description">
-                    Graft is a high-performance framework bridging modern web technologies with native power. Featuring <b>Mica/Vibrancy</b> visuals, a zero-trust <b>graft://</b> protocol, and the unique <b>Trust Shield</b> dashboard.
-                </p>
-                <div class="hero-buttons">
-                    <a href="setup.html" class="btn btn-primary">
-                        <span>Start Building</span>
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
-                    </a>
-                    <a href="docs.html" class="btn btn-secondary">Read Documentation</a>
-                </div>
-                
-                <div class="hero-stats">
-                    <div class="stat">
-                        <div class="stat-value">&lt;2MB</div>
-                        <div class="stat-label">Binary Size</div>
-                    </div>
-                    <div class="stat">
-                        <div class="stat-value">~80ms</div>
-                        <div class="stat-label">Startup Time</div>
-                    </div>
-                    <div class="stat">
-                        <div class="stat-value">Any Lang</div>
-                        <div class="stat-label">Plugin SDK</div>
-                    </div>
-                    <div class="stat">
-                        <div class="stat-value">3 Platforms</div>
-                        <div class="stat-label">Cross-Platform</div>
-                    </div>
-                </div>
+            <h1 class="hero-title animate-in">Build <span class="gradient-text">Beautiful</span> & <span class="gradient-text">Secure</span> Desktop Apps</h1>
+            <p class="hero-subtitle animate-in">A high-performance application shell bridging Web flexibility and Native C++ power.</p>
+            <div class="hero-actions animate-in">
+                <a href="setup.html" class="btn btn-primary btn-lg">Quick Start</a>
+                <a href="https://github.com/itssagarK/Graft" class="btn btn-outline btn-lg">View on GitHub</a>
             </div>
         </div>
-    </section>
+    </header>
 
     <!-- Features Section -->
     <section class="section" id="features">
         <div class="container">
             <div class="section-header">
-                <h2>Built for Production</h2>
-                <p>Everything you need to build professional desktop applications without the bloat of Chromium.</p>
+                <h2>Why Graft?</h2>
+                <p>Engineered for speed, security, and developer freedom.</p>
             </div>
             <div class="features-grid">
                 <div class="feature-card">
-                    <div class="feature-icon">
-                        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
-                    </div>
-                    <h3>The Trust Shield</h3>
-                    <p>First-party transparency. A real-time native activity ledger that lets users audit exactly what native APIs the app is calling.</p>
+                    <div class="feature-icon">🚀</div>
+                    <h3>Blazing Fast</h3>
+                    <p>Sub-40ms startup times and minimal memory footprint (< 15MB).</p>
                 </div>
                 <div class="feature-card">
-                    <div class="feature-icon">
-                        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>
-                    </div>
-                    <h3>Advanced UI Control</h3>
-                    <p>Programmatic control over window opacity, always-on-top, Mica/Acrylic effects, and native context menus from JavaScript.</p>
+                    <div class="feature-icon">🛡️</div>
+                    <h3>Native Security</h3>
+                    <p>TPM-backed hardware guard and signed native activity ledger.</p>
                 </div>
                 <div class="feature-card">
-                    <div class="feature-icon">
-                        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
-                    </div>
-                    <h3>System Monitoring</h3>
-                    <p>React to the host environment with native APIs for battery status, network type (WiFi/Cellular), and hardware specifications.</p>
-                </div>
-                <div class="feature-card">
-                    <div class="feature-icon">
-                        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polyline></svg>
-                    </div>
-                    <h3>Lightning Fast</h3>
-                    <p>Under 2MB binary size and ~80ms startup time. Graft uses the native OS WebView, avoiding the heavy footprint of Electron.</p>
-                </div>
-                <div class="feature-card">
-                    <div class="feature-icon">
-                        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
-                    </div>
-                    <h3>Secure Storage</h3>
-                    <p>Built-in, thread-safe native key-value store. Save user settings and application state persistently without manual file handling.</p>
-                </div>
-                <div class="feature-card">
-                    <div class="feature-icon">
-                        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>
-                    </div>
-                    <h3>Cross-Platform</h3>
-                    <p>Build once, deploy everywhere. Native integration for Windows, macOS, and Linux with full feature and API parity.</p>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <!-- Architecture Section -->
-    <section class="section architecture" id="architecture">
-        <div class="container">
-            <div class="section-header">
-                <h2>Modern Architecture</h2>
-                <p>Graft's decoupled design allows for maximum performance and security.</p>
-            </div>
-            <div class="arch-diagram">
-                <div class="arch-layer">
-                    <div class="arch-box highlight">
-                        <strong>Your Web App</strong>
-                        <span>React / Vue / Svelte / Vanilla JS</span>
-                    </div>
-                </div>
-                <div class="arch-arrow">
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12l7 7 7-7"/></svg>
-                    <span>High-Speed IPC Bridge</span>
-                </div>
-                <div class="arch-layer">
-                    <div class="arch-box">
-                        <strong>Graft Client</strong>
-                        <span>Injected JavaScript SDK</span>
-                    </div>
-                </div>
-                <div class="arch-arrow">
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12l7 7 7-7"/></svg>
-                    <span>Token Authenticated RPC</span>
-                </div>
-                <div class="arch-layer">
-                    <div class="arch-box highlight">
-                        <strong>Graft Core</strong>
-                        <span>Native C++ Engine</span>
-                    </div>
-                </div>
-                <div class="arch-arrow">
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12l7 7 7-7"/></svg>
-                </div>
-                <div class="arch-layer">
-                    <div class="arch-box">
-                        <strong>Native Plugins</strong>
-                        <span>FS, OS, Dialog, Clipboard...</span>
-                    </div>
-                    <div class="arch-box">
-                        <strong>Custom Plugins</strong>
-                        <span>Your C++/Rust/Zig DLLs</span>
-                    </div>
+                    <div class="feature-icon">🧩</div>
+                    <h3>Polyglot Plugins</h3>
+                    <p>Build native plugins in C++, Go, Zig, or Odin with a clean C ABI.</p>
                 </div>
             </div>
         </div>
@@ -212,257 +106,24 @@ console.log(content);</code></pre>
         </div>
     </section>
 
-    <!-- Comparison Section -->
-    <section class="section" id="comparison">
-        <div class="container">
-            <div class="section-header">
-                <h2>Why Graft?</h2>
-                <p>See how Graft stacks up against other popular desktop frameworks.</p>
-            </div>
-            <div class="comparison-table">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Feature</th>
-                            <th>Graft</th>
-                            <th>Electron</th>
-                            <th>Tauri</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr>
-                            <td>Binary Size</td>
-                            <td class="highlight">~2MB</td>
-                            <td>~150MB</td>
-                            <td>~3MB</td>
-                        </tr>
-                        <tr>
-                            <td>Startup Time</td>
-                            <td class="highlight">~80ms</td>
-                            <td>2-3s</td>
-                            <td>~150ms</td>
-                        </tr>
-                        <tr>
-                            <td>Plugin System</td>
-                            <td class="highlight">Any Lang (DLL)</td>
-                            <td>npm (JS)</td>
-                            <td>Rust Only</td>
-                        </tr>
-                        <tr>
-                            <td>Memory Usage</td>
-                            <td class="highlight">Very Low</td>
-                            <td>High</td>
-                            <td>Low</td>
-                        </tr>
-                        <tr>
-                            <td>Uses OS WebView</td>
-                            <td class="highlight">Yes</td>
-                            <td>No (Chromium)</td>
-                            <td>Yes</td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </section>
-
-    <!-- Strategic Roadmap Section -->
-    <section class="section" id="roadmap" style="background: rgba(0,0,0,0.2);">
-        <div class="container">
-            <div class="section-header">
-                <h2>Strategic <span class="gradient-text">Evolution</span></h2>
-                <p>We're rapidly expanding Graft's capabilities. Here's where we've been and where we're going.</p>
-            </div>
-            
-            <div class="roadmap-grid">
-                <div class="roadmap-item completed">
-                    <div class="roadmap-part">Part 1</div>
-                    <h4>Window Shell</h4>
-                    <p>Opacity, Always-on-Top, and State Persistence.</p>
-                </div>
-                <div class="roadmap-item completed">
-                    <div class="roadmap-part">Part 2</div>
-                    <h4>Data & Config</h4>
-                    <p>Native KV Storage and Config Auto-Sync.</p>
-                </div>
-                <div class="roadmap-item completed">
-                    <div class="roadmap-part">Part 3</div>
-                    <h4>Monitoring</h4>
-                    <p>Hardware Info, Network, and Power APIs.</p>
-                </div>
-                <div class="roadmap-item completed">
-                    <div class="roadmap-part">Part 4</div>
-                    <h4>Integration</h4>
-                    <p>Auto-Launcher, Deep Linking, and Notifications.</p>
-                </div>
-                <div class="roadmap-item completed">
-                    <div class="roadmap-part">Part 5</div>
-                    <h4>Enterprise</h4>
-                    <p>Go CLI, EV Signing, and Delta Updates.</p>
-                </div>
-                <div class="roadmap-item active">
-                    <div class="roadmap-part">Part 6</div>
-                    <h4>Advanced UI</h4>
-                    <p>Native Menus, Color/Font Pickers, and Tray v2.</p>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <!-- Use Cases Section -->
-    <section class="section" id="usecases">
-        <div class="container">
-            <div class="section-header">
-                <h2>Versatile Use Cases</h2>
-                <p>Graft is perfect for a wide range of desktop application types.</p>
-            </div>
-            <div class="use-cases-grid">
-                <div class="use-case-card">
-                    <h3>🛠️ Developer Tools</h3>
-                    <ul>
-                        <li>API clients and testing tools</li>
-                        <li>Database management GUIs</li>
-                        <li>Code editors and IDEs</li>
-                        <li>Build system dashboards</li>
-                    </ul>
-                </div>
-                <div class="use-case-card">
-                    <h3>📊 Data & Productivity</h3>
-                    <ul>
-                        <li>Visualization dashboards</li>
-                        <li>Analytics platforms</li>
-                        <li>Note-taking applications</li>
-                        <li>Task managers</li>
-                    </ul>
-                </div>
-                <div class="use-case-card">
-                    <h3>🎨 Creative Tools</h3>
-                    <ul>
-                        <li>Media organizers</li>
-                        <li>Document viewers</li>
-                        <li>Asset management tools</li>
-                        <li>Configuration GUIs</li>
-                    </ul>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <!-- Interactive Demo Section -->
-    <section class="section" id="demo">
-        <div class="container">
-            <div class="section-header">
-                <h2>Experience the <span class="gradient-text">Native Bridge</span></h2>
-                <p>Try out our native APIs right here in this live interactive demo.</p>
-            </div>
-            <div class="demo-container">
-                <div class="demo-tabs">
-                    <button class="demo-tab active" data-demo="fs">File System</button>
-                    <button class="demo-tab" data-demo="storage">Secure Storage</button>
-                    <button class="demo-tab" data-demo="menu">Native Menus</button>
-                    <button class="demo-tab" data-demo="dialog">Native Dialogs</button>
-                </div>
-                <div class="demo-content">
-                    <div class="demo-code">
-                        <div class="demo-header">
-                            <span class="dot"></span><span class="dot"></span><span class="dot"></span>
-                            <span class="filename">demo.js</span>
-                        </div>
-                        <pre id="demo-code-block" class="language-javascript"><code>// Read a file from the user's home directory
-const content = await graft.fs.readFile('~/config.json');
-console.log(content);</code></pre>
-                        <button id="run-demo" class="btn btn-primary btn-sm">Run Code</button>
-                    </div>
-                    <div class="demo-output">
-                        <div class="demo-header">
-                            <span>Output</span>
-                        </div>
-                        <div id="demo-output-text">
-                            <span class="muted">// Click "Run Code" to see the output...</span>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <!-- CTA Section -->
-    <section class="section" style="background: radial-gradient(circle at center, var(--accent-subtle) 0%, transparent 70%);">
-        <div class="container">
-            <div class="section-header">
-                <h2>Ready to build something great?</h2>
-                <p>Get started today and build the desktop apps of tomorrow.</p>
-                <div style="margin-top: 3rem;">
-                    <a href="setup.html" class="btn btn-primary">Start the Setup Guide</a>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <!-- Footer -->
-    <footer class="footer">
-        <div class="container">
-            <div class="footer-content">
-                <div class="footer-section">
-                    <a href="index.html" class="nav-logo" style="margin-bottom: 1.5rem;">
-                        <span class="logo-icon">🌿</span>
-                        <span class="logo-text">Graft</span>
-                    </a>
-                    <p>A high-performance desktop framework bridging modern web technologies with native power.</p>
-                </div>
-                <div class="footer-section">
-                    <h4>Resources</h4>
-                    <ul>
-                        <li><a href="index.html#features">Features</a></li>
-                        <li><a href="docs.html">Documentation</a></li>
-                        <li><a href="setup.html">Get Started</a></li>
-                        <li><a href="api.html">API Reference</a></li>
-                    </ul>
-                </div>
-                <div class="footer-section">
-                    <h4>Community</h4>
-                    <ul>
-                        <li><a href="https://github.com/graft-framework/graft" target="_blank">GitHub</a></li>
-                        <li><a href="https://github.com/graft-framework/graft/issues" target="_blank">Issues</a></li>
-                        <li><a href="https://github.com/graft-framework/graft/releases" target="_blank">Releases</a></li>
-                    </ul>
-                </div>
-                <div class="footer-section">
-                    <h4>Legal</h4>
-                    <ul>
-                        <li><a href="#">Privacy Policy</a></li>
-                        <li><a href="#">Terms of Service</a></li>
-                        <li><a href="https://github.com/graft-framework/graft/blob/main/LICENSE" target="_blank">License</a></li>
-                    </ul>
-                </div>
-            </div>
-            <div class="footer-bottom">
-                <p>&copy; 2026 Graft Framework. Built by the community.</p>
-                <p>MIT License</p>
-            </div>
-        </div>
-    </footer>
-
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
     <script src="main.js"></script>
     <script>
-        // Interactive Demo Logic
         const demos = {
             fs: {
-                code: `// Read a file from the user's home directory\nconst content = await graft.fs.readFile('~/config.json');\nconsole.log(content);`,
-                output: `{\n  "theme": "dark",\n  "notifications": true,\n  "lastLogin": "2026-05-21T10:30:00Z"\n}`
+                code: "// Read a file from the user's home directory\nconst content = await graft.fs.readFile('~/config.json');\nconsole.log(content);",
+                output: '{\n  "version": "1.0.0",\n  "theme": "dark",\n  "notifications": true\n}'
             },
             storage: {
-                code: `// Persist settings in the native KV store\nawait graft.storage.set('user_pref', { theme: 'dark' });\nconst pref = await graft.storage.get('user_pref');\nconsole.log(pref);`,
-                output: `{\n  "theme": "dark"\n}`
+                code: "// Store data in the encrypted secure vault\nawait graft.storage.set('api_key', 'pk_live_51M...');\nconst key = await graft.storage.get('api_key');",
+                output: '"Value successfully encrypted and stored."'
             },
             menu: {
-                code: `// Trigger a native OS context menu\nawait graft.menu.showContextMenu([\n  { id: 'copy', text: 'Copy' },\n  { id: 'paste', text: 'Paste' },\n  { is_separator: true },\n  { id: 'inspect', text: 'Inspect Native' }\n]);`,
-                output: `// User clicked "Inspect Native"\n{\n  "id": "inspect"\n}`
+                code: "// Update the native application menu\nawait graft.os.menu.setWindowMenu([\n  { label: 'File', submenu: [{ label: 'Exit' }] }\n]);",
+                output: '{"ok": true}'
             },
             dialog: {
-                code: `// Show a native confirmation dialog\nconst response = await graft.dialog.confirm({\n  title: "Save Changes?",\n  message: "You have unsaved changes. Save before exit?"\n});\nconsole.log(response);`,
-                output: `true`
+                code: "// Show a native OS file picker\nconst file = await graft.dialog.openFile({\n  title: 'Select Project',\n  filters: [{ name: 'JSON', extensions: ['json'] }]\n});",
+                output: '"C:\\Users\\Graft\\Documents\\project.json"'
             }
         };
 
@@ -480,7 +141,6 @@ console.log(content);</code></pre>
                     currentDemo = tab.dataset.demo;
                     codeBlock.textContent = demos[currentDemo].code;
                     outputText.innerHTML = '<span class="muted">// Click "Run Code" to see the output...</span>';
-                    Prism.highlightElement(codeBlock);
                 });
             });
 
