@@ -89,14 +89,8 @@ bool WebViewWin::initialize() {
                 controller_->get_CoreWebView2(&webview_);
                 if (webview_) webview_->AddRef();
 
-                controller_->put_IsVisible(TRUE);
                 RECT bounds; GetClientRect(window_, &bounds);
                 controller_->put_Bounds(bounds);
-
-                // --- REDIRECT CONSOLE TO TERMINAL ---
-                webview_->add_WebResourceResponseReceived(Callback<ICoreWebView2WebResourceResponseReceivedEventHandler>([](ICoreWebView2* sender, ICoreWebView2WebResourceResponseReceivedEventArgs* args) -> HRESULT {
-                    return S_OK;
-                }).Get(), nullptr);
 
                 // --- SELF-HEALING VFS INTERCEPTOR ---
                 webview_->AddWebResourceRequestedFilter(L"*", COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL);
