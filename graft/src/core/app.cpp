@@ -33,6 +33,7 @@
 
 #ifdef _WIN32
 #include <psapi.h>
+#include <tlhelp32.h>
 #endif
 
 namespace graft {
@@ -780,7 +781,7 @@ void App::setup_handlers() {
         // Get thread count for current process
         DWORD thread_count = 0;
         HANDLE hSnapshot = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
-        if (hSnapshot != INVALID_HANDLE_HANDLE) {
+        if (hSnapshot != INVALID_HANDLE_VALUE) {
             THREADENTRY32 te;
             te.dwSize = sizeof(te);
             if (Thread32First(hSnapshot, &te)) {

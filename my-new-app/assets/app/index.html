@@ -152,11 +152,26 @@
 
             // 2. SYSTEM INFO FUNCTION
             document.getElementById('info-btn').onclick = async () => {
-                const info = await callNative('app.getSystemResources');
-                await callNative('dialog.showMessage', {
-                    title: 'Native Performance',
-                    message: `RAM Usage: ${(info.memory.workingSet / 1024 / 1024).toFixed(1)} MB\nNative Threads: ${info.threads}`
-                });
+                const status = document.getElementById('status');
+                try {
+                    status.innerText = 'Bridge: Fetching System Info...';
+                    const info = await callNative('app.getSystemResources');
+                    console.log("System Info received:", info);
+                    
+                    status.innerText = 'Bridge: Connected';
+                    await callNative('dialog.showMessage', {
+                        title: 'Native Performance',
+                        message: `RAM Usage: ${(info.memory.workingSet / 1024 / 1024).toFixed(1)} MB\nNative Threads: ${info.threads}`
+                    });
+                } catch (e) {
+                    console.error("System Info error:", e);
+                    status.innerText = 'Bridge Error: ' + e;
+                    status.style.color = '#ff4444';
+                    await callNative('dialog.showMessage', {
+                        title: 'Bridge Error',
+                        message: 'Failed to fetch system info: ' + e
+                    });
+                }
             };
         }
         init();
