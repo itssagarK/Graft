@@ -61,7 +61,18 @@ std::string Router::handle_request(const std::string& json_request, const std::s
         }
 
         std::string result = route(target_window_id, req.method, req.args);
-        Response resp{req.id, true, result, ""};
+        
+        // Detect if the result itself is an error JSON
+        bool ok = true;
+        try {
+            auto j_res = nlohmann::json::parse(result);
+            if (j_res.is_object() && j_res.contains("error")) {
+                ok = false;
+                result = j_res["error"].get<std::string>();
+            }
+        } catch(...) {}
+
+        Response resp{req.id, ok, result, ""};
         std::string json_resp = resp.to_json();
         stats_.total_bytes_sent += json_resp.size();
         return json_resp;

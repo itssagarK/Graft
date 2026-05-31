@@ -147,6 +147,8 @@ private:
             // On Windows, drive letters might be different case
             std::string s_root = app_root.string();
             std::string s_path = p.string();
+
+            // ctx_->log_info("Checking safety: " + s_path + " against " + s_root);
             
             // Basic case-insensitive root check
             auto to_lower = [](std::string s) {
