@@ -144,13 +144,25 @@ private:
             std::filesystem::path app_root = std::filesystem::weakly_canonical(app_path);
             std::filesystem::path p = std::filesystem::weakly_canonical(path);
             
+            // On Windows, drive letters might be different case
             std::string s_root = app_root.string();
             std::string s_path = p.string();
             
-            if (s_path.size() < s_root.size()) return false;
-            if (s_path.substr(0, s_root.size()) != s_root) return false;
+            // Basic case-insensitive root check
+            auto to_lower = [](std::string s) {
+                std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c){ return std::tolower(c); });
+                return s;
+            };
+
+            std::string low_root = to_lower(s_root);
+            std::string low_path = to_lower(s_path);
+
+            if (low_path.find(low_root) == 0) {
+                return true;
+            }
             
-            return true;
+            ctx_->log_error("Security Denied: Path " + s_path + " is outside of app root " + s_root);
+            return false;
         } catch (...) {
             return false;
         }

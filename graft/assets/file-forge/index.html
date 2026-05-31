@@ -137,16 +137,35 @@
 
     <script>
         let currentPath = '.';
+        const pendingRequests = new Map();
+
+        // Global Response Handler (Un unbreakable pattern)
+        window.__GRAFT_IPC_RESPONSE__ = (res) => {
+            if (pendingRequests.has(res.id)) {
+                const { resolve, reject } = pendingRequests.get(res.id);
+                pendingRequests.delete(res.id);
+                if (res.ok) {
+                    try {
+                        resolve(JSON.parse(res.result));
+                    } catch(e) {
+                        resolve(res.result);
+                    }
+                } else {
+                    reject(res.error);
+                }
+            }
+        };
 
         async function callNative(method, args = {}) {
             return new Promise((resolve, reject) => {
-                const id = Date.now();
-                window.__GRAFT_IPC_RESPONSE__ = (res) => {
-                    if (res.id === id) {
-                        if (res.ok) resolve(JSON.parse(res.result));
-                        else reject(res.error);
-                    }
-                };
+                const id = Math.floor(Math.random() * 1000000);
+                pendingRequests.set(id, { resolve, reject });
+                
+                if (!window.chrome || !window.chrome.webview) {
+                    reject("WebView2 not ready");
+                    return;
+                }
+
                 window.chrome.webview.postMessage(JSON.stringify({
                     id, method, args: JSON.stringify(args), token: window.__GRAFT_TOKEN__
                 }));
@@ -155,20 +174,28 @@
 
         async function loadDir(path) {
             const status = document.getElementById('bridge-status');
+            const container = document.getElementById('file-container');
+            
             try {
                 if (!window.__GRAFT_TOKEN__) {
+                    status.innerText = 'Bridge: Waiting...';
                     setTimeout(() => loadDir(path), 500);
                     return;
                 }
 
-                status.innerText = 'Bridge: Loading...';
+                status.innerText = 'Bridge: Fetching...';
                 const data = await callNative('fs.readDir', { path });
                 
                 status.innerText = 'Bridge: Connected';
-                const container = document.getElementById('file-container');
+                status.style.color = '#00ff88';
                 container.innerHTML = '';
                 
                 document.getElementById('current-path').innerText = path;
+
+                if (!data.entries || data.entries.length === 0) {
+                    container.innerHTML = '<div class="muted" style="padding:20px;">No files found or access denied.</div>';
+                    return;
+                }
 
                 data.entries.sort((a, b) => b.isDirectory - a.isDirectory).forEach(item => {
                     const div = document.createElement('div');
@@ -180,18 +207,23 @@
                         <div class="file-icon">${icon}</div>
                         <div class="file-name">${item.name}</div>
                         <div class="file-size">${size}</div>
-                        <div class="file-date">Just now</div>
+                        <div class="file-date">Native FS</div>
                     `;
                     
                     if (item.isDirectory) {
-                        div.onclick = () => loadDir(path + '/' + item.name);
+                        div.onclick = () => {
+                            const newPath = path === '.' ? item.name : path + '/' + item.name;
+                            currentPath = newPath;
+                            loadDir(newPath);
+                        };
                     }
                     container.appendChild(div);
                 });
             } catch(e) {
-                console.error(e);
-                status.innerText = 'Bridge: Error';
+                console.error('Forge Error:', e);
+                status.innerText = 'Bridge: ' + e;
                 status.style.color = '#ff4444';
+                container.innerHTML = `<div style="color:#ff4444; padding:20px;">Error reading directory: ${e}</div>`;
             }
         }
 
