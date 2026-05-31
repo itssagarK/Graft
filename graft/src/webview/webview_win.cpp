@@ -18,6 +18,8 @@ using namespace Microsoft::WRL;
 
 namespace graft {
 
+#define WM_WEBVIEW_INIT_COMPLETE (WM_APP + 1)
+
 static std::unordered_map<HWND, WebViewWin*> g_window_map;
 
 LRESULT CALLBACK WebViewWin::wnd_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
@@ -74,12 +76,12 @@ bool WebViewWin::initialize() {
         wc.hInstance = GetModuleHandleW(nullptr);
         wc.lpszClassName = L"GraftWindow";
         wc.hCursor = LoadCursorW(nullptr, (LPCWSTR)IDC_ARROW);
-        wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1); // Standard window background
+        wc.hbrBackground = CreateSolidBrush(RGB(15, 23, 42)); // Match futuristic theme
         RegisterClassExW(&wc);
         class_registered = true;
     }
 
-    // Create Window (Hidden initially)
+    // Create Window
     window_ = CreateWindowExW(
         0, L"GraftWindow", helpers::utf8_to_wide(title_).c_str(),
         WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT,
@@ -96,28 +98,35 @@ bool WebViewWin::initialize() {
     std::wstring udf_path = std::wstring(local_app_data) + L"\\GraftCache";
     CreateDirectoryW(udf_path.c_str(), NULL);
 
-    // NEUTRALINO PATTERN: Explicit options and background initialization
+    GLOG_INFO("Attempting WebView2 Environment creation...");
+
     auto options = Make<CoreWebView2EnvironmentOptions>();
     
     HRESULT hr = CreateCoreWebView2EnvironmentWithOptions(nullptr, udf_path.c_str(), options.Get(),
         Callback<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler>([this](HRESULT result, ICoreWebView2Environment* env) -> HRESULT {
-            if (FAILED(result)) return result;
+            if (FAILED(result)) {
+                PostMessageW(window_, WM_WEBVIEW_INIT_COMPLETE, 0, result);
+                return result;
+            }
             env_ = env; env_->AddRef();
 
             env->CreateCoreWebView2Controller(window_, Callback<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler>([this](HRESULT result, ICoreWebView2Controller* controller) -> HRESULT {
-                if (FAILED(result)) return result;
+                if (FAILED(result)) {
+                    PostMessageW(window_, WM_WEBVIEW_INIT_COMPLETE, 0, result);
+                    return result;
+                }
                 controller_ = controller;
                 controller_->AddRef();
                 controller_->get_CoreWebView2(&webview_);
                 if (webview_) webview_->AddRef();
 
-                // 1. SET SIZE IMMEDIATELY (Prevent 0x0 Rendering)
+                // 1. SET SIZE
                 RECT bounds;
                 GetClientRect(window_, &bounds);
                 controller_->put_Bounds(bounds);
                 controller_->put_IsVisible(TRUE);
 
-                // 2. SETUP PROTOCOLS
+                // 2. RESTORE VFS HANDSHAKE
                 webview_->AddWebResourceRequestedFilter(L"*", COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL);
                 webview_->add_WebResourceRequested(Callback<ICoreWebView2WebResourceRequestedEventHandler>([this](ICoreWebView2* sender, ICoreWebView2WebResourceRequestedEventArgs* args) -> HRESULT {
                     LPWSTR uri_w;
@@ -159,12 +168,26 @@ bool WebViewWin::initialize() {
                     webview_->Navigate(L"about:blank");
                 }
 
+                PostMessageW(window_, WM_WEBVIEW_INIT_COMPLETE, 1, 0);
                 return S_OK;
             }).Get());
             return S_OK;
         }).Get());
 
-    return SUCCEEDED(hr);
+    if (FAILED(hr)) return false;
+
+    // Wait for init
+    MSG msg;
+    while (GetMessage(&msg, nullptr, 0, 0)) {
+        if (msg.message == WM_WEBVIEW_INIT_COMPLETE) {
+            if (msg.wParam == 0) return false;
+            break;
+        }
+        TranslateMessage(&msg);
+        DispatchMessage(&msg);
+    }
+
+    return true;
 }
 
 void WebViewWin::navigate(const std::string& url) {
