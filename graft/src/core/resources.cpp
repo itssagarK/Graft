@@ -38,11 +38,23 @@ std::string Resources::read(const std::string& relative_path) const {
         return "";
     }
 
-    // 1. Try Local File System FIRST (for Developer Experience)
-    std::string full_path = helpers::join_path(app_path_, normalized);
-    if (helpers::is_path_within(full_path, app_path_)) {
-        std::string disk_content = read_from_disk(full_path);
-        if (!disk_content.empty()) return disk_content;
+    // 1. SMART DISK LOOKUP (Order: Raw -> assets/ -> app/)
+    std::vector<std::string> disk_tries = {
+        normalized,
+        "assets/" + normalized,
+        "app/" + normalized,
+        "assets/app/" + normalized
+    };
+
+    for (const auto& try_path : disk_tries) {
+        std::string full_path = helpers::join_path(app_path_, try_path);
+        if (helpers::is_path_within(full_path, app_path_)) {
+            std::string disk_content = read_from_disk(full_path);
+            if (!disk_content.empty()) {
+                // GLOG_INFO("VFS Success (Disk): " + try_path);
+                return disk_content;
+            }
+        }
     }
 
     // 2. Try RAW VFS lookup as fallback
@@ -59,7 +71,7 @@ std::string Resources::read(const std::string& relative_path) const {
         if (!content.empty()) return content;
     }
 
-    GLOG_WARN("Resource not found: " + normalized + " (Full path: " + full_path + ")");
+    GLOG_WARN("Resource not found: " + normalized);
     return "";
 }
 
