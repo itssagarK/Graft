@@ -208,7 +208,14 @@ class Graft extends EventEmitter {
       getArch: () => this.request('os.getArch', {}),
       getHomeDir: () => this.request('os.getHomeDir', {}),
       getTempDir: () => this.request('os.getTempDir', {}),
-      getHostname: () => this.request('os.getHostname', {})
+      getHostname: () => this.request('os.getHostname', {}),
+      getPaths: () => this.request('os.getPaths', {}),
+      getSystemInfo: () => this.request('os.getSystemInfo', {}),
+      getPowerStatus: () => this.request('os.getPowerStatus', {}),
+      showNotification: (title: string, message: string) => this.request('os.showNotification', { title, message }),
+      openPath: (path: string) => this.request('os.openPath', { path }),
+      showItemInFolder: (path: string) => this.request('os.showItemInFolder', { path }),
+      registerShortcut: (id: number, modifiers: number, vk: number) => this.request('os.registerShortcut', { id, modifiers, vk })
     };
   }
 
@@ -228,6 +235,10 @@ class Graft extends EventEmitter {
       maximize: () => this.request('window.maximize', {}),
       unmaximize: () => this.request('window.unmaximize', {}),
       close: () => this.request('window.close', {}),
+      show: () => this.request('window.show', {}),
+      hide: () => this.request('window.hide', {}),
+      focus: () => this.request('window.focus', {}),
+      center: () => this.request('window.center', {}),
       setSize: (width: number, height: number) =>
         this.request('window.setSize', { width, height }),
       getSize: () => this.request('window.getSize', {}),
@@ -238,11 +249,27 @@ class Graft extends EventEmitter {
         this.request('window.setFullscreen', { fullscreen }),
       isFullscreen: () => this.request('window.isFullscreen', {}),
       setAlwaysOnTop: (onTop: boolean) =>
-        this.request('window.setAlwaysOnTop', { onTop }),
+        this.request('window.setAlwaysOnTop', { alwaysOnTop: onTop, onTop }),
+      setOpacity: (opacity: number) => this.request('window.setOpacity', { opacity }),
+      setVibrancy: (enabled: boolean, type?: string) => this.request('window.setVibrancy', { enabled, type }),
+      setResizable: (resizable: boolean) => this.request('window.setResizable', { resizable }),
+      isMaximized: () => this.request('window.isMaximized', {}),
+      isMinimized: () => this.request('window.isMinimized', {}),
+      isVisible: () => this.request('window.isVisible', {}),
       setDragRegions: (regions: { x: number; y: number; width: number; height: number }[]) =>
         this.request('window.setDragRegions', regions)
-      };
-      }
+    };
+  }
+
+  // Storage API
+  get storage() {
+    return {
+      set: (key: string, value: any, encrypt: boolean = false) => this.request('storage.set', { key, value, encrypt }),
+      get: (key: string) => this.request('storage.get', { key }),
+      delete: (key: string) => this.request('storage.delete', { key }),
+      clear: () => this.request('storage.clear', {})
+    };
+  }
   // App API
   get app() {
     return {
@@ -287,7 +314,9 @@ class Graft extends EventEmitter {
         type?: 'info' | 'warning' | 'error' | 'question';
       }) => this.request('dialog.showMessage', options),
       showConfirm: (message: string, type?: 'info' | 'warning' | 'error' | 'question') =>
-        this.request('dialog.showConfirm', { message, type })
+        this.request('dialog.showConfirm', { message, type }),
+      pickColor: () => this.request('dialog.pickColor', {}),
+      pickFont: () => this.request('dialog.pickFont', {})
     };
   }
 

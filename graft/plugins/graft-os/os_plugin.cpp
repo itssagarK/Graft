@@ -170,6 +170,82 @@ public:
 #endif
         }
 
+        if (method == "os.execCommand" || method == "execCommand") {
+            std::string cmd = args.value("cmd", "");
+            if (cmd.empty()) return graft::PluginResult::error("Command is required");
+#ifdef _WIN32
+            FILE* pipe = _popen(cmd.c_str(), "r");
+#else
+            FILE* pipe = popen(cmd.c_str(), "r");
+#endif
+            if (!pipe) return graft::PluginResult::error("Failed to execute command");
+            char buffer[256];
+            std::string result = "";
+            while (fgets(buffer, sizeof(buffer), pipe) != nullptr) {
+                result += buffer;
+            }
+#ifdef _WIN32
+            int exitCode = _pclose(pipe);
+#else
+            int exitCode = pclose(pipe);
+#endif
+            json j = {{"output", result}, {"exitCode", exitCode}};
+            return graft::PluginResult::from_value(j);
+        }
+
+        if (method == "os.getEnv" || method == "getEnv") {
+            std::string key = args.value("key", "");
+            if (key.empty()) return graft::PluginResult::error("Key is required");
+            const char* val = std::getenv(key.c_str());
+            return graft::PluginResult::from_value(val ? std::string(val) : "");
+        }
+
+        if (method == "os.setEnv" || method == "setEnv") {
+            std::string key = args.value("key", "");
+            std::string value = args.value("value", "");
+            if (key.empty()) return graft::PluginResult::error("Key is required");
+#ifdef _WIN32
+            _putenv_s(key.c_str(), value.c_str());
+#else
+            setenv(key.c_str(), value.c_str(), 1);
+#endif
+            return graft::PluginResult::ok();
+        }
+
+        if (method == "os.getArch" || method == "getArch") {
+#ifdef _WIN32
+            SYSTEM_INFO si;
+            GetSystemInfo(&si);
+            return graft::PluginResult::from_value(si.wProcessorArchitecture == PROCESSOR_ARCHITECTURE_AMD64 ? "x64" : "x86");
+#else
+            return graft::PluginResult::from_value("x64");
+#endif
+        }
+
+        if (method == "os.getTempDir" || method == "getTempDir") {
+#ifdef _WIN32
+            wchar_t temp[MAX_PATH] = {};
+            GetTempPathW(MAX_PATH, temp);
+            return graft::PluginResult::from_value(graft::Unicode::wide_to_utf8(temp));
+#else
+            const char* tmp = std::getenv("TMPDIR");
+            return graft::PluginResult::from_value(tmp ? tmp : "/tmp");
+#endif
+        }
+
+        if (method == "os.getHostname" || method == "getHostname") {
+#ifdef _WIN32
+            wchar_t buf[256] = {};
+            DWORD size = 256;
+            GetComputerNameW(buf, &size);
+            return graft::PluginResult::from_value(graft::Unicode::wide_to_utf8(buf));
+#else
+            char buf[256] = {};
+            gethostname(buf, sizeof(buf));
+            return graft::PluginResult::from_value(std::string(buf));
+#endif
+        }
+
         return graft::PluginResult::error("Unknown method: " + method);
     }
 

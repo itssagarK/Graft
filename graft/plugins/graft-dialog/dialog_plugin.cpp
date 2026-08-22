@@ -28,6 +28,25 @@ public:
             return graft::PluginResult::error("Dialog cancelled");
         }
 
+        if (method == "dialog.openFolder" || method == "openFolder") {
+            BROWSEINFOW bi = { 0 };
+            wchar_t szBuffer[MAX_PATH] = { 0 };
+            bi.pszDisplayName = szBuffer;
+            bi.lpszTitle = L"Select Folder";
+            bi.ulFlags = BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE;
+
+            LPITEMIDLIST pidl = SHBrowseForFolderW(&bi);
+            if (pidl != nullptr) {
+                wchar_t szPath[MAX_PATH] = { 0 };
+                if (SHGetPathFromIDListW(pidl, szPath)) {
+                    CoTaskMemFree(pidl);
+                    return graft::PluginResult::from_value(graft::Unicode::wide_to_utf8(szPath));
+                }
+                CoTaskMemFree(pidl);
+            }
+            return graft::PluginResult::error("Dialog cancelled");
+        }
+
         if (method == "dialog.saveFile" || method == "saveFile") {
             OPENFILENAMEW ofn = { sizeof(ofn) };
             wchar_t szFile[MAX_PATH] = { 0 };

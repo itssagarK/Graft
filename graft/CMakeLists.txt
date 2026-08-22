@@ -29,6 +29,7 @@ if(WIN32 AND NOT WebView2_FOUND AND NOT WEBVIEW2_SDK_DIR)
   FetchContent_Declare(
     webview2_sdk
     URL https://www.nuget.org/api/v2/package/Microsoft.Web.WebView2/1.0.2849.39
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
   )
   FetchContent_MakeAvailable(webview2_sdk)
   # The NuGet package has a different structure than the SDK
@@ -350,6 +351,8 @@ if(WIN32)
     # Re-use logic for WebView2 library selection
     if(EXISTS "${WEBVIEW2_SDK_DIR}/x64/WebView2Loader.dll.lib")
       target_link_libraries(integration-test PRIVATE "${WEBVIEW2_SDK_DIR}/x64/WebView2Loader.dll.lib")
+    elseif(EXISTS "${WEBVIEW2_SDK_DIR}/x64/WebView2Loader.lib")
+      target_link_libraries(integration-test PRIVATE "${WEBVIEW2_SDK_DIR}/x64/WebView2Loader.lib")
     else()
       target_link_libraries(integration-test PRIVATE "${WEBVIEW2_SDK_DIR}/lib/x64/WebView2Loader.lib")
     endif()

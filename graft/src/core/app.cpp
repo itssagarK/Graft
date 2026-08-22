@@ -543,9 +543,76 @@ void App::setup_handlers() {
     router_->register_handler("window.setAlwaysOnTop", [](const std::string& window_id, const std::string& args) -> std::string {
         try {
             auto j = nlohmann::json::parse(args);
-            bool onTop = j.value("alwaysOnTop", true);
+            bool onTop = j.contains("alwaysOnTop") ? j["alwaysOnTop"].get<bool>() : j.value("onTop", true);
             WindowManager::instance().setAlwaysOnTop(window_id, onTop);
             return "{\"ok\":true}";
+        } catch (...) { return "{\"ok\":false}"; }
+    });
+
+    router_->register_handler("window.unmaximize", [](const std::string& window_id, const std::string& args) -> std::string {
+        WindowManager::instance().unmaximize(window_id);
+        return "{\"ok\":true}";
+    });
+
+    router_->register_handler("window.setFullscreen", [](const std::string& window_id, const std::string& args) -> std::string {
+        try {
+            auto j = nlohmann::json::parse(args);
+            bool fullscreen = j.value("fullscreen", true);
+            WindowManager::instance().setFullscreen(window_id, fullscreen);
+            return "{\"ok\":true}";
+        } catch (...) { return "{\"ok\":false}"; }
+    });
+
+    router_->register_handler("window.isFullscreen", [](const std::string& window_id, const std::string& args) -> std::string {
+        bool fs = WindowManager::instance().isFullscreen(window_id);
+        return "{\"ok\":true, \"data\":{\"fullscreen\":" + std::string(fs ? "true" : "false") + "}}";
+    });
+
+    router_->register_handler("window.show", [](const std::string& window_id, const std::string& args) -> std::string {
+        WindowManager::instance().show(window_id);
+        return "{\"ok\":true}";
+    });
+
+    router_->register_handler("window.hide", [](const std::string& window_id, const std::string& args) -> std::string {
+        WindowManager::instance().hide(window_id);
+        return "{\"ok\":true}";
+    });
+
+    router_->register_handler("window.focus", [](const std::string& window_id, const std::string& args) -> std::string {
+        WindowManager::instance().focus(window_id);
+        return "{\"ok\":true}";
+    });
+
+    router_->register_handler("window.isMaximized", [](const std::string& window_id, const std::string& args) -> std::string {
+        bool res = WindowManager::instance().isMaximized(window_id);
+        return "{\"ok\":true, \"data\":{\"isMaximized\":" + std::string(res ? "true" : "false") + "}}";
+    });
+
+    router_->register_handler("window.isMinimized", [](const std::string& window_id, const std::string& args) -> std::string {
+        bool res = WindowManager::instance().isMinimized(window_id);
+        return "{\"ok\":true, \"data\":{\"isMinimized\":" + std::string(res ? "true" : "false") + "}}";
+     });
+
+    router_->register_handler("window.isVisible", [](const std::string& window_id, const std::string& args) -> std::string {
+        bool res = WindowManager::instance().isVisible(window_id);
+        return "{\"ok\":true, \"data\":{\"isVisible\":" + std::string(res ? "true" : "false") + "}}";
+    });
+
+    router_->register_handler("app.getVersion", [](const std::string& window_id, const std::string& args) -> std::string {
+        return "{\"ok\":true, \"data\":{\"version\":\"1.0.0\"}}";
+    });
+
+    router_->register_handler("app.getName", [](const std::string& window_id, const std::string& args) -> std::string {
+        return "{\"ok\":true, \"data\":{\"name\":\"Graft\"}}";
+    });
+
+    router_->register_handler("app.getPath", [this](const std::string& window_id, const std::string& args) -> std::string {
+        try {
+            auto j = nlohmann::json::parse(args);
+            std::string name = j.value("name", "app");
+            std::string path = this->app_path_;
+            if (name == "data") path = this->data_path_;
+            return "{\"ok\":true, \"data\":{\"path\":\"" + helpers::json_escape(path) + "\"}}";
         } catch (...) { return "{\"ok\":false}"; }
     });
 

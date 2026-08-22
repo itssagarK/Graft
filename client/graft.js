@@ -208,7 +208,14 @@
         getArch: () => this.request('os.getArch', {}),
         getHomeDir: () => this.request('os.getHomeDir', {}),
         getTempDir: () => this.request('os.getTempDir', {}),
-        getHostname: () => this.request('os.getHostname', {})
+        getHostname: () => this.request('os.getHostname', {}),
+        getPaths: () => this.request('os.getPaths', {}),
+        getSystemInfo: () => this.request('os.getSystemInfo', {}),
+        getPowerStatus: () => this.request('os.getPowerStatus', {}),
+        showNotification: (title, message) => this.request('os.showNotification', { title, message }),
+        openPath: (path) => this.request('os.openPath', { path }),
+        showItemInFolder: (path) => this.request('os.showItemInFolder', { path }),
+        registerShortcut: (id, modifiers, vk) => this.request('os.registerShortcut', { id, modifiers, vk })
       };
     }
 
@@ -220,18 +227,35 @@
         maximize: () => this.request('window.maximize', {}),
         unmaximize: () => this.request('window.unmaximize', {}),
         close: () => this.request('window.close', {}),
+        show: () => this.request('window.show', {}),
+        hide: () => this.request('window.hide', {}),
+        focus: () => this.request('window.focus', {}),
+        center: () => this.request('window.center', {}),
         setSize: (width, height) => this.request('window.setSize', { width, height }),
         getSize: () => this.request('window.getSize', {}),
         setPosition: (x, y) => this.request('window.setPosition', { x, y }),
         getPosition: () => this.request('window.getPosition', {}),
         setFullscreen: (fullscreen) => this.request('window.setFullscreen', { fullscreen }),
         isFullscreen: () => this.request('window.isFullscreen', {}),
-        setAlwaysOnTop: (onTop) =>
-          this.request('window.setAlwaysOnTop', { onTop }),
-        setDragRegions: (regions) =>
-          this.request('window.setDragRegions', regions)
-        };
-        }
+        setAlwaysOnTop: (onTop) => this.request('window.setAlwaysOnTop', { alwaysOnTop: onTop, onTop }),
+        setOpacity: (opacity) => this.request('window.setOpacity', { opacity }),
+        setVibrancy: (enabled, type) => this.request('window.setVibrancy', { enabled, type }),
+        setResizable: (resizable) => this.request('window.setResizable', { resizable }),
+        isMaximized: () => this.request('window.isMaximized', {}),
+        isMinimized: () => this.request('window.isMinimized', {}),
+        isVisible: () => this.request('window.isVisible', {}),
+        setDragRegions: (regions) => this.request('window.setDragRegions', regions)
+      };
+    }
+
+    get storage() {
+      return {
+        set: (key, value, encrypt = false) => this.request('storage.set', { key, value, encrypt }),
+        get: (key) => this.request('storage.get', { key }),
+        delete: (key) => this.request('storage.delete', { key }),
+        clear: () => this.request('storage.clear', {})
+      };
+    }
 
     get app() {
       return {
@@ -257,7 +281,9 @@
         openFolder: (options) => this.request('dialog.openFolder', options || {}),
         saveFile: (options) => this.request('dialog.saveFile', options || {}),
         showMessage: (options) => this.request('dialog.showMessage', options),
-        showConfirm: (message, type) => this.request('dialog.showConfirm', { message, type })
+        showConfirm: (message, type) => this.request('dialog.showConfirm', { message, type }),
+        pickColor: () => this.request('dialog.pickColor', {}),
+        pickFont: () => this.request('dialog.pickFont', {})
       };
     }
 

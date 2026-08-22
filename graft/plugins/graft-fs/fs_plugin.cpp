@@ -99,8 +99,8 @@ public:
             return graft::PluginResult::ok();
         }
         else if (method == "fs.copyFile" || method == "copyFile") {
-            std::string src = args.value("from", "");
-            std::string dest = args.value("to", "");
+            std::string src = args.contains("src") ? args["src"].get<std::string>() : args.value("from", "");
+            std::string dest = args.contains("dest") ? args["dest"].get<std::string>() : args.value("to", "");
             if (src.empty() || dest.empty()) return graft::PluginResult::error("Source and destination are required");
             if (!is_safe_path(src) || !is_safe_path(dest)) return graft::PluginResult::error("Path traversal denied");
 

@@ -1,5 +1,12 @@
 ## Recent Activity
 
+### August 22, 2026
+- **IPC & Window Handlers Alignment:** [DONE] Registered missing IPC handlers in `app.cpp` (`window.unmaximize`, `window.setFullscreen`, `window.isFullscreen`, `window.show`, `window.hide`, `window.focus`, `window.isMaximized`, `window.isMinimized`, `window.isVisible`, `app.getVersion`, `app.getName`, `app.getPath`).
+- **Parameter Lookup Hardening:** [DONE] Fixed parameter key mismatches in `window.setAlwaysOnTop` (supported both `alwaysOnTop` and `onTop`) and `graft-fs` (`copyFile` supported both `src`/`from` and `dest`/`to`).
+- **OS Plugin & Client SDK Synchronization:** [DONE] Added `os.execCommand`, `os.getEnv`, `os.setEnv`, `os.getArch`, `os.getTempDir`, and `os.getHostname` to `os_plugin.cpp` and exposed all native OS APIs (`getPaths`, `getSystemInfo`, `getPowerStatus`, `showNotification`, `openPath`, `showItemInFolder`, `registerShortcut`) on `graft.os` in JS/TS SDKs.
+- **Native Dialog & Storage Expansion:** [DONE] Implemented `dialog.openFolder` in `dialog_plugin.cpp` via Win32 Shell API; exposed `pickColor` and `pickFont` on `graft.dialog`; added first-class `graft.storage` API getter in `graft.js` and `graft.ts`.
+- **CMake Robustness:** [DONE] Added `DOWNLOAD_EXTRACT_TIMESTAMP TRUE` to eliminate CMP0135 policy warnings and aligned `integration-test` WebView2Loader library selection logic in `CMakeLists.txt`.
+
 ### May 30, 2026
 - **White Screen Fix:** [DONE] Resolved the rendering failure by adding `WS_CLIPCHILDREN` to parent windows, removing aggressive rendering flags, and registering the `graft` scheme properly with the WebView2 Environment options.
 - **UDF Optimization:** [DONE] Moved the WebView2 User Data Folder path back to user-writeable `%LocalAppData%\GraftRuntimeCache` to bypass system directory permissions barriers.
