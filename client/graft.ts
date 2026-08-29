@@ -369,9 +369,16 @@ class Graft extends EventEmitter {
   // Plugin API - dynamically typed via Proxy
   get plugins() {
     return new Proxy(
-      {},
+      {
+        call: (pluginName: string, methodName: string, args: object = {}) =>
+          this.request(`${pluginName}.${methodName}`, args)
+      } as any,
       {
         get: (_target, pluginName: string) => {
+          if (pluginName === 'call') {
+            return (pName: string, mName: string, args: object = {}) =>
+              this.request(`${pName}.${mName}`, args);
+          }
           return new Proxy(
             {},
             {

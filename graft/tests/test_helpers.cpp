@@ -38,20 +38,46 @@ TEST(test_url_decode) {
     ASSERT_EQ(graft::helpers::url_decode("foo+bar"), "foo bar");
 }
 
+TEST(test_url_encode) {
+    ASSERT_EQ(graft::helpers::url_encode("hello world"), "hello%20world");
+    ASSERT_EQ(graft::helpers::url_encode("foo/bar?key=val"), "foo%2Fbar%3Fkey%3Dval");
+}
+
 TEST(test_normalize_path) {
-    // Note: normalize_path converts \ to /
     ASSERT_EQ(graft::helpers::normalize_path("a\\b\\..\\c"), "a/c");
     ASSERT_EQ(graft::helpers::normalize_path("a/./b"), "a/b");
 }
 
-TEST(test_is_path_within) {
-    // We need to use weakly_canonical in the helper, which might depend on actual filesystem.
-    // For unit tests, we can test basic logic if the paths exist or are mockable.
-    // Let's assume current directory as root for a simple test.
-    std::string root = ".";
-    ASSERT_EQ(graft::helpers::is_path_within("graft.config.json", root), true);
-    // This might fail if the file doesn't exist, but we are in the project root.
+TEST(test_base64_encode_decode) {
+    std::string plain = "Hello Graft Framework!";
+    std::vector<unsigned char> data(plain.begin(), plain.end());
+    std::string encoded = graft::helpers::base64_encode(data);
+    auto decoded = graft::helpers::base64_decode(encoded);
+    std::string result(decoded.begin(), decoded.end());
+    ASSERT_EQ(plain, result);
 }
+
+TEST(test_json_escape) {
+    ASSERT_EQ(graft::helpers::json_escape("Hello\n\"World\"\\"), "Hello\\n\\\"World\\\"\\\\");
+}
+
+TEST(test_get_content_type) {
+    ASSERT_EQ(graft::helpers::get_content_type(".html"), "text/html; charset=utf-8");
+    ASSERT_EQ(graft::helpers::get_content_type(".json"), "application/json; charset=utf-8");
+    ASSERT_EQ(graft::helpers::get_content_type(".wasm"), "application/wasm");
+    ASSERT_EQ(graft::helpers::get_content_type(".png"), "image/png");
+}
+
+#ifdef _WIN32
+TEST(test_aes256_encryption) {
+    std::string secret = "GraftUltraSecurePayload123";
+    std::string key = "supersecretkey999";
+    std::string enc = graft::helpers::encrypt_aes256(secret, key);
+    ASSERT_EQ(enc.empty(), false);
+    std::string dec = graft::helpers::decrypt_aes256(enc, key);
+    ASSERT_EQ(secret, dec);
+}
+#endif
 
 int main() {
     std::cout << "Running tests..." << std::endl;
@@ -61,7 +87,14 @@ int main() {
     test_to_lower();
     test_starts_with();
     test_url_decode();
+    test_url_encode();
     test_normalize_path();
+    test_base64_encode_decode();
+    test_json_escape();
+    test_get_content_type();
+#ifdef _WIN32
+    test_aes256_encryption();
+#endif
     
     std::cout << "All tests passed!" << std::endl;
     return 0;

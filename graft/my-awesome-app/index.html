@@ -66,9 +66,11 @@
         
         async function updateStats() {
             try {
+                const platform = await graft.os.getPlatform();
                 const osInfo = await graft.os.getSystemInfo();
-                document.getElementById('os-name').textContent = osInfo.platform;
-                document.getElementById('mem-usage').textContent = (osInfo.memoryUsage / 1024 / 1024).toFixed(2) + ' MB';
+                document.getElementById('os-name').textContent = platform + ' (' + (osInfo.arch || 'x64') + ', ' + (osInfo.cores || 1) + ' cores)';
+                const usedRam = (osInfo.totalRam && osInfo.freeRam) ? (osInfo.totalRam - osInfo.freeRam) : 0;
+                document.getElementById('mem-usage').textContent = (usedRam / 1024 / 1024).toFixed(1) + ' MB';
             } catch (e) {
                 console.error('IPC Error:', e);
             }

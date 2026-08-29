@@ -131,7 +131,7 @@ bool PluginLoader::load_sandboxed(std::shared_ptr<PluginInfo> plugin) {
 
     // Spawn host
 #ifdef _WIN32
-    std::string cmd = "\"" + host_path_ + "\" \"" + plugin->path + "\" \"" + address + "\"";
+    std::string cmd = "\"" + host_path_ + "\" \"" + plugin->path + "\" \"" + address + "\" \"" + app_path_ + "\"";
     STARTUPINFOA si = { sizeof(si) };
     PROCESS_INFORMATION pi = {};
     if (!CreateProcessA(nullptr, const_cast<char*>(cmd.c_str()), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)) {
@@ -145,7 +145,7 @@ bool PluginLoader::load_sandboxed(std::shared_ptr<PluginInfo> plugin) {
 #else
     pid_t pid = fork();
     if (pid == 0) {
-        execl(host_path_.c_str(), host_path_.c_str(), plugin->path.c_str(), address.c_str(), nullptr);
+        execl(host_path_.c_str(), host_path_.c_str(), plugin->path.c_str(), address.c_str(), app_path_.c_str(), nullptr);
         exit(1);
     } else if (pid < 0) {
         close(server_fd); return false;

@@ -1,5 +1,13 @@
 ## Recent Activity
 
+### August 29, 2026
+- **Queued Script Injection Fix:** [DONE] Fixed pending script queue processing in `webview_win.cpp` during initialization so `window.__GRAFT_TOKEN__`, `window.__GRAFT_PIPE__`, and `window.__GRAFT_PORT__` are guaranteed to inject on document creation.
+- **Window Vibrancy & Multi-Window IPC:** [DONE] Ensured `WS_EX_LAYERED` is set before configuring transparency in `setVibrancy` in `window_manager.cpp`, and added `vibrancy` and `vibrancyType` parameters to `window.create` IPC handler in `app.cpp`.
+- **Sidecar Host Sandbox Context:** [DONE] Passed application path from `loader.cpp` to `graft-plugin-host.exe` and implemented `host_get_app_path()` in `tools/plugin-host/main.cpp` for out-of-process sandboxed plugins.
+- **SDK Plugin Call Bridge & Multi-App Sync:** [DONE] Updated `graft.plugins` Proxy in `client/graft.js` and `client/graft.ts` to support both `graft.plugins.call(name, method, args)` and direct property invocation `graft.plugins[name][method](args)`. Synchronized all embedded and sample app copies.
+- **Showcase & Sample Apps Hardening:** [DONE] Corrected response field parsing (`res.data`) and args serialization in `graft-showcase` and `graft-cli` template, corrected `readDir` entries list iteration in `my-secure-vault`, and updated OS and memory metrics in `my-awesome-app` and `my-graft-app`.
+- **Extended Test Suite:** [DONE] Added comprehensive test cases to `test_helpers.cpp` for URL encoding, Base64 encoding/decoding, JSON escaping, content-type mapping, and CNG AES-256 encryption.
+
 ### August 22, 2026
 - **IPC & Window Handlers Alignment:** [DONE] Registered missing IPC handlers in `app.cpp` (`window.unmaximize`, `window.setFullscreen`, `window.isFullscreen`, `window.show`, `window.hide`, `window.focus`, `window.isMaximized`, `window.isMinimized`, `window.isVisible`, `app.getVersion`, `app.getName`, `app.getPath`).
 - **Parameter Lookup Hardening:** [DONE] Fixed parameter key mismatches in `window.setAlwaysOnTop` (supported both `alwaysOnTop` and `onTop`) and `graft-fs` (`copyFile` supported both `src`/`from` and `dest`/`to`).

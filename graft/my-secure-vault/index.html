@@ -233,7 +233,8 @@
                     return;
                 }
 
-                files.forEach(file => {
+                const list = Array.isArray(files) ? files : (files && files.entries ? files.entries : []);
+                list.forEach(file => {
                     const card = document.createElement('div');
                     card.className = 'file-card';
                     card.onclick = () => viewFile(file.name);

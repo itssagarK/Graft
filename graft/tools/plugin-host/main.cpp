@@ -61,20 +61,23 @@ static const char* host_get_config(const char* key) {
     return "";
 }
 
+static std::string g_app_path = "";
+
 static const char* host_get_app_path() {
-    // This is tricky in a sidecar. 
-    // We should probably pass this as an argument or env var.
-    return "";
+    return g_app_path.c_str();
 }
 
 int main(int argc, char* argv[]) {
     if (argc < 3) {
-        std::cerr << "Usage: graft-plugin-host <plugin_path> <ipc_address>" << std::endl;
+        std::cerr << "Usage: graft-plugin-host <plugin_path> <ipc_address> [app_path]" << std::endl;
         return 1;
     }
 
     std::string plugin_path = argv[1];
     std::string ipc_address = argv[2];
+    if (argc >= 4) {
+        g_app_path = argv[3];
+    }
 
 #ifdef _WIN32
     g_pipe = CreateFileA(

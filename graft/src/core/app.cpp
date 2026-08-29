@@ -672,7 +672,9 @@ void App::setup_handlers() {
             int height = j.value("height", 600);
             std::string url = j.value("url", "graft://app/index.html");
             bool borderless = j.value("borderless", false);
-            this->create_window(id, title, width, height, url, borderless);
+            bool vibrancy = j.value("vibrancy", false);
+            std::string vibrancyType = j.value("vibrancyType", "mica");
+            this->create_window(id, title, width, height, url, borderless, vibrancy, vibrancyType);
             return "{\"ok\":true, \"data\":{\"id\":\"" + id + "\"}}";
         } catch (...) { return "{\"ok\":false}"; }
     });

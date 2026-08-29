@@ -79,8 +79,7 @@ const char* TEMPLATE_HTML = R"html(<!DOCTYPE html>
                 const { resolve, reject } = pending.get(res.id);
                 pending.delete(res.id);
                 if (res.ok) {
-                    try { resolve(JSON.parse(res.result)); } 
-                    catch(e) { resolve(res.result); }
+                    resolve(res.data);
                 } else {
                     reject(res.error);
                 }
@@ -92,7 +91,7 @@ const char* TEMPLATE_HTML = R"html(<!DOCTYPE html>
                 const id = Math.floor(Math.random() * 1000000);
                 pending.set(id, { resolve, reject });
                 window.chrome.webview.postMessage(JSON.stringify({
-                    id, method, args: JSON.stringify(args), token: window.__GRAFT_TOKEN__
+                    id, method, args, token: window.__GRAFT_TOKEN__
                 }));
             });
         }

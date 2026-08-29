@@ -440,6 +440,7 @@ void WindowManager::setVibrancy(const std::string& id, bool enabled, const std::
     
     // Ensure the window background is transparent
     if (enabled) {
+        SetWindowLong(hwnd, GWL_EXSTYLE, GetWindowLong(hwnd, GWL_EXSTYLE) | WS_EX_LAYERED);
         SetLayeredWindowAttributes(hwnd, RGB(0, 0, 0), 0, LWA_COLORKEY);
     }
 #endif

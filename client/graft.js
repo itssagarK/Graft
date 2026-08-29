@@ -288,8 +288,13 @@
     }
 
     get plugins() {
-      return new Proxy({}, {
+      return new Proxy({
+        call: (pluginName, methodName, args = {}) => this.request(`${pluginName}.${methodName}`, args)
+      }, {
         get: (target, pluginName) => {
+          if (pluginName === 'call') {
+            return (pName, mName, args = {}) => this.request(`${pName}.${mName}`, args);
+          }
           return new Proxy({}, {
             get: (target2, methodName) => {
               return (args = {}) => this.request(`${pluginName}.${methodName}`, args);

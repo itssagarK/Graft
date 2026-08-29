@@ -55,9 +55,21 @@
       this.has_bridge = typeof window !== 'undefined' &&
         window.chrome && window.chrome.webview &&
         window.chrome.webview.postMessage !== undefined;
+      this.debug_enabled = false;
 
       this.setup_bridge();
       this.setup_native_events();
+    }
+
+    debug(enabled) {
+      this.debug_enabled = enabled;
+      console.log(`%c[Graft] Debug mode ${enabled ? 'enabled' : 'disabled'}`, 'color: #38bdf8; font-weight: bold');
+    }
+
+    log(...args) {
+      if (this.debug_enabled) {
+        console.log('%c[Graft Native]', 'color: #38bdf8; font-weight: bold', ...args);
+      }
     }
 
     setup_bridge() {
@@ -68,6 +80,7 @@
         if (pending) {
           clearTimeout(pending.timeout);
           this.pending.delete(resp.id);
+          this.log(`Response: ${resp.id}`, resp.ok ? 'OK' : 'ERROR', resp.data || resp.error);
           if (resp.ok) {
             pending.resolve(resp.data);
           } else {
@@ -75,6 +88,32 @@
           }
         }
       };
+
+      if (this.has_bridge) {
+        window.chrome.webview.addEventListener('sharedbufferreceived', (e) => {
+          try {
+            const resp = e.additionalData; // In recent versions, this is already an object
+            const data = typeof resp === 'string' ? JSON.parse(resp) : resp;
+            const buffer = e.getBuffer();
+            const pending = this.pending.get(data.id);
+            if (pending) {
+              clearTimeout(pending.timeout);
+              this.pending.delete(data.id);
+              if (data.ok) {
+                // Return both the original data and the binary buffer
+                pending.resolve({
+                  ...data.data,
+                  buffer: new Uint8Array(buffer)
+                });
+              } else {
+                pending.reject(new Error(data.error || 'Unknown error'));
+              }
+            }
+          } catch (err) {
+            console.error('Error processing shared buffer:', err);
+          }
+        });
+      }
     }
 
     setup_native_events() {
@@ -90,6 +129,7 @@
     async request(method, args = {}) {
       const id = ++this.id;
       const REQUEST_TIMEOUT = 30000;
+      this.log(`Call: ${method}`, args);
 
       return new Promise((resolve, reject) => {
         const timeout = setTimeout(() => {
@@ -161,37 +201,66 @@
 
     get os() {
       return {
-        execCommand: (cmd) => this.request('os.execCommand', { cmd }),
+        execCommand: (cmd, args) => this.request('os.execCommand', { cmd, args }),
         getEnv: (key) => this.request('os.getEnv', { key }),
         setEnv: (key, value) => this.request('os.setEnv', { key, value }),
         getPlatform: () => this.request('os.getPlatform', {}),
         getArch: () => this.request('os.getArch', {}),
         getHomeDir: () => this.request('os.getHomeDir', {}),
         getTempDir: () => this.request('os.getTempDir', {}),
-        getHostname: () => this.request('os.getHostname', {})
+        getHostname: () => this.request('os.getHostname', {}),
+        getPaths: () => this.request('os.getPaths', {}),
+        getSystemInfo: () => this.request('os.getSystemInfo', {}),
+        getPowerStatus: () => this.request('os.getPowerStatus', {}),
+        showNotification: (title, message) => this.request('os.showNotification', { title, message }),
+        openPath: (path) => this.request('os.openPath', { path }),
+        showItemInFolder: (path) => this.request('os.showItemInFolder', { path }),
+        registerShortcut: (id, modifiers, vk) => this.request('os.registerShortcut', { id, modifiers, vk })
       };
     }
 
     get window() {
       return {
+        create: (options) => this.request('window.create', options),
         setTitle: (title) => this.request('window.setTitle', { title }),
         minimize: () => this.request('window.minimize', {}),
         maximize: () => this.request('window.maximize', {}),
         unmaximize: () => this.request('window.unmaximize', {}),
         close: () => this.request('window.close', {}),
+        show: () => this.request('window.show', {}),
+        hide: () => this.request('window.hide', {}),
+        focus: () => this.request('window.focus', {}),
+        center: () => this.request('window.center', {}),
         setSize: (width, height) => this.request('window.setSize', { width, height }),
         getSize: () => this.request('window.getSize', {}),
         setPosition: (x, y) => this.request('window.setPosition', { x, y }),
         getPosition: () => this.request('window.getPosition', {}),
         setFullscreen: (fullscreen) => this.request('window.setFullscreen', { fullscreen }),
         isFullscreen: () => this.request('window.isFullscreen', {}),
-        setAlwaysOnTop: (onTop) => this.request('window.setAlwaysOnTop', { onTop })
+        setAlwaysOnTop: (onTop) => this.request('window.setAlwaysOnTop', { alwaysOnTop: onTop, onTop }),
+        setOpacity: (opacity) => this.request('window.setOpacity', { opacity }),
+        setVibrancy: (enabled, type) => this.request('window.setVibrancy', { enabled, type }),
+        setResizable: (resizable) => this.request('window.setResizable', { resizable }),
+        isMaximized: () => this.request('window.isMaximized', {}),
+        isMinimized: () => this.request('window.isMinimized', {}),
+        isVisible: () => this.request('window.isVisible', {}),
+        setDragRegions: (regions) => this.request('window.setDragRegions', regions)
+      };
+    }
+
+    get storage() {
+      return {
+        set: (key, value, encrypt = false) => this.request('storage.set', { key, value, encrypt }),
+        get: (key) => this.request('storage.get', { key }),
+        delete: (key) => this.request('storage.delete', { key }),
+        clear: () => this.request('storage.clear', {})
       };
     }
 
     get app() {
       return {
         exit: (code) => this.request('app.exit', { code: code || 0 }),
+        broadcast: (data) => this.request('app.broadcast', data),
         getVersion: () => this.request('app.getVersion', {}),
         getName: () => this.request('app.getName', {}),
         getPath: (name) => this.request('app.getPath', { name })
@@ -212,13 +281,20 @@
         openFolder: (options) => this.request('dialog.openFolder', options || {}),
         saveFile: (options) => this.request('dialog.saveFile', options || {}),
         showMessage: (options) => this.request('dialog.showMessage', options),
-        showConfirm: (message, type) => this.request('dialog.showConfirm', { message, type })
+        showConfirm: (message, type) => this.request('dialog.showConfirm', { message, type }),
+        pickColor: () => this.request('dialog.pickColor', {}),
+        pickFont: () => this.request('dialog.pickFont', {})
       };
     }
 
     get plugins() {
-      return new Proxy({}, {
+      return new Proxy({
+        call: (pluginName, methodName, args = {}) => this.request(`${pluginName}.${methodName}`, args)
+      }, {
         get: (target, pluginName) => {
+          if (pluginName === 'call') {
+            return (pName, mName, args = {}) => this.request(`${pName}.${mName}`, args);
+          }
           return new Proxy({}, {
             get: (target2, methodName) => {
               return (args = {}) => this.request(`${pluginName}.${methodName}`, args);

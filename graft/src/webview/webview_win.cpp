@@ -127,6 +127,12 @@ bool WebViewWin::initialize() {
 
                 setup_message_handler();
 
+                // Process scripts queued before initialization (e.g. token and pipe injection)
+                for (const auto& script : pending_scripts_) {
+                    webview_->AddScriptToExecuteOnDocumentCreated(helpers::utf8_to_wide(script).c_str(), nullptr);
+                }
+                pending_scripts_.clear();
+
                 // DYNAMIC NAVIGATION
                 std::wstring target_url = helpers::utf8_to_wide(pending_url_);
                 if (target_url.empty()) target_url = L"http://127.0.0.1:9876/index.html";
