@@ -31,7 +31,8 @@ enum class WindowEvent {
     TrayClick,
     MenuClick,
     Broadcast,
-    AppearanceChange
+    AppearanceChange,
+    Shortcut
 };
 
 struct WindowState {
@@ -124,6 +125,17 @@ public:
     double getScaleFactor(const std::string& id) const;
     int getDpi(const std::string& id) const;
 
+    // --- Screen & Displays ---
+    std::string getAllDisplays() const;
+    std::string getPrimaryDisplay() const;
+    std::string getCursorPosition() const;
+
+    // --- Global Shortcuts ---
+    bool registerShortcut(const std::string& accelerator, int id = 0);
+    bool unregisterShortcut(const std::string& accelerator);
+    void unregisterAllShortcuts();
+    bool isShortcutRegistered(const std::string& accelerator) const;
+
 #ifdef _WIN32
     // --- Win32 WndProc integration ---
     LRESULT handleMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, bool& handled);
@@ -149,6 +161,11 @@ private:
 
     std::unordered_map<std::string, WindowEventHandler> eventHandlers_;
     std::unordered_map<std::string, std::vector<RECT>> dragRegions_;
+
+    // Global Hotkeys
+    std::unordered_map<int, std::string> hotkeys_;
+    std::unordered_map<std::string, int> acceleratorToId_;
+    int nextHotkeyId_ = 1000;
 };
 
 } // namespace graft

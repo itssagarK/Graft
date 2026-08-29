@@ -155,6 +155,8 @@
         <div class="tab" data-tab="fs" onclick="switchTab('fs', this)">File System</div>
         <div class="tab" data-tab="os" onclick="switchTab('os', this)">OS & Env</div>
         <div class="tab" data-tab="dialogs" onclick="switchTab('dialogs', this)">Native Dialogs</div>
+        <div class="tab" data-tab="screen" onclick="switchTab('screen', this)">Screen & Displays</div>
+        <div class="tab" data-tab="shortcuts" onclick="switchTab('shortcuts', this)">Global Shortcuts & Clipboard</div>
     </div>
 
     <div class="main">
@@ -229,6 +231,48 @@
                     <span class="api-tag">dialog.openFile()</span>
                     <button class="btn btn-outline" onclick="testFilePicker()">Open File Picker</button>
                     <div id="picker-res" style="margin-top:10px; font-size:0.7rem; color:var(--text-dim);">No file selected</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SCREEN PANEL -->
+        <div class="panel" id="panel-screen">
+            <div class="grid">
+                <div class="card">
+                    <div class="card-title">Attached Monitors</div>
+                    <span class="api-tag">screen.getAllDisplays()</span>
+                    <button class="btn" onclick="loadDisplays()">Query Monitors</button>
+                    <pre id="displays-output" style="margin-top:15px;">// Click to detect monitors...</pre>
+                </div>
+                <div class="card">
+                    <div class="card-title">Cursor Pointer Position</div>
+                    <span class="api-tag">screen.getCursorPosition()</span>
+                    <button class="btn btn-outline" onclick="getCursor()">Get Mouse Position</button>
+                    <div id="cursor-output" style="margin-top:15px; font-family:monospace; font-size:1.2rem; color:var(--emerald);">X: 0, Y: 0</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SHORTCUTS & CLIPBOARD PANEL -->
+        <div class="panel" id="panel-shortcuts">
+            <div class="grid">
+                <div class="card">
+                    <div class="card-title">Global Hotkey Registration</div>
+                    <span class="api-tag">shortcuts.register("Ctrl+Shift+Space")</span>
+                    <div style="display:flex; gap:10px; margin-bottom:10px;">
+                        <button class="btn" onclick="registerDemoHotkey()">Register Ctrl+Shift+Space</button>
+                        <button class="btn btn-outline" onclick="unregisterDemoHotkey()">Unregister</button>
+                    </div>
+                    <div id="hotkey-status" style="font-size:0.8rem; color:var(--text-dim);">Status: Not registered</div>
+                </div>
+                <div class="card">
+                    <div class="card-title">Rich HTML & Text Clipboard</div>
+                    <span class="api-tag">clipboard.writeHtml() / readHtml()</span>
+                    <div style="display:flex; gap:10px; margin-bottom:10px;">
+                        <button class="btn" onclick="writeHtmlClip()">Copy Formatted HTML</button>
+                        <button class="btn btn-outline" onclick="readHtmlClip()">Paste HTML</button>
+                    </div>
+                    <pre id="clipboard-output" style="font-size:0.75rem;">// Click above to test rich clipboard</pre>
                 </div>
             </div>
         </div>
@@ -316,6 +360,58 @@
             const path = await callNative('dialog.openFile', { title: 'Select any file' });
             document.getElementById('picker-res').innerText = path || 'Cancelled';
         }
+
+        async function loadDisplays() {
+            const output = document.getElementById('displays-output');
+            output.innerText = 'Detecting monitors...';
+            const displays = await callNative('screen.getAllDisplays');
+            output.innerText = JSON.stringify(displays, null, 2);
+        }
+
+        async function getCursor() {
+            const pos = await callNative('screen.getCursorPosition');
+            document.getElementById('cursor-output').innerText = `X: ${pos.x}, Y: ${pos.y}`;
+        }
+
+        async function registerDemoHotkey() {
+            const res = await callNative('shortcuts.register', { accelerator: 'Ctrl+Shift+Space' });
+            const status = document.getElementById('hotkey-status');
+            if (res) {
+                status.innerText = 'Status: ✅ Registered "Ctrl+Shift+Space" (Press it anywhere!)';
+                status.style.color = 'var(--emerald)';
+            } else {
+                status.innerText = 'Status: ❌ Failed to register';
+                status.style.color = '#ff5555';
+            }
+        }
+
+        async function unregisterDemoHotkey() {
+            await callNative('shortcuts.unregister', { accelerator: 'Ctrl+Shift+Space' });
+            const status = document.getElementById('hotkey-status');
+            status.innerText = 'Status: Not registered';
+            status.style.color = 'var(--text-dim)';
+        }
+
+        async function writeHtmlClip() {
+            await callNative('clipboard.writeHtml', {
+                html: '<h2 style="color:#00ff88;">🌿 Graft Framework</h2><p>Copied via <b>Native Rich HTML Clipboard API</b></p>',
+                text: 'Graft Framework - Native Rich HTML Clipboard API'
+            });
+            document.getElementById('clipboard-output').innerText = '✅ Formatted HTML written to clipboard! Paste into Word, Outlook, or rich editor.';
+        }
+
+        async function readHtmlClip() {
+            const html = await callNative('clipboard.readHtml');
+            document.getElementById('clipboard-output').innerText = html || '// Clipboard does not contain HTML data.';
+        }
+
+        window.addEventListener('graft-event', (e) => {
+            if (e.detail && e.detail.name === 'shortcut:triggered') {
+                const status = document.getElementById('hotkey-status');
+                status.innerText = `🔥 Global Shortcut Pressed: ${JSON.stringify(e.detail.data)}`;
+                status.style.color = 'var(--cyan)';
+            }
+        });
 
         window.onload = init;
     </script>

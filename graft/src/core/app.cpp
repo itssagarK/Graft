@@ -679,6 +679,58 @@ void App::setup_handlers() {
         } catch (...) { return "{\"ok\":false}"; }
     });
 
+    // --- Screen & Display IPC Handlers ---
+    router_->register_handler("screen.getAllDisplays", [](const std::string& window_id, const std::string& args) -> std::string {
+        std::string res = WindowManager::instance().getAllDisplays();
+        return "{\"ok\":true, \"data\":" + res + "}";
+    });
+
+    router_->register_handler("screen.getPrimaryDisplay", [](const std::string& window_id, const std::string& args) -> std::string {
+        std::string res = WindowManager::instance().getPrimaryDisplay();
+        return "{\"ok\":true, \"data\":" + res + "}";
+    });
+
+    router_->register_handler("screen.getCursorPosition", [](const std::string& window_id, const std::string& args) -> std::string {
+        std::string res = WindowManager::instance().getCursorPosition();
+        return "{\"ok\":true, \"data\":" + res + "}";
+    });
+
+    // --- Global Shortcuts IPC Handlers ---
+    router_->register_handler("shortcuts.register", [](const std::string& window_id, const std::string& args) -> std::string {
+        try {
+            auto j = nlohmann::json::parse(args);
+            std::string acc = j.value("accelerator", "");
+            int id = j.value("id", 0);
+            if (acc.empty()) return "{\"ok\":false, \"error\":\"Accelerator required\"}";
+            bool res = WindowManager::instance().registerShortcut(acc, id);
+            return res ? "{\"ok\":true}" : "{\"ok\":false, \"error\":\"Failed to register global shortcut\"}";
+        } catch (...) { return "{\"ok\":false, \"error\":\"Invalid arguments\"}"; }
+    });
+
+    router_->register_handler("shortcuts.unregister", [](const std::string& window_id, const std::string& args) -> std::string {
+        try {
+            auto j = nlohmann::json::parse(args);
+            std::string acc = j.value("accelerator", "");
+            if (acc.empty()) return "{\"ok\":false, \"error\":\"Accelerator required\"}";
+            bool res = WindowManager::instance().unregisterShortcut(acc);
+            return res ? "{\"ok\":true}" : "{\"ok\":false, \"error\":\"Shortcut not found\"}";
+        } catch (...) { return "{\"ok\":false, \"error\":\"Invalid arguments\"}"; }
+    });
+
+    router_->register_handler("shortcuts.unregisterAll", [](const std::string& window_id, const std::string& args) -> std::string {
+        WindowManager::instance().unregisterAllShortcuts();
+        return "{\"ok\":true}";
+    });
+
+    router_->register_handler("shortcuts.isRegistered", [](const std::string& window_id, const std::string& args) -> std::string {
+        try {
+            auto j = nlohmann::json::parse(args);
+            std::string acc = j.value("accelerator", "");
+            bool res = WindowManager::instance().isShortcutRegistered(acc);
+            return "{\"ok\":true, \"data\":{\"isRegistered\":" + std::string(res ? "true" : "false") + "}}";
+        } catch (...) { return "{\"ok\":false, \"error\":\"Invalid arguments\"}"; }
+    });
+
     router_->register_handler("app.exit", [](const std::string& window_id, const std::string& args) -> std::string {
 #ifdef _WIN32
         PostQuitMessage(0);

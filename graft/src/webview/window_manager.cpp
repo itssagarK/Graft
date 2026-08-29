@@ -108,6 +108,7 @@ std::string WindowManager::eventToName(WindowEvent event) const {
         case WindowEvent::Resize:           return "windowResize";
         case WindowEvent::Move:             return "windowMove";
         case WindowEvent::AppearanceChange: return "appearanceChange";
+        case WindowEvent::Shortcut:         return "shortcut:triggered";
         default:                            return "unknown";
     }
 }
@@ -532,6 +533,22 @@ LRESULT WindowManager::handleMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM 
             SetWindowPos(hwnd, nullptr, suggested->left, suggested->top, suggested->right - suggested->left, suggested->bottom - suggested->top, SWP_NOZORDER | SWP_NOACTIVATE);
             handled = true; return 0;
         }
+        case WM_HOTKEY: {
+            int hotkeyId = (int)wParam;
+            std::string acc = "";
+            {
+                std::lock_guard<std::mutex> lock(g_win_mutex);
+                auto it = hotkeys_.find(hotkeyId);
+                if (it != hotkeys_.end()) acc = it->second;
+            }
+            if (!acc.empty()) {
+                nlohmann::json payload = {{"id", hotkeyId}, {"accelerator", acc}};
+                broadcastEvent(WindowEvent::Shortcut, payload.dump());
+                handled = true;
+                return 0;
+            }
+            break;
+        }
         case WM_SETTINGCHANGE: {
             if (lParam && wcscmp((LPCWSTR)lParam, L"ImmersiveColorSet") == 0) {
                 applyDarkMode(hwnd);
@@ -547,6 +564,204 @@ LRESULT WindowManager::handleMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM 
         }
     }
     return 0;
+}
+
+// ===== Screen & Displays Implementation =====
+
+#ifdef _WIN32
+struct DisplayEnumData {
+    std::vector<nlohmann::json> displays;
+};
+
+static BOOL CALLBACK MonitorEnumProc(HMONITOR hMonitor, HDC hdcMonitor, LPRECT lprcMonitor, LPARAM dwData) {
+    auto data = reinterpret_cast<DisplayEnumData*>(dwData);
+    MONITORINFOEXW mi = { sizeof(mi) };
+    if (GetMonitorInfoW(hMonitor, &mi)) {
+        std::string devName = helpers::wide_to_utf8(mi.szDevice);
+        bool isPrimary = (mi.dwFlags & MONITORINFOF_PRIMARY) != 0;
+
+        UINT dpiX = 96, dpiY = 96;
+        HMODULE shcore = LoadLibraryA("Shcore.dll");
+        if (shcore) {
+            typedef HRESULT (WINAPI *GetDpiForMonitorFn)(HMONITOR, int, UINT*, UINT*);
+            auto fn = (GetDpiForMonitorFn)GetProcAddress(shcore, "GetDpiForMonitor");
+            if (fn) fn(hMonitor, 0, &dpiX, &dpiY);
+        }
+
+        DEVMODEW dm = { sizeof(dm) };
+        int refreshRate = 60;
+        if (EnumDisplaySettingsW(mi.szDevice, ENUM_CURRENT_SETTINGS, &dm)) {
+            refreshRate = dm.dmDisplayFrequency;
+        }
+
+        nlohmann::json display = {
+            {"id", devName},
+            {"name", devName},
+            {"isPrimary", isPrimary},
+            {"bounds", {
+                {"x", (int)mi.rcMonitor.left},
+                {"y", (int)mi.rcMonitor.top},
+                {"width", (int)(mi.rcMonitor.right - mi.rcMonitor.left)},
+                {"height", (int)(mi.rcMonitor.bottom - mi.rcMonitor.top)}
+            }},
+            {"workArea", {
+                {"x", (int)mi.rcWork.left},
+                {"y", (int)mi.rcWork.top},
+                {"width", (int)(mi.rcWork.right - mi.rcWork.left)},
+                {"height", (int)(mi.rcWork.bottom - mi.rcWork.top)}
+            }},
+            {"scaleFactor", dpiX / 96.0},
+            {"refreshRate", refreshRate}
+        };
+        data->displays.push_back(display);
+    }
+    return TRUE;
+}
+#endif
+
+std::string WindowManager::getAllDisplays() const {
+#ifdef _WIN32
+    DisplayEnumData data;
+    EnumDisplayMonitors(nullptr, nullptr, MonitorEnumProc, reinterpret_cast<LPARAM>(&data));
+    nlohmann::json j = data.displays;
+    return j.dump();
+#else
+    return "[]";
+#endif
+}
+
+std::string WindowManager::getPrimaryDisplay() const {
+#ifdef _WIN32
+    DisplayEnumData data;
+    EnumDisplayMonitors(nullptr, nullptr, MonitorEnumProc, reinterpret_cast<LPARAM>(&data));
+    for (const auto& d : data.displays) {
+        if (d.value("isPrimary", false)) return d.dump();
+    }
+    if (!data.displays.empty()) return data.displays[0].dump();
+    return "{}";
+#else
+    return "{}";
+#endif
+}
+
+std::string WindowManager::getCursorPosition() const {
+#ifdef _WIN32
+    POINT pt;
+    GetCursorPos(&pt);
+    nlohmann::json j = {{"x", pt.x}, {"y", pt.y}};
+    return j.dump();
+#else
+    return "{\"x\":0,\"y\":0}";
+#endif
+}
+
+// ===== Global Shortcuts Implementation =====
+
+#ifdef _WIN32
+static bool parse_accelerator_keys(const std::string& accelerator, UINT& modifiers, UINT& vk) {
+    modifiers = 0;
+    vk = 0;
+    auto tokens = helpers::split(accelerator, '+');
+    if (tokens.empty()) return false;
+
+    for (size_t i = 0; i < tokens.size(); ++i) {
+        std::string t = helpers::to_lower(helpers::trim(tokens[i]));
+        if (i < tokens.size() - 1) {
+            // Modifiers
+            if (t == "ctrl" || t == "control" || t == "commandorcontrol" || t == "cmd") modifiers |= MOD_CONTROL;
+            else if (t == "alt" || t == "option") modifiers |= MOD_ALT;
+            else if (t == "shift") modifiers |= MOD_SHIFT;
+            else if (t == "win" || t == "super" || t == "meta") modifiers |= MOD_WIN;
+        } else {
+            // Key
+            if (t.size() == 1) {
+                char c = t[0];
+                if (c >= 'a' && c <= 'z') vk = (UINT)toupper(c);
+                else if (c >= '0' && c <= '9') vk = (UINT)c;
+            } else if (t.rfind("f", 0) == 0 && t.size() <= 3) {
+                try {
+                    int fnum = std::stoi(t.substr(1));
+                    if (fnum >= 1 && fnum <= 24) vk = VK_F1 + (fnum - 1);
+                } catch (...) {}
+            } else if (t == "space") vk = VK_SPACE;
+            else if (t == "enter" || t == "return") vk = VK_RETURN;
+            else if (t == "escape" || t == "esc") vk = VK_ESCAPE;
+            else if (t == "tab") vk = VK_TAB;
+            else if (t == "backspace") vk = VK_BACK;
+            else if (t == "delete" || t == "del") vk = VK_DELETE;
+            else if (t == "insert") vk = VK_INSERT;
+            else if (t == "home") vk = VK_HOME;
+            else if (t == "end") vk = VK_END;
+            else if (t == "pageup") vk = VK_PRIOR;
+            else if (t == "pagedown") vk = VK_NEXT;
+            else if (t == "up" || t == "arrowup") vk = VK_UP;
+            else if (t == "down" || t == "arrowdown") vk = VK_DOWN;
+            else if (t == "left" || t == "arrowleft") vk = VK_LEFT;
+            else if (t == "right" || t == "arrowright") vk = VK_RIGHT;
+        }
+    }
+    return (vk != 0);
+}
+#endif
+
+bool WindowManager::registerShortcut(const std::string& accelerator, int id) {
+#ifdef _WIN32
+    UINT modifiers = 0, vk = 0;
+    if (!parse_accelerator_keys(accelerator, modifiers, vk)) return false;
+
+    std::lock_guard<std::mutex> lock(g_win_mutex);
+    if (acceleratorToId_.count(accelerator)) return true; // Already registered
+
+    HWND hwnd = nullptr;
+    if (!windows_.empty()) hwnd = (HWND)windows_.begin()->second;
+
+    int hotkeyId = (id > 0) ? id : nextHotkeyId_++;
+    if (RegisterHotKey(hwnd, hotkeyId, modifiers | 0x4000 /* MOD_NOREPEAT */, vk)) {
+        hotkeys_[hotkeyId] = accelerator;
+        acceleratorToId_[accelerator] = hotkeyId;
+        return true;
+    }
+    return false;
+#else
+    return false;
+#endif
+}
+
+bool WindowManager::unregisterShortcut(const std::string& accelerator) {
+#ifdef _WIN32
+    std::lock_guard<std::mutex> lock(g_win_mutex);
+    auto it = acceleratorToId_.find(accelerator);
+    if (it == acceleratorToId_.end()) return false;
+
+    HWND hwnd = nullptr;
+    if (!windows_.empty()) hwnd = (HWND)windows_.begin()->second;
+
+    UnregisterHotKey(hwnd, it->second);
+    hotkeys_.erase(it->second);
+    acceleratorToId_.erase(it);
+    return true;
+#else
+    return false;
+#endif
+}
+
+void WindowManager::unregisterAllShortcuts() {
+#ifdef _WIN32
+    std::lock_guard<std::mutex> lock(g_win_mutex);
+    HWND hwnd = nullptr;
+    if (!windows_.empty()) hwnd = (HWND)windows_.begin()->second;
+
+    for (const auto& [id, acc] : hotkeys_) {
+        UnregisterHotKey(hwnd, id);
+    }
+    hotkeys_.clear();
+    acceleratorToId_.clear();
+#endif
+}
+
+bool WindowManager::isShortcutRegistered(const std::string& accelerator) const {
+    std::lock_guard<std::mutex> lock(g_win_mutex);
+    return acceleratorToId_.count(accelerator) > 0;
 }
 
 void WindowManager::setDpiAwareness() {

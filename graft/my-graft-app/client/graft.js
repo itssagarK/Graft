@@ -271,7 +271,28 @@
       return {
         readText: () => this.request('clipboard.readText', {}),
         writeText: (text) => this.request('clipboard.writeText', { text }),
-        hasText: () => this.request('clipboard.hasText', {})
+        hasText: () => this.request('clipboard.hasText', {}),
+        readHtml: () => this.request('clipboard.readHtml', {}),
+        writeHtml: (html, text) => this.request('clipboard.writeHtml', { html, text }),
+        hasHtml: () => this.request('clipboard.hasHtml', {}),
+        clear: () => this.request('clipboard.clear', {})
+      };
+    }
+
+    get screen() {
+      return {
+        getAllDisplays: () => this.request('screen.getAllDisplays', {}),
+        getPrimaryDisplay: () => this.request('screen.getPrimaryDisplay', {}),
+        getCursorPosition: () => this.request('screen.getCursorPosition', {})
+      };
+    }
+
+    get shortcuts() {
+      return {
+        register: (accelerator, id) => this.request('shortcuts.register', { accelerator, id }),
+        unregister: (accelerator) => this.request('shortcuts.unregister', { accelerator }),
+        unregisterAll: () => this.request('shortcuts.unregisterAll', {}),
+        isRegistered: (accelerator) => this.request('shortcuts.isRegistered', { accelerator })
       };
     }
 

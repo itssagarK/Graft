@@ -286,7 +286,51 @@ class Graft extends EventEmitter {
     return {
       readText: () => this.request('clipboard.readText', {}),
       writeText: (text: string) => this.request('clipboard.writeText', { text }),
-      hasText: () => this.request('clipboard.hasText', {})
+      hasText: () => this.request('clipboard.hasText', {}),
+      readHtml: () => this.request('clipboard.readHtml', {}),
+      writeHtml: (html: string, text?: string) => this.request('clipboard.writeHtml', { html, text }),
+      hasHtml: () => this.request('clipboard.hasHtml', {}),
+      clear: () => this.request('clipboard.clear', {})
+    };
+  }
+
+  // Screen & Display API
+  get screen() {
+    return {
+      getAllDisplays: (): Promise<Array<{
+        id: string;
+        name: string;
+        isPrimary: boolean;
+        bounds: { x: number; y: number; width: number; height: number };
+        workArea: { x: number; y: number; width: number; height: number };
+        scaleFactor: number;
+        refreshRate: number;
+      }>> => this.request('screen.getAllDisplays', {}),
+      getPrimaryDisplay: (): Promise<{
+        id: string;
+        name: string;
+        isPrimary: boolean;
+        bounds: { x: number; y: number; width: number; height: number };
+        workArea: { x: number; y: number; width: number; height: number };
+        scaleFactor: number;
+        refreshRate: number;
+      }> => this.request('screen.getPrimaryDisplay', {}),
+      getCursorPosition: (): Promise<{ x: number; y: number }> =>
+        this.request('screen.getCursorPosition', {})
+    };
+  }
+
+  // Global Shortcuts API
+  get shortcuts() {
+    return {
+      register: (accelerator: string, id?: number) =>
+        this.request('shortcuts.register', { accelerator, id }),
+      unregister: (accelerator: string) =>
+        this.request('shortcuts.unregister', { accelerator }),
+      unregisterAll: () =>
+        this.request('shortcuts.unregisterAll', {}),
+      isRegistered: (accelerator: string): Promise<{ isRegistered: boolean }> =>
+        this.request('shortcuts.isRegistered', { accelerator })
     };
   }
 
