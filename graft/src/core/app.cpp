@@ -568,6 +568,15 @@ void App::setup_handlers() {
         return "{\"ok\":true, \"data\":{\"fullscreen\":" + std::string(fs ? "true" : "false") + "}}";
     });
 
+    router_->register_handler("window.setPositionPreset", [](const std::string& window_id, const std::string& args) -> std::string {
+        try {
+            auto j = nlohmann::json::parse(args);
+            std::string preset = j.value("preset", "center");
+            WindowManager::instance().setPositionPreset(window_id, preset);
+            return "{\"ok\":true}";
+        } catch (...) { return "{\"ok\":false}"; }
+    });
+
     router_->register_handler("window.show", [](const std::string& window_id, const std::string& args) -> std::string {
         WindowManager::instance().show(window_id);
         return "{\"ok\":true}";

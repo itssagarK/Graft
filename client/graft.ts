@@ -215,7 +215,29 @@ class Graft extends EventEmitter {
       showNotification: (title: string, message: string) => this.request('os.showNotification', { title, message }),
       openPath: (path: string) => this.request('os.openPath', { path }),
       showItemInFolder: (path: string) => this.request('os.showItemInFolder', { path }),
-      registerShortcut: (id: number, modifiers: number, vk: number) => this.request('os.registerShortcut', { id, modifiers, vk })
+      registerShortcut: (id: number, modifiers: number, vk: number) => this.request('os.registerShortcut', { id, modifiers, vk }),
+      beep: (frequency?: number, duration?: number) => this.request('os.beep', { frequency, duration }),
+      playSystemSound: (type: 'ok' | 'asterisk' | 'exclamation' | 'hand' | 'question' | 'info' | 'warn' | 'error') =>
+        this.request('os.playSystemSound', { type }),
+      playAudioFile: (path: string, sync: boolean = false) =>
+        this.request('os.playAudioFile', { path, sync })
+    };
+  }
+
+  // Network API
+  get network() {
+    return {
+      getStatus: (): Promise<{ isConnected: boolean; isConfigured: boolean; isLan: boolean; isModem: boolean; isProxy: boolean }> =>
+        this.request('os.getNetworkStatus', {}),
+      getInterfaces: (): Promise<Array<{
+        name: string;
+        description: string;
+        status: string;
+        isPhysical: boolean;
+        mac: string;
+        ipv4: string[];
+        ipv6: string[];
+      }>> => this.request('os.getNetworkInterfaces', {})
     };
   }
 
@@ -229,6 +251,8 @@ class Graft extends EventEmitter {
         height?: number;
         url?: string;
         borderless?: boolean;
+        vibrancy?: boolean;
+        vibrancyType?: string;
       }) => this.request('window.create', options),
       setTitle: (title: string) => this.request('window.setTitle', { title }),
       minimize: () => this.request('window.minimize', {}),
@@ -239,6 +263,8 @@ class Graft extends EventEmitter {
       hide: () => this.request('window.hide', {}),
       focus: () => this.request('window.focus', {}),
       center: () => this.request('window.center', {}),
+      setPositionPreset: (preset: 'center' | 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right' | 'left-half' | 'right-half' | 'top-half' | 'bottom-half') =>
+        this.request('window.setPositionPreset', { preset }),
       setSize: (width: number, height: number) =>
         this.request('window.setSize', { width, height }),
       getSize: () => this.request('window.getSize', {}),
@@ -266,6 +292,8 @@ class Graft extends EventEmitter {
     return {
       set: (key: string, value: any, encrypt: boolean = false) => this.request('storage.set', { key, value, encrypt }),
       get: (key: string) => this.request('storage.get', { key }),
+      secureSet: (key: string, value: any) => this.request('storage.secureSet', { key, value }),
+      secureGet: (key: string) => this.request('storage.secureGet', { key }),
       delete: (key: string) => this.request('storage.delete', { key }),
       clear: () => this.request('storage.clear', {})
     };

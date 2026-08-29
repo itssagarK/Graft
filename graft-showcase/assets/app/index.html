@@ -157,6 +157,9 @@
         <div class="tab" data-tab="dialogs" onclick="switchTab('dialogs', this)">Native Dialogs</div>
         <div class="tab" data-tab="screen" onclick="switchTab('screen', this)">Screen & Displays</div>
         <div class="tab" data-tab="shortcuts" onclick="switchTab('shortcuts', this)">Global Shortcuts & Clipboard</div>
+        <div class="tab" data-tab="audio" onclick="switchTab('audio', this)">Audio & Sound</div>
+        <div class="tab" data-tab="network" onclick="switchTab('network', this)">Network & Connectivity</div>
+        <div class="tab" data-tab="secure" onclick="switchTab('secure', this)">DPAPI Storage & Window Snapping</div>
     </div>
 
     <div class="main">
@@ -273,6 +276,68 @@
                         <button class="btn btn-outline" onclick="readHtmlClip()">Paste HTML</button>
                     </div>
                     <pre id="clipboard-output" style="font-size:0.75rem;">// Click above to test rich clipboard</pre>
+                </div>
+            </div>
+        </div>
+
+        <!-- AUDIO PANEL -->
+        <div class="panel" id="panel-audio">
+            <div class="grid">
+                <div class="card">
+                    <div class="card-title">Hardware Motherboard Beep</div>
+                    <span class="api-tag">os.beep(frequency, duration)</span>
+                    <div style="display:flex; gap:10px; margin-top:10px;">
+                        <button class="btn" onclick="callNative('os.beep', { frequency: 800, duration: 250 })">800Hz Beep</button>
+                        <button class="btn btn-outline" onclick="callNative('os.beep', { frequency: 1200, duration: 150 })">1200Hz Beep</button>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-title">System Audio Alerts</div>
+                    <span class="api-tag">os.playSystemSound(type)</span>
+                    <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:10px;">
+                        <button class="btn btn-outline" onclick="callNative('os.playSystemSound', { type: 'ok' })">OK</button>
+                        <button class="btn btn-outline" onclick="callNative('os.playSystemSound', { type: 'asterisk' })">Asterisk</button>
+                        <button class="btn btn-outline" onclick="callNative('os.playSystemSound', { type: 'exclamation' })">Warning</button>
+                        <button class="btn btn-outline" onclick="callNative('os.playSystemSound', { type: 'hand' })">Error Hand</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- NETWORK PANEL -->
+        <div class="panel" id="panel-network">
+            <div class="card" style="width: 100%;">
+                <div class="card-title">Network Adapters & Connectivity</div>
+                <span class="api-tag">network.getInterfaces() / network.getStatus()</span>
+                <div style="display:flex; gap:10px; margin-bottom:15px;">
+                    <button class="btn" onclick="loadNetwork()">Scan Adapters & IP Addresses</button>
+                </div>
+                <pre id="network-output">// Click to scan network interfaces...</pre>
+            </div>
+        </div>
+
+        <!-- SECURE STORAGE & WINDOW SNAPPING PANEL -->
+        <div class="panel" id="panel-secure">
+            <div class="grid">
+                <div class="card">
+                    <div class="card-title">DPAPI Hardware-Encrypted Storage</div>
+                    <span class="api-tag">storage.secureSet() / secureGet()</span>
+                    <div style="display:flex; gap:10px; margin-bottom:10px;">
+                        <button class="btn" onclick="saveSecureData()">Save DPAPI Secret</button>
+                        <button class="btn btn-outline" onclick="readSecureData()">Read DPAPI Secret</button>
+                    </div>
+                    <div id="secure-output" style="font-size:0.8rem; color:var(--emerald);">// DPAPI uses Windows user master key</div>
+                </div>
+                <div class="card">
+                    <div class="card-title">Native Window Snap Presets</div>
+                    <span class="api-tag">window.setPositionPreset(preset)</span>
+                    <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:10px;">
+                        <button class="btn btn-outline" onclick="callNative('window.setPositionPreset', { preset: 'center' })">Center</button>
+                        <button class="btn btn-outline" onclick="callNative('window.setPositionPreset', { preset: 'top-left' })">Top Left</button>
+                        <button class="btn btn-outline" onclick="callNative('window.setPositionPreset', { preset: 'top-right' })">Top Right</button>
+                        <button class="btn btn-outline" onclick="callNative('window.setPositionPreset', { preset: 'left-half' })">Left Half</button>
+                        <button class="btn btn-outline" onclick="callNative('window.setPositionPreset', { preset: 'right-half' })">Right Half</button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -403,6 +468,27 @@
         async function readHtmlClip() {
             const html = await callNative('clipboard.readHtml');
             document.getElementById('clipboard-output').innerText = html || '// Clipboard does not contain HTML data.';
+        }
+
+        async function loadNetwork() {
+            const output = document.getElementById('network-output');
+            output.innerText = 'Scanning network adapters...';
+            const [status, ifaces] = await Promise.all([
+                callNative('os.getNetworkStatus'),
+                callNative('os.getNetworkInterfaces')
+            ]);
+            output.innerText = JSON.stringify({ connectivity: status, adapters: ifaces }, null, 2);
+        }
+
+        async function saveSecureData() {
+            const token = "secure-user-token-" + Math.floor(Math.random() * 100000);
+            await callNative('storage.secureSet', { key: 'userSecretKey', value: { token, savedAt: new Date().toISOString() } });
+            document.getElementById('secure-output').innerText = `✅ DPAPI Protected Secret saved: ${token}`;
+        }
+
+        async function readSecureData() {
+            const val = await callNative('storage.secureGet', { key: 'userSecretKey' });
+            document.getElementById('secure-output').innerText = val ? `🔓 Decrypted with Hardware DPAPI: ${JSON.stringify(val)}` : '❌ No secret found.';
         }
 
         window.addEventListener('graft-event', (e) => {

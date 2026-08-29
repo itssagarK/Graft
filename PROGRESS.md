@@ -1,10 +1,14 @@
 ## Recent Activity
 
 ### August 29, 2026
+- **DPAPI Hardware Secure Storage:** [NEW] Implemented Windows DPAPI user-credential encryption (`storage.secureSet`, `storage.secureGet`) in `store_plugin.cpp` via `CryptProtectData`/`CryptUnprotectData` for zero-configuration, hardware-backed secret management.
+- **Native OS Multimedia Audio Feedback:** [NEW] Added `os.beep(frequency, duration)`, `os.playSystemSound(type)`, and `os.playAudioFile(path, sync)` in `os_plugin.cpp` via Win32 `Beep`, `MessageBeep`, and `PlaySoundW`.
+- **Network Adapters & Connectivity Inspection:** [NEW] Implemented `network.getStatus()` and `network.getInterfaces()` in `os_plugin.cpp` via `iphlpapi.lib` (`GetAdaptersAddresses`) and `wininet.lib`, discovering active adapters, physical status, MAC addresses, and IPv4/IPv6 addresses.
+- **Smart Window Snapping & Positioning Presets:** [NEW] Implemented `window.setPositionPreset(preset)` in `WindowManager` and `app.cpp` supporting `"center"`, `"top-left"`, `"top-right"`, `"bottom-left"`, `"bottom-right"`, `"left-half"`, `"right-half"`, `"top-half"`, and `"bottom-half"`, respecting multi-monitor work areas and taskbar bounds.
 - **Native Screen & Multi-Display Engine:** [NEW] Implemented `screen.getAllDisplays`, `screen.getPrimaryDisplay`, and `screen.getCursorPosition` across core `WindowManager`, `app.cpp`, and client SDKs to query monitor geometries, work areas, DPI scales, and refresh rates.
 - **Global Shortcut & Accelerator Engine:** [NEW] Built human-readable accelerator string parser and system-wide hotkey manager (`shortcuts.register`, `shortcuts.unregister`, `shortcuts.unregisterAll`, `shortcuts.isRegistered`) with `WM_HOTKEY` event dispatching (`shortcut:triggered`).
 - **Rich HTML & System Clipboard API:** [NEW] Enhanced `graft-clipboard` with `clipboard.writeHtml`, `clipboard.readHtml`, `clipboard.hasHtml`, and `clipboard.clear` using standard Windows `CF_HTML` format and unicode fallbacks.
-- **Showcase Dashboard Expansion:** [NEW] Added live interactive panels for Screen/Displays inspection and Global Hotkeys/HTML Clipboard testing to `graft-showcase`.
+- **Showcase Dashboard Expansion:** [NEW] Added live interactive panels for Screen/Displays, Global Hotkeys/HTML Clipboard, Audio/Sound, Network topology, and DPAPI Hardware Storage/Window Snapping to `graft-showcase`.
 - **Queued Script Injection Fix:** [DONE] Fixed pending script queue processing in `webview_win.cpp` during initialization so `window.__GRAFT_TOKEN__`, `window.__GRAFT_PIPE__`, and `window.__GRAFT_PORT__` are guaranteed to inject on document creation.
 - **Window Vibrancy & Multi-Window IPC:** [DONE] Ensured `WS_EX_LAYERED` is set before configuring transparency in `setVibrancy` in `window_manager.cpp`, and added `vibrancy` and `vibrancyType` parameters to `window.create` IPC handler in `app.cpp`.
 - **Sidecar Host Sandbox Context:** [DONE] Passed application path from `loader.cpp` to `graft-plugin-host.exe` and implemented `host_get_app_path()` in `tools/plugin-host/main.cpp` for out-of-process sandboxed plugins.

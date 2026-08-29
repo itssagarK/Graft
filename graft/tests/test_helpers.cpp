@@ -69,6 +69,10 @@ TEST(test_get_content_type) {
 }
 
 #ifdef _WIN32
+#include <windows.h>
+#include <wincrypt.h>
+#pragma comment(lib, "crypt32.lib")
+
 TEST(test_aes256_encryption) {
     std::string secret = "GraftUltraSecurePayload123";
     std::string key = "supersecretkey999";
@@ -76,6 +80,33 @@ TEST(test_aes256_encryption) {
     ASSERT_EQ(enc.empty(), false);
     std::string dec = graft::helpers::decrypt_aes256(enc, key);
     ASSERT_EQ(secret, dec);
+}
+
+TEST(test_dpapi_encryption) {
+    std::string payload = "DPAPISensitiveToken999";
+    DATA_BLOB in_blob;
+    in_blob.pbData = (BYTE*)payload.data();
+    in_blob.cbData = (DWORD)payload.size();
+
+    DATA_BLOB out_blob;
+    BOOL res = CryptProtectData(&in_blob, L"Test", nullptr, nullptr, nullptr, 0, &out_blob);
+    ASSERT_EQ(res != FALSE, true);
+
+    std::vector<unsigned char> data(out_blob.pbData, out_blob.pbData + out_blob.cbData);
+    LocalFree(out_blob.pbData);
+
+    DATA_BLOB unprotect_in;
+    unprotect_in.pbData = data.data();
+    unprotect_in.cbData = (DWORD)data.size();
+
+    DATA_BLOB unprotect_out;
+    BOOL unprotect_res = CryptUnprotectData(&unprotect_in, nullptr, nullptr, nullptr, nullptr, 0, &unprotect_out);
+    ASSERT_EQ(unprotect_res != FALSE, true);
+
+    std::string decrypted((char*)unprotect_out.pbData, unprotect_out.cbData);
+    LocalFree(unprotect_out.pbData);
+
+    ASSERT_EQ(decrypted, payload);
 }
 #endif
 
@@ -94,6 +125,7 @@ int main() {
     test_get_content_type();
 #ifdef _WIN32
     test_aes256_encryption();
+    test_dpapi_encryption();
 #endif
     
     std::cout << "All tests passed!" << std::endl;

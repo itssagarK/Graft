@@ -256,6 +256,72 @@ void WindowManager::center(const std::string& id) {
 #endif
 }
 
+void WindowManager::setPositionPreset(const std::string& id, const std::string& preset) {
+    NativeHandle handle = getHandle(id);
+    if (!handle) return;
+
+#ifdef _WIN32
+    HWND hwnd = (HWND)handle;
+    HMONITOR hMonitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+    MONITORINFO mi = { sizeof(mi) };
+    if (!GetMonitorInfoW(hMonitor, &mi)) return;
+
+    RECT work = mi.rcWork;
+    int workWidth = work.right - work.left;
+    int workHeight = work.bottom - work.top;
+
+    int winWidth, winHeight;
+    getSize(id, winWidth, winHeight);
+
+    std::string p = helpers::to_lower(helpers::trim(preset));
+    if (p == "center") {
+        center(id);
+        return;
+    }
+
+    int targetX = work.left;
+    int targetY = work.top;
+    int targetW = winWidth;
+    int targetH = winHeight;
+
+    if (p == "top-left") {
+        targetX = work.left;
+        targetY = work.top;
+    } else if (p == "top-right") {
+        targetX = work.right - winWidth;
+        targetY = work.top;
+    } else if (p == "bottom-left") {
+        targetX = work.left;
+        targetY = work.bottom - winHeight;
+    } else if (p == "bottom-right") {
+        targetX = work.right - winWidth;
+        targetY = work.bottom - winHeight;
+    } else if (p == "left-half") {
+        targetX = work.left;
+        targetY = work.top;
+        targetW = workWidth / 2;
+        targetH = workHeight;
+    } else if (p == "right-half") {
+        targetX = work.left + (workWidth / 2);
+        targetY = work.top;
+        targetW = workWidth / 2;
+        targetH = workHeight;
+    } else if (p == "top-half") {
+        targetX = work.left;
+        targetY = work.top;
+        targetW = workWidth;
+        targetH = workHeight / 2;
+    } else if (p == "bottom-half") {
+        targetX = work.left;
+        targetY = work.top + (workHeight / 2);
+        targetW = workWidth;
+        targetH = workHeight / 2;
+    }
+
+    SetWindowPos(hwnd, nullptr, targetX, targetY, targetW, targetH, SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+#endif
+}
+
 void WindowManager::minimize(const std::string& id) {
     NativeHandle handle = getHandle(id);
     if (!handle || isMinimized(id)) return;

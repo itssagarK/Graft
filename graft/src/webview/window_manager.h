@@ -101,6 +101,7 @@ public:
     void setPosition(const std::string& id, int x, int y);
     void getPosition(const std::string& id, int& x, int& y) const;
     void center(const std::string& id);
+    void setPositionPreset(const std::string& id, const std::string& preset);
     void minimize(const std::string& id);
     void maximize(const std::string& id);
     void unmaximize(const std::string& id);

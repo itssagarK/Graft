@@ -215,7 +215,17 @@
         showNotification: (title, message) => this.request('os.showNotification', { title, message }),
         openPath: (path) => this.request('os.openPath', { path }),
         showItemInFolder: (path) => this.request('os.showItemInFolder', { path }),
-        registerShortcut: (id, modifiers, vk) => this.request('os.registerShortcut', { id, modifiers, vk })
+        registerShortcut: (id, modifiers, vk) => this.request('os.registerShortcut', { id, modifiers, vk }),
+        beep: (frequency, duration) => this.request('os.beep', { frequency, duration }),
+        playSystemSound: (type) => this.request('os.playSystemSound', { type }),
+        playAudioFile: (path, sync = false) => this.request('os.playAudioFile', { path, sync })
+      };
+    }
+
+    get network() {
+      return {
+        getStatus: () => this.request('os.getNetworkStatus', {}),
+        getInterfaces: () => this.request('os.getNetworkInterfaces', {})
       };
     }
 
@@ -231,6 +241,7 @@
         hide: () => this.request('window.hide', {}),
         focus: () => this.request('window.focus', {}),
         center: () => this.request('window.center', {}),
+        setPositionPreset: (preset) => this.request('window.setPositionPreset', { preset }),
         setSize: (width, height) => this.request('window.setSize', { width, height }),
         getSize: () => this.request('window.getSize', {}),
         setPosition: (x, y) => this.request('window.setPosition', { x, y }),
@@ -252,6 +263,8 @@
       return {
         set: (key, value, encrypt = false) => this.request('storage.set', { key, value, encrypt }),
         get: (key) => this.request('storage.get', { key }),
+        secureSet: (key, value) => this.request('storage.secureSet', { key, value }),
+        secureGet: (key) => this.request('storage.secureGet', { key }),
         delete: (key) => this.request('storage.delete', { key }),
         clear: () => this.request('storage.clear', {})
       };
