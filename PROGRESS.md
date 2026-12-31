@@ -1,5 +1,15 @@
 ## Recent Activity
 
+### December 31, 2026
+- **Hot-Reload 2.0 (Battle Plan Phase 2.2):** [DONE] Hardened plugin hot-reloading and IPC queueing across `Registry`, `PluginLoader`, and `HotReload`:
+  - Fixed stale-handler use-after-free in `Registry::get_handler()` by re-looking up the plugin handler after reload completes and keeping `get_handler()`/`has_method()` queuing during temporary unload/reload gaps.
+  - Added in-flight call tracking (`in_flight_calls_`, `wait_for_plugin_idle()`) with RAII guard so `FreeLibrary`/unload waits for active plugin calls to finish.
+  - Added timeout handling (`wait_for_plugin()` / `wait_for_plugin_idle()` default 10s), `is_plugin_reloading()`, and clean JSON error responses when a reload fails or times out.
+  - Added mutex protection to `PluginLoader::Impl`, RAII `ReloadGuard` in `PluginLoader::reload_plugin()`, and `PluginLoader::find_plugin_by_path()` so `HotReload` correctly maps DLL names (e.g., `graft-fs.dll` -> `fs`).
+  - Added `FILE_ACTION_RENAMED_NEW_NAME` handling in `HotReload` for atomic compiler/linker DLL writes.
+  - Added `test-hot-reload` multithreaded test suite (`graft/tests/test_hot_reload.cpp`) — verified on Windows with VS 18 2026 (`19/19 passed`), `test-helpers` (`All tests passed!`), and full `graft.exe` build.
+- **Repository Sync Verification:** [DONE] Fetched all branches and tags from `https://github.com/itssagarK/Graft` (`origin`) and ran `git pull origin main`. Confirmed local `main` is already up to date with `origin/main` at `b2dbc1173da73abc79f2e2dc6c4acc912c2da801` (August 29, 2026), with no new tags or remote branches ahead of `main`. Noted an unmapped submodule entry (`neutralkit2`) reported by `git submodule status`.
+
 ### August 29, 2026
 - **DPAPI Hardware Secure Storage:** [NEW] Implemented Windows DPAPI user-credential encryption (`storage.secureSet`, `storage.secureGet`) in `store_plugin.cpp` via `CryptProtectData`/`CryptUnprotectData` for zero-configuration, hardware-backed secret management.
 - **Native OS Multimedia Audio Feedback:** [NEW] Added `os.beep(frequency, duration)`, `os.playSystemSound(type)`, and `os.playAudioFile(path, sync)` in `os_plugin.cpp` via Win32 `Beep`, `MessageBeep`, and `PlaySoundW`.

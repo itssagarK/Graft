@@ -30,7 +30,7 @@ This plan is divided into 5 strategic phases. Each phase is designed to solve a 
 - [ ] **Auto-Fix:** Add the ability for Graft to download and install missing runtimes automatically.
 
 ### 2.2 Hot-Reload 2.0
-- [ ] **Native HMR:** Implement a DLL watcher. When a plugin is recompiled, Graft should:
+- [x] **Native HMR:** Implement a DLL watcher. When a plugin is recompiled, Graft should:
     1. Temporarily queue IPC requests.
     2. Unload the old DLL.
     3. Load the new DLL.

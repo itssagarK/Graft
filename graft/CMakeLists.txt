@@ -325,6 +325,16 @@ endif()
 add_executable(test-helpers tests/test_helpers.cpp src/core/helpers.cpp)
 target_include_directories(test-helpers PRIVATE src)
 
+add_executable(test-hot-reload
+  tests/test_hot_reload.cpp
+  src/plugins_system/registry.cpp
+  src/plugins_system/loader.cpp
+  src/ipc/pipe_client.cpp
+  src/core/logger.cpp
+  src/core/helpers.cpp
+)
+target_include_directories(test-hot-reload PRIVATE src lib include)
+
 # Integration Test Plugin
 add_graft_plugin(integration_test_plugin
   tests/integration/test_plugin.cpp

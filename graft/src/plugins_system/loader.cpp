@@ -8,6 +8,8 @@
 #include <map>
 #include <atomic>
 #include <thread>
+#include <mutex>
+#include <filesystem>
 
 #ifdef _WIN32
   #include <windows.h>
@@ -28,6 +30,7 @@ PluginInfo::PluginInfo() = default;
 PluginInfo::~PluginInfo() = default;
 
 struct PluginLoader::Impl {
+    mutable std::mutex mutex;
     std::map<std::string, std::shared_ptr<PluginInfo>> plugins;
     GraftContext ctx;
 };
@@ -204,6 +207,7 @@ std::shared_ptr<PluginInfo> PluginLoader::load_plugin(const std::string& name, c
     if (sandbox) {
         if (load_sandboxed(plugin)) {
             plugin->loaded = true;
+            std::lock_guard<std::mutex> lock(impl_->mutex);
             impl_->plugins[name] = plugin;
             return plugin;
         }
@@ -232,14 +236,25 @@ std::shared_ptr<PluginInfo> PluginLoader::load_plugin(const std::string& name, c
     }
 
     plugin->loaded = true;
-    impl_->plugins[name] = plugin;
+    {
+        std::lock_guard<std::mutex> lock(impl_->mutex);
+        impl_->plugins[name] = plugin;
+    }
     return plugin;
 }
 
 bool PluginLoader::unload_plugin(const std::string& name) {
-    auto it = impl_->plugins.find(name);
-    if (it == impl_->plugins.end()) return false;
-    auto plugin = it->second;
+    std::shared_ptr<PluginInfo> plugin;
+    {
+        std::lock_guard<std::mutex> lock(impl_->mutex);
+        auto it = impl_->plugins.find(name);
+        if (it == impl_->plugins.end()) return false;
+        plugin = it->second;
+        impl_->plugins.erase(it);
+    }
+
+    Registry::instance().unregister_plugin(name);
+    Registry::instance().wait_for_plugin_idle(name);
 
     if (plugin->sandboxed) {
 #ifdef _WIN32
@@ -265,8 +280,6 @@ bool PluginLoader::unload_plugin(const std::string& name) {
 #endif
     }
 
-    Registry::instance().unregister_plugin(name);
-    impl_->plugins.erase(it);
     return true;
 }
 
@@ -277,24 +290,53 @@ bool PluginLoader::reload_plugin(const std::string& name) {
     std::string path = plugin->path;
     bool sandbox = plugin->sandboxed;
 
-    // Signal start of reload to pause IPC (IPC Queuing)
+    // Signal start of reload to pause new IPC calls and ensure RAII cleanup on any exit path.
     Registry::instance().set_plugin_reloading(name);
+    struct ReloadGuard {
+        std::string plugin_name;
+        ~ReloadGuard() {
+            Registry::instance().clear_plugin_reloading(plugin_name);
+        }
+    } guard{name};
+
+    // Wait for any already-running calls into the old DLL to complete before unloading.
+    if (!Registry::instance().wait_for_plugin_idle(name)) {
+        GLOG_ERROR("Aborting reload for plugin " + name + ": active calls did not drain in time.");
+        return false;
+    }
 
     unload_plugin(name);
-    bool success = load_plugin(name, path, sandbox) != nullptr;
-
-    // Signal completion of reload to resume IPC
-    Registry::instance().clear_plugin_reloading(name);
-    
-    return success;
+    return load_plugin(name, path, sandbox) != nullptr;
 }
 
 std::shared_ptr<PluginInfo> PluginLoader::get_plugin(const std::string& name) {
+    std::lock_guard<std::mutex> lock(impl_->mutex);
     auto it = impl_->plugins.find(name);
     return (it != impl_->plugins.end()) ? it->second : nullptr;
 }
 
+std::string PluginLoader::find_plugin_by_path(const std::string& filename_or_path) const {
+    std::string target_name = helpers::to_lower(
+        std::filesystem::path(filename_or_path).filename().string()
+    );
+    std::string target_norm = helpers::to_lower(helpers::normalize_path(filename_or_path));
+
+    std::lock_guard<std::mutex> lock(impl_->mutex);
+    for (const auto& [name, plugin] : impl_->plugins) {
+        if (!plugin) continue;
+        std::string plugin_norm = helpers::to_lower(helpers::normalize_path(plugin->path));
+        std::string plugin_file = helpers::to_lower(
+            std::filesystem::path(plugin->path).filename().string()
+        );
+        if (plugin_norm == target_norm || (!target_name.empty() && plugin_file == target_name)) {
+            return name;
+        }
+    }
+    return "";
+}
+
 std::vector<std::shared_ptr<PluginInfo>> PluginLoader::get_all_plugins() const {
+    std::lock_guard<std::mutex> lock(impl_->mutex);
     std::vector<std::shared_ptr<PluginInfo>> result;
     for (const auto& [name, plugin] : impl_->plugins) result.push_back(plugin);
     return result;
@@ -302,7 +344,10 @@ std::vector<std::shared_ptr<PluginInfo>> PluginLoader::get_all_plugins() const {
 
 void PluginLoader::cleanup() {
     std::vector<std::string> names;
-    for (const auto& [name, plugin] : impl_->plugins) names.push_back(name);
+    {
+        std::lock_guard<std::mutex> lock(impl_->mutex);
+        for (const auto& [name, plugin] : impl_->plugins) names.push_back(name);
+    }
     for (const auto& name : names) unload_plugin(name);
 }
 
