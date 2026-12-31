@@ -103,31 +103,37 @@ void HotReload::start_watching(const std::string& plugin_dir) {
 
                         // Check if it's a .dll file
                         if (helpers::ends_with(helpers::to_lower(filename), ".dll")) {
-                            // Extract plugin name (filename without extension)
-                            std::string plugin_name = filename.substr(0, filename.size() - 4);
-
-                            // Debounce: check modification action
+                            // Debounce: check modification, creation, or atomic rename completion
                             if (notify->Action == FILE_ACTION_MODIFIED ||
-                                notify->Action == FILE_ACTION_ADDED) {
+                                notify->Action == FILE_ACTION_ADDED ||
+                                notify->Action == FILE_ACTION_RENAMED_NEW_NAME) {
                                 
                                 std::lock_guard<std::mutex> lock(impl_->mutex);
 
-                                GLOG_INFO("Plugin file changed: " + filename);
+                                auto& loader = PluginLoader::instance();
+                                // Resolve registered plugin name from DLL filename (e.g. graft-fs.dll -> fs)
+                                std::string plugin_name = loader.find_plugin_by_path(filename);
+                                if (plugin_name.empty()) {
+                                    plugin_name = filename.substr(0, filename.size() - 4);
+                                }
+
+                                GLOG_INFO("Plugin file changed: " + filename + " (plugin: " + plugin_name + ")");
 
                                 // Small delay to allow file write to complete
                                 std::this_thread::sleep_for(std::chrono::milliseconds(200));
 
-                                // Attempt reload
-                                auto& loader = PluginLoader::instance();
+                                // Attempt reload if currently loaded
                                 if (loader.reload_plugin(plugin_name)) {
                                     GLOG_INFO("Plugin hot-reloaded: " + plugin_name);
                                 } else {
-                                    GLOG_WARN("Plugin hot-reload failed: " + plugin_name);
+                                    GLOG_WARN("Plugin hot-reload skipped or failed: " + plugin_name);
                                 }
 
                                 if (impl_->callback) {
                                     std::string action =
-                                        (notify->Action == FILE_ACTION_ADDED) ? "added" : "modified";
+                                        (notify->Action == FILE_ACTION_ADDED || notify->Action == FILE_ACTION_RENAMED_NEW_NAME)
+                                            ? "added"
+                                            : "modified";
                                     impl_->callback(plugin_name, action);
                                 }
                             }

@@ -42,6 +42,7 @@ public:
     bool unload_plugin(const std::string& name);
     bool reload_plugin(const std::string& name);
     std::shared_ptr<PluginInfo> get_plugin(const std::string& name);
+    std::string find_plugin_by_path(const std::string& filename_or_path) const;
 
     std::vector<std::shared_ptr<PluginInfo>> get_all_plugins() const;
 
