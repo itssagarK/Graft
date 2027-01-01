@@ -1,5 +1,12 @@
 ## Recent Activity
 
+### January 1, 2027
+- **`graft-vcs` Part 1 — Storage & Object Model (Milestone M1):** [DONE] Implemented the content-addressed storage and SQLite metadata foundation on `feat/vcs-part1-storage` without modifying ABI v2 or existing built-in plugins:
+  - Added `vcs_types.h` (`ObjectId`, `TreeEntry`, `CommitMeta`, `BranchInfo`, 64 MiB blob safety cap).
+  - Added `ObjectStore` (`object_store.h/.cpp`): SHA-256 hashing via Windows CNG (`bcrypt.lib`), zlib compression/decompression via `miniz` 3.0.2, `GVCS1` header + uncompressed size check, atomic temp-file + `MoveFileExW` writes, content deduplication, strict 64-hex ObjectId validation, and SHA-256 integrity verification on read.
+  - Added `RepoDb` (`repo_db.h/.cpp`): SQLite3 (amalgamation `3.50.4`) in WAL mode with `branches`, `commits` (+ indexed branch/time query), `tree_entries`, and `meta` (`HEAD`, `schema_version`), RAII statement/transaction guards, and order-independent `compute_tree_id()` / `compute_commit_id()`.
+  - Integrated `sqlite3_amalgamation` and `miniz` (`graft_miniz` direct zlib sources to stay compatible with CMake 4.x) via `FetchContent` in `graft/CMakeLists.txt`.
+  - Added `test-vcs-storage` (`graft/tests/test_vcs_storage.cpp`) — verified on Windows (VS 18 2026, Release x64): `42/42 passed`, `test-helpers`: `All tests passed!`, and full `graft.exe` + 6 built-in plugin build.
 ### December 31, 2026
 - **Hot-Reload 2.0 (Battle Plan Phase 2.2):** [DONE] Hardened plugin hot-reloading and IPC queueing across `Registry`, `PluginLoader`, and `HotReload`:
   - Fixed stale-handler use-after-free in `Registry::get_handler()` by re-looking up the plugin handler after reload completes and keeping `get_handler()`/`has_method()` queuing during temporary unload/reload gaps.
