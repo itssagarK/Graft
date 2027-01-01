@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(graft VERSION 1.0.0 LANGUAGES CXX)
+project(graft VERSION 1.0.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -321,9 +321,59 @@ elseif(WEBVIEW2_SDK_DIR)
   endif()
 endif()
 
+# --- graft-vcs Part 1: Storage & Object Model (SQLite3 + zlib/miniz + SHA-256 CNG) ---
+include(FetchContent)
+
+FetchContent_Declare(
+  sqlite3_amalgamation
+  URL https://www.sqlite.org/2025/sqlite-amalgamation-3500400.zip
+  DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+)
+FetchContent_MakeAvailable(sqlite3_amalgamation)
+
+add_library(graft_sqlite3 STATIC ${sqlite3_amalgamation_SOURCE_DIR}/sqlite3.c)
+target_include_directories(graft_sqlite3 PUBLIC ${sqlite3_amalgamation_SOURCE_DIR})
+set_target_properties(graft_sqlite3 PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
+set(FETCHCONTENT_QUIET OFF)
+FetchContent_Declare(
+  miniz
+  URL https://github.com/richgel999/miniz/archive/refs/tags/3.0.2.zip
+  DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+  SOURCE_SUBDIR non_existent_subdir_to_skip_cmake
+)
+FetchContent_MakeAvailable(miniz)
+
+# Build only zlib deflate/inflate sources (avoids CMake <3.5 error in upstream miniz 3.0.2 CMakeLists.txt)
+set(MINIZ_EXPORT_INC "${CMAKE_CURRENT_BINARY_DIR}/miniz_export_inc")
+file(WRITE "${MINIZ_EXPORT_INC}/miniz_export.h" "#ifndef MINIZ_EXPORT_H\n#define MINIZ_EXPORT_H\n#define MINIZ_EXPORT\n#endif\n")
+
+add_library(graft_miniz STATIC
+  ${miniz_SOURCE_DIR}/miniz.c
+  ${miniz_SOURCE_DIR}/miniz_tdef.c
+  ${miniz_SOURCE_DIR}/miniz_tinfl.c
+)
+target_include_directories(graft_miniz PUBLIC ${miniz_SOURCE_DIR} ${MINIZ_EXPORT_INC})
+target_compile_definitions(graft_miniz PUBLIC MINIZ_NO_ARCHIVE_APIS MINIZ_NO_STDIO)
+set_target_properties(graft_miniz PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
+add_library(graft_vcs_storage STATIC
+  plugins/graft-vcs/object_store.cpp
+  plugins/graft-vcs/repo_db.cpp
+)
+target_include_directories(graft_vcs_storage PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/plugins/graft-vcs)
+target_link_libraries(graft_vcs_storage PUBLIC graft_sqlite3 graft_miniz)
+if(WIN32)
+  target_link_libraries(graft_vcs_storage PUBLIC bcrypt)
+endif()
+set_target_properties(graft_vcs_storage PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
 # --- Tests ---
 add_executable(test-helpers tests/test_helpers.cpp src/core/helpers.cpp)
 target_include_directories(test-helpers PRIVATE src)
+
+add_executable(test-vcs-storage tests/test_vcs_storage.cpp)
+target_link_libraries(test-vcs-storage PRIVATE graft_vcs_storage)
 
 # Integration Test Plugin
 add_graft_plugin(integration_test_plugin
