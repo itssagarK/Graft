@@ -905,6 +905,84 @@ void App::setup_handlers() {
         return j.dump();
     });
 
+    // Zero-copy SharedBuffer transfer for graft-vcs large diffs/logs (window-scoped ownership).
+    router_->register_handler("vcs.shm.fetch", [this](const std::string& window_id, const std::string& args) -> std::string {
+        try {
+            auto j = nlohmann::json::parse(args);
+            const std::string shm_name = j.value("shmName", "");
+            const uint64_t byte_length = j.value("byteLength", (uint64_t)0);
+            const uint32_t format = j.value("format", (uint32_t)2);
+            const uint32_t seq_id = j.value("seqId", (uint32_t)0);
+
+            if (shm_name.empty() || byte_length > 64ULL * 1024ULL * 1024ULL) {
+                return R"({"ok":false,"error":"Invalid shmName or byteLength"})";
+            }
+
+            {
+                std::lock_guard<std::mutex> lock(shm_owners_mutex_);
+                auto it = shm_owners_.find(shm_name);
+                if (it != shm_owners_.end() && it->second != window_id) {
+                    return R"({"ok":false,"error":"Access denied: SharedMemory segment belongs to another window"})";
+                }
+                shm_owners_[shm_name] = window_id;
+            }
+
+            WebView* target = nullptr;
+            for (const auto& w : windows_) {
+                if (w && w->get_window_id() == window_id) {
+                    target = w.get();
+                    break;
+                }
+            }
+            if (!target) {
+                return R"({"ok":false,"error":"Target window not found"})";
+            }
+
+            const uint32_t open_size = byte_length > 0 ? static_cast<uint32_t>(byte_length) : 1U;
+            SharedMemory shm(shm_name, open_size);
+            if (!shm.open()) {
+                return R"({"ok":false,"error":"Failed to open SharedMemory segment"})";
+            }
+
+            nlohmann::json meta = {
+                {"shmName", shm_name},
+                {"byteLength", byte_length},
+                {"format", format},
+                {"seqId", seq_id}
+            };
+            bool posted = target->post_shared_buffer(shm_name, shm.data(), static_cast<size_t>(byte_length), meta.dump());
+            if (!posted) {
+                return R"({"ok":false,"error":"WebView SharedBuffer transfer unsupported or failed"})";
+            }
+            return nlohmann::json{{"ok", true}, {"shmName", shm_name}, {"byteLength", byte_length}}.dump();
+        } catch (const std::exception& e) {
+            return nlohmann::json{{"ok", false}, {"error", e.what()}}.dump();
+        }
+    });
+
+    router_->register_handler("vcs.shm.releaseOwner", [this](const std::string& window_id, const std::string& args) -> std::string {
+        try {
+            auto j = nlohmann::json::parse(args);
+            const std::string shm_name = j.value("shmName", "");
+            if (shm_name.empty()) {
+                return R"({"ok":false,"error":"shmName is required"})";
+            }
+            {
+                std::lock_guard<std::mutex> lock(shm_owners_mutex_);
+                auto it = shm_owners_.find(shm_name);
+                if (it != shm_owners_.end()) {
+                    if (it->second != window_id) {
+                        return R"({"ok":false,"error":"Access denied: cannot release SharedMemory owned by another window"})";
+                    }
+                    shm_owners_.erase(it);
+                }
+            }
+            return nlohmann::json{{"ok", true}, {"shmName", shm_name}}.dump();
+        } catch (const std::exception& e) {
+            return nlohmann::json{{"ok", false}, {"error", e.what()}}.dump();
+        }
+    });
+
     router_->register_handler("app.getSystemResources", [](const std::string& window_id, const std::string& args) -> std::string {
         PROCESS_MEMORY_COUNTERS_EX pmc;
         GetProcessMemoryInfo(GetCurrentProcess(), (PROCESS_MEMORY_COUNTERS*)&pmc, sizeof(pmc));

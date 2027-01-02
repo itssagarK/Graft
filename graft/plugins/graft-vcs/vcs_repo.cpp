@@ -706,5 +706,145 @@ bool VcsRepo::branch_switch(const fs::path& repo_path,
     return db.set_head_ref(name, err);
 }
 
+bool VcsRepo::diff(const fs::path& repo_path,
+                   const std::string& from_ref,
+                   const std::string& to_ref,
+                   const std::string& filter_path,
+                   int context_lines,
+                   DiffResult& out_diff,
+                   std::string* err) {
+    out_diff = DiffResult{};
+
+    std::string safe_filter;
+    if (!filter_path.empty()) {
+        fs::path abs;
+        if (!is_safe_relative_path(repo_path, filter_path, safe_filter, abs, err)) {
+            return false;
+        }
+    }
+
+    ObjectStore store(repo_path);
+    RepoDb db;
+    if (!open_existing_repo(repo_path, store, db, err)) return false;
+
+    std::string from_commit_id;
+    if (!resolve_commit_ref(db, from_ref, from_commit_id, err)) return false;
+
+    // Load "from" tree blobs.
+    std::unordered_map<std::string, std::string> from_map;
+    if (!from_commit_id.empty()) {
+        CommitMeta from_commit;
+        if (!db.get_commit(from_commit_id, from_commit, err)) return false;
+        std::vector<TreeEntry> from_entries;
+        if (!db.get_tree(from_commit.tree_id, from_entries, err)) return false;
+        for (const auto& e : from_entries) {
+            if (safe_filter.empty() || e.path == safe_filter) {
+                from_map[e.path] = e.blob_hash;
+            }
+        }
+    }
+
+    const bool compare_worktree = to_ref.empty() || to_ref == "WORKTREE";
+    std::unordered_map<std::string, fs::path> worktree_map;
+    std::unordered_map<std::string, std::string> to_map;
+
+    if (compare_worktree) {
+        std::vector<std::pair<std::string, fs::path>> files;
+        std::vector<std::string> requested;
+        if (!safe_filter.empty()) {
+            std::error_code ec;
+            if (fs::is_regular_file(repo_path / safe_filter, ec)) {
+                requested.push_back(safe_filter);
+            }
+        }
+        if (safe_filter.empty() || !requested.empty()) {
+            if (!collect_worktree_files(repo_path, requested, files, err)) return false;
+            for (const auto& [posix, abs] : files) {
+                worktree_map[posix] = abs;
+            }
+        }
+    } else {
+        std::string to_commit_id;
+        if (!resolve_commit_ref(db, to_ref, to_commit_id, err)) return false;
+        if (!to_commit_id.empty()) {
+            CommitMeta to_commit;
+            if (!db.get_commit(to_commit_id, to_commit, err)) return false;
+            std::vector<TreeEntry> to_entries;
+            if (!db.get_tree(to_commit.tree_id, to_entries, err)) return false;
+            for (const auto& e : to_entries) {
+                if (safe_filter.empty() || e.path == safe_filter) {
+                    to_map[e.path] = e.blob_hash;
+                }
+            }
+        }
+    }
+
+    std::unordered_set<std::string> path_set;
+    for (const auto& [p, _] : from_map) path_set.insert(p);
+    if (compare_worktree) {
+        for (const auto& [p, _] : worktree_map) path_set.insert(p);
+    } else {
+        for (const auto& [p, _] : to_map) path_set.insert(p);
+    }
+
+    std::vector<std::string> sorted_paths(path_set.begin(), path_set.end());
+    std::sort(sorted_paths.begin(), sorted_paths.end());
+
+    std::string combined;
+    for (const auto& path : sorted_paths) {
+        std::vector<uint8_t> old_bytes;
+        std::vector<uint8_t> new_bytes;
+
+        auto from_it = from_map.find(path);
+        if (compare_worktree) {
+            auto wt_it = worktree_map.find(path);
+            if (wt_it != worktree_map.end()) {
+                std::error_code ec;
+                uint64_t fsize = fs::file_size(wt_it->second, ec);
+                if (ec || fsize > kMaxBlobSizeBytes) {
+                    set_error(err, "Cannot diff file (size limit or stat error): " + path);
+                    return false;
+                }
+                new_bytes.resize(static_cast<size_t>(fsize));
+                if (fsize > 0) {
+                    std::ifstream in(wt_it->second, std::ios::binary);
+                    if (!in.is_open()) {
+                        set_error(err, "Failed to open worktree file: " + path);
+                        return false;
+                    }
+                    in.read(reinterpret_cast<char*>(new_bytes.data()), static_cast<std::streamsize>(fsize));
+                }
+            }
+            if (from_it != from_map.end()) {
+                if (!store.get_blob(from_it->second, old_bytes, err)) return false;
+            }
+        } else {
+            auto to_it = to_map.find(path);
+            // Skip identical blobs without decompressing either side!
+            if (from_it != from_map.end() && to_it != to_map.end() && from_it->second == to_it->second) {
+                continue;
+            }
+            if (from_it != from_map.end()) {
+                if (!store.get_blob(from_it->second, old_bytes, err)) return false;
+            }
+            if (to_it != to_map.end()) {
+                if (!store.get_blob(to_it->second, new_bytes, err)) return false;
+            }
+        }
+
+        DiffResult file_diff = DiffEngine::diff_bytes(path, old_bytes, new_bytes, context_lines);
+        if (file_diff.files_changed > 0) {
+            out_diff.files_changed += file_diff.files_changed;
+            out_diff.hunks += file_diff.hunks;
+            out_diff.additions += file_diff.additions;
+            out_diff.deletions += file_diff.deletions;
+            combined += file_diff.unified;
+        }
+    }
+
+    out_diff.unified = std::move(combined);
+    return true;
+}
+
 } // namespace vcs
 } // namespace graft

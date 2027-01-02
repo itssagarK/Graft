@@ -1,5 +1,6 @@
 #include <graft/graft_plugin_cpp.h>
 #include "vcs_repo.h"
+#include "shm_writer.h"
 
 #include <filesystem>
 #include <string>
@@ -49,6 +50,15 @@ json commit_to_json(const CommitMeta& c) {
     };
 }
 
+json shm_to_json(const graft::vcs::ShmDescriptor& desc) {
+    return {
+        {"shmName", desc.shm_name},
+        {"byteLength", desc.byte_length},
+        {"format", desc.format},
+        {"seqId", desc.seq_id}
+    };
+}
+
 json branch_to_json(const BranchInfo& b) {
     return {
         {"name", b.name},
@@ -68,6 +78,18 @@ public:
     }
 
     ::GraftValue on_call(const std::string& method, const json& args) override {
+        // shm.release does not touch disk and accepts only shmName.
+        if (method == "vcs.shm.release") {
+            const std::string shm_name = args.value("shmName", "");
+            if (shm_name.empty()) return err_response("shmName is required");
+            bool released = shm_writer_.release(shm_name);
+            return ok_response({
+                {"shmName", shm_name},
+                {"released", released},
+                {"activeCount", shm_writer_.active_count()}
+            });
+        }
+
         const std::string raw_repo = args.value("repoPath", "");
         fs::path repo_path;
         std::string err;
@@ -133,7 +155,19 @@ public:
 
             json arr = json::array();
             for (const auto& c : commits) arr.push_back(commit_to_json(c));
-            return ok_response({{"commits", arr}});
+            json inline_resp = {{"ok", true}, {"commits", arr}};
+            std::string dumped = inline_resp.dump();
+            if (dumped.size() <= kMaxInlineResponseBytes) {
+                return graft::PluginResult::from_json(dumped);
+            }
+
+            // Spill oversized commit logs into SharedMemory (format 1 = UTF-8 JSON).
+            std::string arr_json = arr.dump();
+            graft::vcs::ShmDescriptor desc;
+            if (!shm_writer_.write_payload(arr_json.data(), arr_json.size(), graft::vcs::kShmFormatJsonTree, desc, &err)) {
+                return err_response(err);
+            }
+            return ok_response({{"shm", shm_to_json(desc)}, {"count", commits.size()}});
         }
 
         if (method == "vcs.checkout") {
@@ -195,19 +229,49 @@ public:
         }
 
         if (method == "vcs.diff") {
-            return err_response("Diff engine is scheduled for Part 3 (Zero-Copy SharedMemory IPC)");
+            std::string from_ref = args.value("fromRef", "");
+            std::string to_ref = args.value("toRef", "WORKTREE");
+            std::string filter_path = args.value("path", "");
+            int context_lines = args.value("contextLines", 3);
+
+            graft::vcs::DiffResult diff_res;
+            if (!VcsRepo::diff(repo_path, from_ref, to_ref, filter_path, context_lines, diff_res, &err)) {
+                return err_response(err);
+            }
+
+            json meta = {
+                {"filesChanged", diff_res.files_changed},
+                {"hunks", diff_res.hunks},
+                {"additions", diff_res.additions},
+                {"deletions", diff_res.deletions}
+            };
+
+            if (diff_res.unified.size() < 30000) {
+                meta["diff"] = diff_res.unified;
+                return ok_response(meta);
+            }
+
+            // Stream large unified diff via zero-copy SharedMemory (format 2).
+            graft::vcs::ShmDescriptor desc;
+            if (!shm_writer_.write_payload(diff_res.unified.data(), diff_res.unified.size(), graft::vcs::kShmFormatUnifiedDiff, desc, &err)) {
+                return err_response(err);
+            }
+            meta["shm"] = shm_to_json(desc);
+            return ok_response(meta);
         }
 
         return err_response("Unknown vcs method: " + method);
     }
 
     void on_shutdown() override {
+        shm_writer_.clear();
         if (ctx_) ctx_->log_info("graft-vcs plugin shutting down");
     }
 
 private:
     graft::PluginContext* ctx_ = nullptr;
     std::string sandbox_root_;
+    graft::vcs::ShmWriter shm_writer_;
 };
 
 GRAFT_PLUGIN(VcsPlugin)

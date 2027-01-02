@@ -24,7 +24,8 @@
     "os": ["read", "execute"],
     "clipboard": ["*"],
     "dialog": ["*"],
-    "window": ["*"]
+    "window": ["*"],
+    "vcs": ["log", "diff", "branch", "init", "commit", "checkout", "shm.release"]
   },
   "security": {
     "allowedOrigins": ["http://127.0.0.1"],

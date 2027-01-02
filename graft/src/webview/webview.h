@@ -39,6 +39,14 @@ public:
     /// Send a response back to the frontend (handles shared memory)
     virtual void send_response(const ipc::Response& resp) = 0;
 
+    /// Post a read-only zero-copy shared memory buffer to the frontend (WebView2 SharedBuffer when supported)
+    virtual bool post_shared_buffer(const std::string& /*shm_name*/,
+                                    const void* /*data*/,
+                                    size_t /*size*/,
+                                    const std::string& /*metadata_json*/) {
+        return false;
+    }
+
     /// Suspend the webview to save resources
     virtual void suspend() = 0;
 

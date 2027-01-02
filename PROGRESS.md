@@ -1,6 +1,15 @@
 ## Recent Activity
 
 ### January 2, 2027
+- **`graft-vcs` Part 3 — Diff Engine, Zero-Copy SharedMemory IPC & Permissions (Milestone M3):** [DONE] Implemented unified diffing, named SharedMemory overflow handoff, WebView2 `SharedBuffer` delivery, window-scoped SHM ownership, and explicit `vcs` permissions on `feat/vcs-part3-diff-shm`:
+  - Added `DiffEngine` (`graft/plugins/graft-vcs/diff_engine.h/.cpp`): unified line diff with LCS + O(n) large-file fallback (`kMaxLcsCells = 4,000,000`) and NUL-byte binary guard.
+  - Added `ShmWriter` (`graft/plugins/graft-vcs/shm_writer.h/.cpp`): owns `graft::SharedMemory` segments with monotonic `seq_id`, `release()`, and 30s TTL `sweep_expired()` leak prevention.
+  - Added `VcsRepo::diff()` (branch/commit/`WORKTREE`, path-filtered with traversal protection, skips decompressing identical blobs).
+  - Updated `VcsPlugin` (`vcs_plugin.cpp`): implemented `vcs.diff` (inline `< 30 KB`, else `ShmDescriptor` format `2`), spilled oversized `vcs.log` responses to `ShmDescriptor` format `1`, added `vcs.shm.release`, and released all SHM segments on `on_shutdown()`.
+  - Added `WebView::post_shared_buffer()` / `WebViewWin::post_shared_buffer()` via `ICoreWebView2Environment12::CreateSharedBuffer` + `ICoreWebView2_17::PostSharedBufferToScript` (`READ_ONLY`).
+  - Added window-scoped `shm_owners_` tracking + `vcs.shm.fetch` / `vcs.shm.releaseOwner` handlers in `App` (`app.h/.cpp`), and explicit least-privilege `vcs` permissions in `graft/graft.config.json`.
+  - Added `test-vcs-diff-shm` (`graft/tests/test_vcs_diff_shm.cpp`) verifying 5+ MiB diff over sandboxed `graft-plugin-host.exe` with `< 1 KiB` pipe control message and zero SHM leak.
+  - Verified on Windows (VS 18 2026, Release x64): `test-vcs-diff-shm` **37/37**, `test-vcs-plugin` **38/38**, `test-vcs-storage` **42/42**, `test-hot-reload` **19/19**, `test-helpers` **All tests passed!**, and full `graft.exe` + 7 plugin DLL build.
 - **`graft-vcs` Part 2 — C-ABI Plugin Interface & Sandbox (Milestone M2):** [DONE] Implemented the ABI v2 `graft-vcs.dll` plugin and verified it running out-of-process inside `graft-plugin-host.exe` on `feat/vcs-part2-plugin`:
   - Added `VcsRepo` (`graft/plugins/graft-vcs/vcs_repo.h/.cpp`): sandbox containment (`is_safe_repo_path`, `is_safe_relative_path`, `is_valid_branch_name`), `init`, `commit` (with `vcs:progress` callback, added/modified/deleted file counting, symlink/internal-dir skipping), `log`, `checkout` (branch or commit prefix with automatic `backup/pre-rollback-*` snapshot and untracked-file preservation), and `branch_list`/`create`/`delete`/`switch`.
   - Added `VcsPlugin` (`graft/plugins/graft-vcs/vcs_plugin.cpp`): unchanged ABI v2 exports (`GRAFT_PLUGIN`), `vcs.init`, `vcs.commit`, `vcs.log`, `vcs.checkout`, `vcs.branch`, honest Part 3 error for `vcs.diff`, and 32 KiB inline IPC response cap.

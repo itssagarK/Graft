@@ -190,10 +190,11 @@ static bool test_sandboxed_plugin_host_ipc(const std::string& dll_path, const st
     CHECK(co_res.value("ok", false) == true, "vcs.checkout succeeds via pipe");
     CHECK(read_text(repo / "hello.txt") == "hello sandbox", "hello.txt restored via sandboxed plugin");
 
-    // Honest Part 3 message for vcs.diff
-    json diff_res = call("vcs.diff", {{"repoPath", repo.generic_u8string()}, {"fromRef", c1}});
-    CHECK(diff_res.value("ok", true) == false && diff_res.value("error", "").find("Part 3") != std::string::npos,
-          "vcs.diff returns explicit Part 3 error instead of fake stub");
+    // Verify vcs.diff works via sandboxed pipe (Part 3 diff engine)
+    json diff_res = call("vcs.diff", {{"repoPath", repo.generic_u8string()}, {"fromRef", c1}, {"toRef", "WORKTREE"}});
+    CHECK(diff_res.value("ok", false) == true, "vcs.diff succeeds via sandboxed pipe");
+    CHECK(diff_res.value("diff", "").find("hello sandbox") != std::string::npos || diff_res.value("filesChanged", 0) == 0,
+          "vcs.diff returns expected unified diff payload");
 
     return true;
 }

@@ -5,7 +5,9 @@
 #include <memory>
 #include <vector>
 #include <atomic>
+#include <mutex>
 #include <thread>
+#include <unordered_map>
 #include "ipc/router.h"
 #include "ipc/ipc_server.h"
 #include "webview/webview.h"
@@ -63,6 +65,10 @@ private:
     std::string start_url_;
     std::atomic<bool> running_{false};
     std::thread http_thread_;
+
+    // Tracks which window owns each active plugin-allocated SharedMemory segment.
+    std::mutex shm_owners_mutex_;
+    std::unordered_map<std::string, std::string> shm_owners_;
 };
 
 } // namespace graft

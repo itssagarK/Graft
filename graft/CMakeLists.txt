@@ -370,8 +370,11 @@ set_target_properties(graft_vcs_storage PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 add_library(graft_vcs_core STATIC
   plugins/graft-vcs/vcs_repo.cpp
+  plugins/graft-vcs/diff_engine.cpp
+  plugins/graft-vcs/shm_writer.cpp
+  src/core/shared_memory.cpp
 )
-target_include_directories(graft_vcs_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/plugins/graft-vcs)
+target_include_directories(graft_vcs_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/plugins/graft-vcs ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(graft_vcs_core PUBLIC graft_vcs_storage)
 set_target_properties(graft_vcs_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
@@ -398,6 +401,17 @@ add_executable(test-vcs-plugin
 )
 target_include_directories(test-vcs-plugin PRIVATE src lib include)
 target_link_libraries(test-vcs-plugin PRIVATE graft_vcs_core)
+add_executable(test-vcs-diff-shm
+  tests/test_vcs_diff_shm.cpp
+  src/plugins_system/registry.cpp
+  src/plugins_system/loader.cpp
+  src/ipc/pipe_client.cpp
+  src/core/logger.cpp
+  src/core/helpers.cpp
+)
+target_include_directories(test-vcs-diff-shm PRIVATE src lib include)
+target_link_libraries(test-vcs-diff-shm PRIVATE graft_vcs_core)
+
 add_executable(test-hot-reload
   tests/test_hot_reload.cpp
   src/plugins_system/registry.cpp

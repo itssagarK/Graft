@@ -2,6 +2,7 @@
 #define GRAFT_VCS_REPO_H
 
 #include "vcs_types.h"
+#include "diff_engine.h"
 #include <cstdint>
 #include <filesystem>
 #include <functional>
@@ -80,6 +81,14 @@ public:
                               const std::string& name,
                               int& out_restored_files,
                               std::string* err = nullptr);
+
+    static bool diff(const std::filesystem::path& repo_path,
+                     const std::string& from_ref,
+                     const std::string& to_ref,
+                     const std::string& filter_path,
+                     int context_lines,
+                     DiffResult& out_diff,
+                     std::string* err = nullptr);
 };
 
 } // namespace vcs
