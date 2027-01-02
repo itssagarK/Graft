@@ -159,35 +159,75 @@ bool PluginLoader::load_sandboxed(std::shared_ptr<PluginInfo> plugin) {
     if (client_fd == -1) { kill(pid, SIGKILL); return false; }
 #endif
 
+    auto pipe_mutex = std::make_shared<std::mutex>();
     auto handler = [
+        pipe_mutex,
 #ifdef _WIN32
         hPipe
 #else
         client_fd
 #endif
     ](const std::string& method, const std::string& args) -> std::string {
+        std::lock_guard<std::mutex> lock(*pipe_mutex);
         static std::atomic<int> req_id{0};
         int id = ++req_id;
         json req = {{"id", id}, {"method", method}, {"args", args}};
         std::string s = req.dump();
 #ifdef _WIN32
-        DWORD written; WriteFile(hPipe, s.c_str(), static_cast<DWORD>(s.size()), &written, nullptr);
-        char buf[65536]; DWORD read_bytes;
-        if (ReadFile(hPipe, buf, sizeof(buf) - 1, &read_bytes, nullptr) && read_bytes > 0) {
+        DWORD written = 0;
+        if (!WriteFile(hPipe, s.c_str(), static_cast<DWORD>(s.size()), &written, nullptr)) {
+            return "{\"ok\":false,\"error\":\"pipe write failed\"}";
+        }
+        char buf[65536];
+        DWORD read_bytes = 0;
+        while (ReadFile(hPipe, buf, sizeof(buf) - 1, &read_bytes, nullptr) && read_bytes > 0) {
             buf[read_bytes] = '\0';
-            auto j = json::parse(std::string(buf, read_bytes));
-            if (j["type"] == "response" && j["id"] == id) return j["result"];
+            try {
+                auto j = json::parse(std::string(buf, read_bytes));
+                const std::string type = j.value("type", "");
+                if (type == "log") {
+                    plugin_log(j.value("level", GRAFT_LOG_INFO), j.value("message", "").c_str());
+                    continue;
+                }
+                if (type == "event") {
+                    plugin_emit_event(j.value("name", "").c_str(), j.value("data", "").c_str());
+                    continue;
+                }
+                if (type == "response" && j.value("id", -1) == id) {
+                    return j.value("result", "{\"ok\":false,\"error\":\"empty plugin response\"}");
+                }
+            } catch (const std::exception& e) {
+                return std::string("{\"ok\":false,\"error\":\"malformed host message: ") + e.what() + "\"}";
+            }
         }
 #else
-        write(client_fd, s.c_str(), s.size());
-        char buf[65536]; ssize_t read_bytes = read(client_fd, buf, sizeof(buf) - 1);
-        if (read_bytes > 0) {
+        if (write(client_fd, s.c_str(), s.size()) < 0) {
+            return "{\"ok\":false,\"error\":\"socket write failed\"}";
+        }
+        char buf[65536];
+        ssize_t read_bytes = 0;
+        while ((read_bytes = read(client_fd, buf, sizeof(buf) - 1)) > 0) {
             buf[read_bytes] = '\0';
-            auto j = json::parse(std::string(buf, read_bytes));
-            if (j["type"] == "response" && j["id"] == id) return j["result"];
+            try {
+                auto j = json::parse(std::string(buf, read_bytes));
+                const std::string type = j.value("type", "");
+                if (type == "log") {
+                    plugin_log(j.value("level", GRAFT_LOG_INFO), j.value("message", "").c_str());
+                    continue;
+                }
+                if (type == "event") {
+                    plugin_emit_event(j.value("name", "").c_str(), j.value("data", "").c_str());
+                    continue;
+                }
+                if (type == "response" && j.value("id", -1) == id) {
+                    return j.value("result", "{\"ok\":false,\"error\":\"empty plugin response\"}");
+                }
+            } catch (const std::exception& e) {
+                return std::string("{\"ok\":false,\"error\":\"malformed host message: ") + e.what() + "\"}";
+            }
         }
 #endif
-        return "{\"error\":\"communication failed\"}";
+        return "{\"ok\":false,\"error\":\"communication failed\"}";
     };
 
     Registry::instance().register_plugin_handler(plugin->name, handler);
