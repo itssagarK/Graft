@@ -1,0 +1,39 @@
+/*
+ * graft-vcs Dark Glassmorphism Design Tokens
+ * Framework-agnostic theme variables inherited across Shadow DOM boundaries.
+ */
+
+:root {
+  color-scheme: dark;
+
+  --vcs-font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --vcs-font-mono: 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --vcs-bg: rgba(15, 23, 42, 0.72);
+  --vcs-bg-elevated: rgba(30, 41, 59, 0.65);
+  --vcs-bg-hover: rgba(51, 65, 85, 0.45);
+  --vcs-blur: 14px;
+
+  --vcs-border: rgba(255, 255, 255, 0.08);
+  --vcs-border-strong: rgba(255, 255, 255, 0.16);
+
+  --vcs-fg: #f8fafc;
+  --vcs-fg-muted: #94a3b8;
+  --vcs-fg-dim: #64748b;
+
+  --vcs-accent: #0ea5e9;
+  --vcs-accent-soft: rgba(14, 165, 233, 0.16);
+  --vcs-success: #10b981;
+  --vcs-warning: #f59e0b;
+  --vcs-danger: #ef4444;
+
+  --vcs-add-bg: rgba(16, 185, 129, 0.14);
+  --vcs-add-fg: #6ee7b7;
+  --vcs-del-bg: rgba(239, 68, 68, 0.14);
+  --vcs-del-fg: #fca5a5;
+  --vcs-hunk-bg: rgba(14, 165, 233, 0.12);
+  --vcs-hunk-fg: #7dd3fc;
+
+  --vcs-radius: 14px;
+  --vcs-radius-sm: 8px;
+}

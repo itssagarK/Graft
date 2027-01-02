@@ -1,6 +1,13 @@
 ## Recent Activity
 
 ### January 2, 2027
+- **`graft-vcs` Part 4 — Dark/Glassmorphic Frontend UI & Client SDK (Milestone M5 UI):** [DONE] Added `graft.vcs` client API (with WebView2 `sharedbufferreceived` decoding + auto-release) and framework-agnostic glassmorphic Web Components on `feat/vcs-part4-ui`:
+  - Updated `graft/assets/client/graft.ts` and `graft/assets/client/graft.js` with `graft.vcs` (`init`, `commit`, `log`, `diff`, `checkout`, `branch`, `fetchShm`, `releaseShm`) and transparent `SharedBuffer` decoding + `releaseBuffer` / `vcs.shm.releaseOwner` / `vcs.shm.release` cleanup.
+  - Added `graft/assets/client/vcs-ui/vcs-theme.css` (shared dark glassmorphism CSS custom properties matching Graft's design system).
+  - Added `graft/assets/client/vcs-ui/vcs-components.js`: `<graft-vcs-timeline>`, `<graft-vcs-diff>`, and `<graft-vcs-rollback-btn>` (Shadow DOM with inherited custom property aliases, `@layer base`, `@container` queries, `::part()` surfaces, `ElementInternals.states`, zero `:host-context()`, XSS-safe `textContent` rendering).
+  - Added standalone demo page `graft/assets/client/vcs-ui/index.html`.
+  - Added `graft/tests/test_vcs_ui.mjs` verifying custom element registration, zero-copy `SharedBuffer` decode + cleanup, XSS-safe rendering, diff line styling, one-click rollback events, `graft.ts` parity, and `modern-web-guidance` compliance.
+  - Verified on Windows: `node graft/tests/test_vcs_ui.mjs` (**all 7 assertion groups passed**) and `graft.exe` rebuilt with updated VFS client assets.
 - **`graft-vcs` Part 3 — Diff Engine, Zero-Copy SharedMemory IPC & Permissions (Milestone M3):** [DONE] Implemented unified diffing, named SharedMemory overflow handoff, WebView2 `SharedBuffer` delivery, window-scoped SHM ownership, and explicit `vcs` permissions on `feat/vcs-part3-diff-shm`:
   - Added `DiffEngine` (`graft/plugins/graft-vcs/diff_engine.h/.cpp`): unified line diff with LCS + O(n) large-file fallback (`kMaxLcsCells = 4,000,000`) and NUL-byte binary guard.
   - Added `ShmWriter` (`graft/plugins/graft-vcs/shm_writer.h/.cpp`): owns `graft::SharedMemory` segments with monotonic `seq_id`, `release()`, and 30s TTL `sweep_expired()` leak prevention.

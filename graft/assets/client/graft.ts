@@ -20,6 +20,37 @@ declare global {
   }
 }
 
+export interface VcsShmRef {
+  shmName: string;
+  byteLength: number;
+  format: number;
+  seqId: number;
+}
+
+export interface VcsCommit {
+  id: string;
+  treeId: string;
+  parentId: string;
+  branch: string;
+  author: string;
+  message: string;
+  createdAtMs: number;
+}
+
+export interface VcsBranch {
+  name: string;
+  headId: string;
+  updatedAtMs: number;
+}
+
+export interface VcsDiffResponse {
+  diff: string;
+  filesChanged: number;
+  hunks: number;
+  additions: number;
+  deletions: number;
+}
+
 interface GraftResponse {
   id: number;
   ok: boolean;
@@ -75,6 +106,7 @@ class Graft extends EventEmitter {
   private port: number;
   private id: number = 0;
   private pending: Map<number, { resolve: Function; reject: Function; timeout: ReturnType<typeof setTimeout> }> = new Map();
+  private pending_shm: Map<string, { resolve: (buf: ArrayBuffer) => void; reject: (err: Error) => void; timeout: ReturnType<typeof setTimeout> }> = new Map();
   private has_bridge: boolean = false;
   private ready: boolean = false;
 
@@ -116,6 +148,33 @@ class Graft extends EventEmitter {
         this.emit(e.detail.name, e.detail.data);
       }
     }) as EventListener);
+
+    // Receive zero-copy WebView2 SharedBuffer transfers from core
+    const wv = (window.chrome?.webview as any);
+    if (wv && typeof wv.addEventListener === 'function') {
+      wv.addEventListener('sharedbufferreceived', (e: any) => {
+        const meta = e?.additionalData || {};
+        const shmName: string = meta.shmName || '';
+        const pending = this.pending_shm.get(shmName);
+        if (!pending) return;
+        clearTimeout(pending.timeout);
+        this.pending_shm.delete(shmName);
+        try {
+          const raw: ArrayBuffer = e.getBuffer();
+          const len: number = typeof meta.byteLength === 'number' ? meta.byteLength : raw.byteLength;
+          // Copy into a JS-owned ArrayBuffer before releasing the native SharedBuffer.
+          const view = new Uint8Array(raw, 0, len);
+          const copy = new Uint8Array(len);
+          copy.set(view);
+          if (typeof wv.releaseBuffer === 'function') {
+            wv.releaseBuffer(raw);
+          }
+          pending.resolve(copy.buffer);
+        } catch (err) {
+          pending.reject(err instanceof Error ? err : new Error(String(err)));
+        }
+      });
+    }
   }
 
   private async request(method: string, args: object = {}): Promise<any> {
@@ -418,6 +477,74 @@ class Graft extends EventEmitter {
       check: (url: string) => this.request('app.updater.check', { url }),
       download: (url: string) => this.request('app.updater.download', { url }),
       apply: () => this.request('app.updater.apply', {})
+    };
+  }
+
+  // Built-in Version Control API (graft-vcs)
+  private async readShmText(shm: VcsShmRef): Promise<string> {
+    const shmName = shm.shmName;
+    const bufferPromise = new Promise<ArrayBuffer>((resolve, reject) => {
+      const timeout = setTimeout(() => {
+        this.pending_shm.delete(shmName);
+        reject(new Error(`SharedBuffer transfer timed out: ${shmName}`));
+      }, 15000);
+      this.pending_shm.set(shmName, { resolve, reject, timeout });
+    });
+
+    try {
+      await this.request('vcs.shm.fetch', shm);
+      const buffer = await bufferPromise;
+      return new TextDecoder('utf-8').decode(new Uint8Array(buffer));
+    } finally {
+      await this.request('vcs.shm.releaseOwner', { shmName }).catch(() => {});
+      await this.request('vcs.shm.release', { shmName }).catch(() => {});
+    }
+  }
+
+  get vcs() {
+    return {
+      init: (repoPath: string, defaultBranch: string = 'main'): Promise<{ ok: boolean; repoPath: string; branch: string }> =>
+        this.request('vcs.init', { repoPath, defaultBranch }),
+
+      commit: (repoPath: string, message: string, options?: { author?: string; paths?: string[] }): Promise<{ ok: boolean; commitId: string; treeId: string; branch: string; filesChanged: number }> =>
+        this.request('vcs.commit', { repoPath, message, ...(options || {}) }),
+
+      log: async (repoPath: string, options?: { branch?: string; limit?: number; offset?: number }): Promise<VcsCommit[]> => {
+        const res = await this.request('vcs.log', { repoPath, ...(options || {}) });
+        if (res && res.shm) {
+          const text = await this.readShmText(res.shm as VcsShmRef);
+          return JSON.parse(text) as VcsCommit[];
+        }
+        return (res?.commits || []) as VcsCommit[];
+      },
+
+      diff: async (repoPath: string, fromRef: string, toRef: string = 'WORKTREE', path: string = '', contextLines: number = 3): Promise<VcsDiffResponse> => {
+        const res = await this.request('vcs.diff', { repoPath, fromRef, toRef, path, contextLines });
+        let unified = res?.diff || '';
+        if (res && res.shm) {
+          unified = await this.readShmText(res.shm as VcsShmRef);
+        }
+        return {
+          diff: unified,
+          filesChanged: res?.filesChanged || 0,
+          hunks: res?.hunks || 0,
+          additions: res?.additions || 0,
+          deletions: res?.deletions || 0
+        };
+      },
+
+      checkout: (repoPath: string, target: string, createBackup: boolean = true): Promise<{ ok: boolean; head: string; restoredFiles: number; backupBranch?: string }> =>
+        this.request('vcs.checkout', { repoPath, target, createBackup }),
+
+      branch: (repoPath: string, action: 'list' | 'create' | 'delete' | 'switch', name?: string, from?: string): Promise<{ ok: boolean; current?: string; branches?: VcsBranch[]; name?: string; headId?: string; deleted?: string; restoredFiles?: number }> =>
+        this.request('vcs.branch', { repoPath, action, name, from }),
+
+      fetchShm: (shm: VcsShmRef): Promise<string> => this.readShmText(shm),
+
+      releaseShm: async (shmName: string): Promise<void> => {
+        await this.request('vcs.shm.releaseOwner', { shmName }).catch(() => {});
+        await this.request('vcs.shm.release', { shmName });
+      }
     };
   }
 

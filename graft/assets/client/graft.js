@@ -52,12 +52,37 @@
       this.port = typeof window !== 'undefined' ? (window.__GRAFT_PORT__ || 9876) : 9876;
       this.id = 0;
       this.pending = new Map();
+      this.pending_shm = new Map();
       this.has_bridge = typeof window !== 'undefined' &&
         window.chrome && window.chrome.webview &&
         window.chrome.webview.postMessage !== undefined;
       this.debug_enabled = false;
 
       this.setup_bridge();
+      if (typeof window !== 'undefined' && window.chrome && window.chrome.webview &&
+          typeof window.chrome.webview.addEventListener === 'function') {
+        const wv = window.chrome.webview;
+        wv.addEventListener('sharedbufferreceived', (e) => {
+          const meta = (e && e.additionalData) || {};
+          const shmName = meta.shmName || '';
+          const entry = this.pending_shm.get(shmName);
+          if (!entry) return;
+          clearTimeout(entry.timeout);
+          this.pending_shm.delete(shmName);
+          try {
+            const raw = e.getBuffer();
+            const len = typeof meta.byteLength === 'number' ? meta.byteLength : raw.byteLength;
+            const copy = new Uint8Array(len);
+            copy.set(new Uint8Array(raw, 0, len));
+            if (typeof wv.releaseBuffer === 'function') {
+              wv.releaseBuffer(raw);
+            }
+            entry.resolve(copy.buffer);
+          } catch (err) {
+            entry.reject(err instanceof Error ? err : new Error(String(err)));
+          }
+        });
+      }
       this.setup_native_events();
     }
 
@@ -336,6 +361,67 @@
           });
         }
       });
+    }
+
+    // Built-in Version Control API (graft-vcs)
+    async readShmText(shm) {
+      const shmName = shm.shmName;
+      const bufferPromise = new Promise((resolve, reject) => {
+        const timeout = setTimeout(() => {
+          this.pending_shm.delete(shmName);
+          reject(new Error(`SharedBuffer transfer timed out: ${shmName}`));
+        }, 15000);
+        this.pending_shm.set(shmName, { resolve, reject, timeout });
+      });
+
+      try {
+        await this.request('vcs.shm.fetch', shm);
+        const buffer = await bufferPromise;
+        return new TextDecoder('utf-8').decode(new Uint8Array(buffer));
+      } finally {
+        await this.request('vcs.shm.releaseOwner', { shmName }).catch(() => {});
+        await this.request('vcs.shm.release', { shmName }).catch(() => {});
+      }
+    }
+
+    get vcs() {
+      return {
+        init: (repoPath, defaultBranch = 'main') =>
+          this.request('vcs.init', { repoPath, defaultBranch }),
+        commit: (repoPath, message, options = {}) =>
+          this.request('vcs.commit', { repoPath, message, ...options }),
+        log: async (repoPath, options = {}) => {
+          const res = await this.request('vcs.log', { repoPath, ...options });
+          if (res && res.shm) {
+            const text = await this.readShmText(res.shm);
+            return JSON.parse(text);
+          }
+          return (res && res.commits) || [];
+        },
+        diff: async (repoPath, fromRef, toRef = 'WORKTREE', path = '', contextLines = 3) => {
+          const res = await this.request('vcs.diff', { repoPath, fromRef, toRef, path, contextLines });
+          let unified = (res && res.diff) || '';
+          if (res && res.shm) {
+            unified = await this.readShmText(res.shm);
+          }
+          return {
+            diff: unified,
+            filesChanged: (res && res.filesChanged) || 0,
+            hunks: (res && res.hunks) || 0,
+            additions: (res && res.additions) || 0,
+            deletions: (res && res.deletions) || 0
+          };
+        },
+        checkout: (repoPath, target, createBackup = true) =>
+          this.request('vcs.checkout', { repoPath, target, createBackup }),
+        branch: (repoPath, action, name, from) =>
+          this.request('vcs.branch', { repoPath, action, name, from }),
+        fetchShm: (shm) => this.readShmText(shm),
+        releaseShm: async (shmName) => {
+          await this.request('vcs.shm.releaseOwner', { shmName }).catch(() => {});
+          await this.request('vcs.shm.release', { shmName });
+        }
+      };
     }
 
     on(event, cb) {
