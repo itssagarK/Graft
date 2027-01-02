@@ -1,5 +1,30 @@
 ## Recent Activity
 
+### January 2, 2027
+- **`graft-vcs` Part 3 — Diff Engine, Zero-Copy SharedMemory IPC & Permissions (Milestone M3):** [DONE] Implemented unified diffing, named SharedMemory overflow handoff, WebView2 `SharedBuffer` delivery, window-scoped SHM ownership, and explicit `vcs` permissions on `feat/vcs-part3-diff-shm`:
+  - Added `DiffEngine` (`graft/plugins/graft-vcs/diff_engine.h/.cpp`): unified line diff with LCS + O(n) large-file fallback (`kMaxLcsCells = 4,000,000`) and NUL-byte binary guard.
+  - Added `ShmWriter` (`graft/plugins/graft-vcs/shm_writer.h/.cpp`): owns `graft::SharedMemory` segments with monotonic `seq_id`, `release()`, and 30s TTL `sweep_expired()` leak prevention.
+  - Added `VcsRepo::diff()` (branch/commit/`WORKTREE`, path-filtered with traversal protection, skips decompressing identical blobs).
+  - Updated `VcsPlugin` (`vcs_plugin.cpp`): implemented `vcs.diff` (inline `< 30 KB`, else `ShmDescriptor` format `2`), spilled oversized `vcs.log` responses to `ShmDescriptor` format `1`, added `vcs.shm.release`, and released all SHM segments on `on_shutdown()`.
+  - Added `WebView::post_shared_buffer()` / `WebViewWin::post_shared_buffer()` via `ICoreWebView2Environment12::CreateSharedBuffer` + `ICoreWebView2_17::PostSharedBufferToScript` (`READ_ONLY`).
+  - Added window-scoped `shm_owners_` tracking + `vcs.shm.fetch` / `vcs.shm.releaseOwner` handlers in `App` (`app.h/.cpp`), and explicit least-privilege `vcs` permissions in `graft/graft.config.json`.
+  - Added `test-vcs-diff-shm` (`graft/tests/test_vcs_diff_shm.cpp`) verifying 5+ MiB diff over sandboxed `graft-plugin-host.exe` with `< 1 KiB` pipe control message and zero SHM leak.
+  - Verified on Windows (VS 18 2026, Release x64): `test-vcs-diff-shm` **37/37**, `test-vcs-plugin` **38/38**, `test-vcs-storage` **42/42**, `test-hot-reload` **19/19**, `test-helpers` **All tests passed!**, and full `graft.exe` + 7 plugin DLL build.
+- **`graft-vcs` Part 2 — C-ABI Plugin Interface & Sandbox (Milestone M2):** [DONE] Implemented the ABI v2 `graft-vcs.dll` plugin and verified it running out-of-process inside `graft-plugin-host.exe` on `feat/vcs-part2-plugin`:
+  - Added `VcsRepo` (`graft/plugins/graft-vcs/vcs_repo.h/.cpp`): sandbox containment (`is_safe_repo_path`, `is_safe_relative_path`, `is_valid_branch_name`), `init`, `commit` (with `vcs:progress` callback, added/modified/deleted file counting, symlink/internal-dir skipping), `log`, `checkout` (branch or commit prefix with automatic `backup/pre-rollback-*` snapshot and untracked-file preservation), and `branch_list`/`create`/`delete`/`switch`.
+  - Added `VcsPlugin` (`graft/plugins/graft-vcs/vcs_plugin.cpp`): unchanged ABI v2 exports (`GRAFT_PLUGIN`), `vcs.init`, `vcs.commit`, `vcs.log`, `vcs.checkout`, `vcs.branch`, honest Part 3 error for `vcs.diff`, and 32 KiB inline IPC response cap.
+  - Wired `graft-vcs.dll` into `graft/CMakeLists.txt` (`graft_vcs_core`, `add_graft_plugin(graft-vcs)`, post-build copy) and `App::setup_plugins()` (sandboxed = `true`).
+  - Fixed a real sandbox pipe bug in `PluginLoader::load_sandboxed()` (`loader.cpp`): looped past interleaved `"log"`/`"event"` messages under a pipe mutex instead of swallowing the first RPC response, and returned `"ok":false` on pipe errors.
+  - Added `test-vcs-plugin` (`graft/tests/test_vcs_plugin.cpp`) testing both direct `VcsRepo` safety/lifecycle and real named-pipe IPC through `graft-plugin-host.exe` (`UnloadGuard` for clean teardown).
+  - Verified on Windows (VS 18 2026, Release x64): `test-vcs-plugin` **37/37 passed**, `test-vcs-storage` **42/42 passed**, `test-hot-reload` **19/19 passed**, `test-helpers` **All tests passed!**, and full `graft.exe` + all 7 plugin DLLs build.
+
+### January 1, 2027
+- **`graft-vcs` Part 1 — Storage & Object Model (Milestone M1):** [DONE] Implemented the content-addressed storage and SQLite metadata foundation on `feat/vcs-part1-storage` without modifying ABI v2 or existing built-in plugins:
+  - Added `vcs_types.h` (`ObjectId`, `TreeEntry`, `CommitMeta`, `BranchInfo`, 64 MiB blob safety cap).
+  - Added `ObjectStore` (`object_store.h/.cpp`): SHA-256 hashing via Windows CNG (`bcrypt.lib`), zlib compression/decompression via `miniz` 3.0.2, `GVCS1` header + uncompressed size check, atomic temp-file + `MoveFileExW` writes, content deduplication, strict 64-hex ObjectId validation, and SHA-256 integrity verification on read.
+  - Added `RepoDb` (`repo_db.h/.cpp`): SQLite3 (amalgamation `3.50.4`) in WAL mode with `branches`, `commits` (+ indexed branch/time query), `tree_entries`, and `meta` (`HEAD`, `schema_version`), RAII statement/transaction guards, and order-independent `compute_tree_id()` / `compute_commit_id()`.
+  - Integrated `sqlite3_amalgamation` and `miniz` (`graft_miniz` direct zlib sources to stay compatible with CMake 4.x) via `FetchContent` in `graft/CMakeLists.txt`.
+  - Added `test-vcs-storage` (`graft/tests/test_vcs_storage.cpp`) — verified on Windows (VS 18 2026, Release x64): `42/42 passed`, `test-helpers`: `All tests passed!`, and full `graft.exe` + 6 built-in plugin build.
 ### December 31, 2026
 - **Hot-Reload 2.0 (Battle Plan Phase 2.2):** [DONE] Hardened plugin hot-reloading and IPC queueing across `Registry`, `PluginLoader`, and `HotReload`:
   - Fixed stale-handler use-after-free in `Registry::get_handler()` by re-looking up the plugin handler after reload completes and keeping `get_handler()`/`has_method()` queuing during temporary unload/reload gaps.

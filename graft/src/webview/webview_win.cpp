@@ -188,6 +188,53 @@ void WebViewWin::send_response(const ipc::Response& resp) {
     webview_->ExecuteScript(helpers::utf8_to_wide(js).c_str(), nullptr);
 }
 
+bool WebViewWin::post_shared_buffer(const std::string& shm_name,
+                                    const void* data,
+                                    size_t size,
+                                    const std::string& metadata_json) {
+    if (!webview_ || !env_ || (!data && size > 0)) return false;
+
+    ComPtr<ICoreWebView2Environment12> env12;
+    if (FAILED(env_->QueryInterface(IID_PPV_ARGS(&env12))) || !env12) {
+        GLOG_WARN("WebView2 runtime does not support ICoreWebView2Environment12::CreateSharedBuffer");
+        return false;
+    }
+
+    ComPtr<ICoreWebView2_17> webview17;
+    if (FAILED(webview_->QueryInterface(IID_PPV_ARGS(&webview17))) || !webview17) {
+        GLOG_WARN("WebView2 runtime does not support ICoreWebView2_17::PostSharedBufferToScript");
+        return false;
+    }
+
+    const UINT64 alloc_size = size > 0 ? static_cast<UINT64>(size) : 1ULL;
+    ComPtr<ICoreWebView2SharedBuffer> shared_buf;
+    if (FAILED(env12->CreateSharedBuffer(alloc_size, &shared_buf)) || !shared_buf) {
+        GLOG_ERROR("CreateSharedBuffer failed for: " + shm_name);
+        return false;
+    }
+
+    BYTE* dst = nullptr;
+    if (FAILED(shared_buf->get_Buffer(&dst)) || !dst) {
+        GLOG_ERROR("SharedBuffer get_Buffer failed for: " + shm_name);
+        return false;
+    }
+    if (size > 0) {
+        memcpy(dst, data, size);
+    }
+
+    std::wstring wmeta = helpers::utf8_to_wide(metadata_json.empty() ? "{}" : metadata_json);
+    HRESULT hr = webview17->PostSharedBufferToScript(
+        shared_buf.Get(),
+        COREWEBVIEW2_SHARED_BUFFER_ACCESS_READ_ONLY,
+        wmeta.c_str()
+    );
+    if (FAILED(hr)) {
+        GLOG_ERROR("PostSharedBufferToScript failed for: " + shm_name);
+        return false;
+    }
+    return true;
+}
+
 void WebViewWin::suspend() {}
 void WebViewWin::resume() {}
 

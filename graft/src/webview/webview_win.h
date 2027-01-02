@@ -44,6 +44,12 @@ public:
     /// Send a response back to the frontend (handles shared memory)
     void send_response(const ipc::Response& resp) override;
 
+    /// Post a read-only zero-copy shared memory buffer via WebView2 SharedBuffer API
+    bool post_shared_buffer(const std::string& shm_name,
+                            const void* data,
+                            size_t size,
+                            const std::string& metadata_json) override;
+
     /// Suspend the webview to save resources
     void suspend() override;
 
