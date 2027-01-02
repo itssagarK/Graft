@@ -289,7 +289,7 @@ add_custom_command(TARGET graft POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:graft>/plugins
 )
 
-foreach(PLUGIN graft-fs graft-os graft-clipboard graft-dialog graft-store graft-pulse)
+foreach(PLUGIN graft-fs graft-os graft-clipboard graft-dialog graft-store graft-pulse graft-vcs)
   add_custom_command(TARGET graft POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
       $<TARGET_FILE:${PLUGIN}>
@@ -368,12 +368,36 @@ if(WIN32)
 endif()
 set_target_properties(graft_vcs_storage PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
+add_library(graft_vcs_core STATIC
+  plugins/graft-vcs/vcs_repo.cpp
+)
+target_include_directories(graft_vcs_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/plugins/graft-vcs)
+target_link_libraries(graft_vcs_core PUBLIC graft_vcs_storage)
+set_target_properties(graft_vcs_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
+add_graft_plugin(graft-vcs
+  plugins/graft-vcs/vcs_plugin.cpp
+)
+target_include_directories(graft-vcs PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/lib ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_link_libraries(graft-vcs PRIVATE graft_vcs_core)
+
 # --- Tests ---
 add_executable(test-helpers tests/test_helpers.cpp src/core/helpers.cpp)
 target_include_directories(test-helpers PRIVATE src)
 
 add_executable(test-vcs-storage tests/test_vcs_storage.cpp)
 target_link_libraries(test-vcs-storage PRIVATE graft_vcs_storage)
+
+add_executable(test-vcs-plugin
+  tests/test_vcs_plugin.cpp
+  src/plugins_system/registry.cpp
+  src/plugins_system/loader.cpp
+  src/ipc/pipe_client.cpp
+  src/core/logger.cpp
+  src/core/helpers.cpp
+)
+target_include_directories(test-vcs-plugin PRIVATE src lib include)
+target_link_libraries(test-vcs-plugin PRIVATE graft_vcs_core)
 add_executable(test-hot-reload
   tests/test_hot_reload.cpp
   src/plugins_system/registry.cpp

@@ -385,6 +385,7 @@ void App::setup_plugins() {
     loader.load_plugin("dialog", app_path_ + "/plugins/graft-dialog.dll");
     loader.load_plugin("storage", app_path_ + "/plugins/graft-store.dll");
     loader.load_plugin("pulse", app_path_ + "/plugins/graft-pulse.dll");
+    loader.load_plugin("vcs", app_path_ + "/plugins/graft-vcs.dll", true);
 #else
     // Load .so or .dylib
 #endif

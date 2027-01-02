@@ -1,5 +1,14 @@
 ## Recent Activity
 
+### January 2, 2027
+- **`graft-vcs` Part 2 — C-ABI Plugin Interface & Sandbox (Milestone M2):** [DONE] Implemented the ABI v2 `graft-vcs.dll` plugin and verified it running out-of-process inside `graft-plugin-host.exe` on `feat/vcs-part2-plugin`:
+  - Added `VcsRepo` (`graft/plugins/graft-vcs/vcs_repo.h/.cpp`): sandbox containment (`is_safe_repo_path`, `is_safe_relative_path`, `is_valid_branch_name`), `init`, `commit` (with `vcs:progress` callback, added/modified/deleted file counting, symlink/internal-dir skipping), `log`, `checkout` (branch or commit prefix with automatic `backup/pre-rollback-*` snapshot and untracked-file preservation), and `branch_list`/`create`/`delete`/`switch`.
+  - Added `VcsPlugin` (`graft/plugins/graft-vcs/vcs_plugin.cpp`): unchanged ABI v2 exports (`GRAFT_PLUGIN`), `vcs.init`, `vcs.commit`, `vcs.log`, `vcs.checkout`, `vcs.branch`, honest Part 3 error for `vcs.diff`, and 32 KiB inline IPC response cap.
+  - Wired `graft-vcs.dll` into `graft/CMakeLists.txt` (`graft_vcs_core`, `add_graft_plugin(graft-vcs)`, post-build copy) and `App::setup_plugins()` (sandboxed = `true`).
+  - Fixed a real sandbox pipe bug in `PluginLoader::load_sandboxed()` (`loader.cpp`): looped past interleaved `"log"`/`"event"` messages under a pipe mutex instead of swallowing the first RPC response, and returned `"ok":false` on pipe errors.
+  - Added `test-vcs-plugin` (`graft/tests/test_vcs_plugin.cpp`) testing both direct `VcsRepo` safety/lifecycle and real named-pipe IPC through `graft-plugin-host.exe` (`UnloadGuard` for clean teardown).
+  - Verified on Windows (VS 18 2026, Release x64): `test-vcs-plugin` **37/37 passed**, `test-vcs-storage` **42/42 passed**, `test-hot-reload` **19/19 passed**, `test-helpers` **All tests passed!**, and full `graft.exe` + all 7 plugin DLLs build.
+
 ### January 1, 2027
 - **`graft-vcs` Part 1 — Storage & Object Model (Milestone M1):** [DONE] Implemented the content-addressed storage and SQLite metadata foundation on `feat/vcs-part1-storage` without modifying ABI v2 or existing built-in plugins:
   - Added `vcs_types.h` (`ObjectId`, `TreeEntry`, `CommitMeta`, `BranchInfo`, 64 MiB blob safety cap).
